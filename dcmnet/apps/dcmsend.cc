@@ -162,6 +162,9 @@ int main(int argc, char *argv[])
         cmd.addOption("--read-file",           "+f",      "read file format or data set");
         cmd.addOption("--read-file-only",      "+fo",     "read file format only (default)");
         cmd.addOption("--read-dataset",        "-f",      "read data set without file meta information");
+      cmd.addSubGroup("handling of undefined length UN elements:");
+        cmd.addOption("--enable-cp246",        "+ui",    "read undefined len UN as implicit VR (default)");
+        cmd.addOption("--disable-cp246",       "-ui",    "read undefined len UN as explicit VR");
       cmd.addSubGroup("input files:");
         cmd.addOption("--read-from-dicomdir",  "+rd",     "read information on input files from DICOMDIR");
         cmd.addOption("--scan-directories",    "+sd",     "scan directories for input files (dcmfile-in)");
@@ -274,6 +277,17 @@ int main(int argc, char *argv[])
         if (cmd.findOption("--read-file")) opt_readMode = ERM_autoDetect;
         if (cmd.findOption("--read-file-only")) opt_readMode = ERM_fileOnly;
         if (cmd.findOption("--read-dataset")) opt_readMode = ERM_dataset;
+        cmd.endOptionBlock();
+
+        cmd.beginOptionBlock();
+        if (cmd.findOption("--enable-cp246"))
+        {
+          dcmEnableCP246Support.set(OFTrue);
+        }
+        if (cmd.findOption("--disable-cp246"))
+        {
+          dcmEnableCP246Support.set(OFFalse);
+        }
         cmd.endOptionBlock();
 
         if (cmd.findOption("--read-from-dicomdir")) opt_dicomDir = OFTrue;

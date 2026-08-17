@@ -257,6 +257,9 @@ int main(int argc, char *argv[])
     cmd.addSubGroup("post-1993 value representations:");
       cmd.addOption("--enable-new-vr",        "+u",      "enable support for new VRs (UN/UT) (default)");
       cmd.addOption("--disable-new-vr",       "-u",      "disable support for new VRs, convert to OB");
+    cmd.addSubGroup("handling of undefined length UN elements:");
+      cmd.addOption("--enable-cp246",        "+ui",    "read undefined len UN as implicit VR (default)");
+      cmd.addOption("--disable-cp246",       "-ui",    "read undefined len UN as explicit VR");
 #ifdef WITH_ZLIB
     cmd.addSubGroup("deflate compression level (only with --propose-deflated or --config-file):");
       cmd.addOption("--compression-level",    "+cl",  1, "[l]evel: integer (default: 6)",
@@ -473,6 +476,17 @@ int main(int argc, char *argv[])
       cmd.beginOptionBlock();
       if (cmd.findOption("--enable-new-vr")) dcmEnableGenerationOfNewVRs();
       if (cmd.findOption("--disable-new-vr")) dcmDisableGenerationOfNewVRs();
+      cmd.endOptionBlock();
+
+      cmd.beginOptionBlock();
+      if (cmd.findOption("--enable-cp246"))
+      {
+        dcmEnableCP246Support.set(OFTrue);
+      }
+      if (cmd.findOption("--disable-cp246"))
+      {
+        dcmEnableCP246Support.set(OFFalse);
+      }
       cmd.endOptionBlock();
 
       if (cmd.findOption("--timeout"))

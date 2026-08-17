@@ -714,6 +714,22 @@ DcmDataDictionary::deleteEntry(const DcmDictEntry& entry)
     }
 }
 
+void
+DcmDataDictionary::removeEntry(const DcmTagKey& key, const char *privCreator)
+{
+    DcmDictEntry* e = NULL;
+    e = OFconst_cast(DcmDictEntry *, findEntry(key, privCreator));
+
+    if (e != NULL) {
+        if (e->isRepeating()) {
+            repDict.remove(e);
+            delete e;
+        } else {
+            hashDict.del(key, privCreator);
+        }
+    }
+}
+
 const DcmDictEntry*
 DcmDataDictionary::findEntry(const DcmDictEntry& entry) const
 {

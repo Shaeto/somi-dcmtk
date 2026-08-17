@@ -1024,8 +1024,9 @@ typedef void (*DIMSE_GetUserCallback)(
         T_DIMSE_C_GetRQ *request,
         int responseCount, T_DIMSE_C_GetRSP *response);
 
-typedef void (*DIMSE_SubOpProviderCallback)(void *subOpCallbackData,
-        T_ASC_Network *net, T_ASC_Association **subOpAssoc);
+typedef void (*DIMSE_GetUserProviderCallback)(void *callbackData,
+        T_ASC_Association *assoc, T_ASC_PresentationContextID presID,
+        T_DIMSE_C_StoreRQ *request, T_DIMSE_BlockingMode blockMode, int timeout);
 
 DCMTK_DCMNET_EXPORT OFCondition
 DIMSE_getUser(
@@ -1039,7 +1040,7 @@ DIMSE_getUser(
         T_DIMSE_BlockingMode blockMode, int timeout,
         /* sub-operation provider callback */
         T_ASC_Network *net,
-        DIMSE_SubOpProviderCallback subOpCallback, void *subOpCallbackData,
+        DIMSE_GetUserProviderCallback subOpCallback, void *subOpCallbackData,
         /* out */
         T_DIMSE_C_GetRSP *response,
         /* if a pointer to a DcmDataset instance is passed in this variable,

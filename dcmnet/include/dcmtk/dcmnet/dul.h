@@ -450,6 +450,18 @@ DUL_InitializeNetwork(
   options,
   DUL_NETWORKKEY ** network);
 
+// NS-SOMI
+DCMTK_DCMNET_EXPORT OFCondition
+DUL_InitializeNetwork(
+  const char *mode,
+  DcmTransportLayer *layer,
+  int takeoverOwnership,
+  DcmTransportConnection *connection,
+  int timeout,
+  unsigned long
+  options,
+  DUL_NETWORKKEY ** network);
+
 DCMTK_DCMNET_EXPORT OFCondition
 DUL_ReceiveAssociationRQ(
   DUL_NETWORKKEY ** network,

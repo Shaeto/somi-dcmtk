@@ -64,7 +64,7 @@ static int createAndWriteJPLS(
   int components,
   size_t data_size,
   const void *data,
-  FILE *stream)
+  STD_NAMESPACE ostream& stream)
 {
     // Set up the information structure for CharLS
     JlsParameters jls_params;
@@ -98,8 +98,8 @@ static int createAndWriteJPLS(
     if (cond.good())
     {
         // write file here
-        size_t fileWritten = fwrite(compressed_buffer, 1, bytesWritten, stream);
-        if (fileWritten != bytesWritten)
+        stream.write(reinterpret_cast<const char *>(compressed_buffer), bytesWritten);
+        if (stream.fail())
         {
             DCMJPLS_WARN("Writing the JPEG-LS file failed, file system full?");
             cond = EC_InvalidStream;
@@ -120,11 +120,11 @@ static int createAndWriteJPLS(
  */
 static int compressJPEGLSRendered(
   DiImage *dimage,
-  FILE *stream,
+  STD_NAMESPACE ostream& stream,
   const unsigned long frame,
   OFBool force8Bit)
 {
-    if ((dimage == NULL) || (stream == NULL)) return 0;
+    if (dimage == NULL) return 0;
 
     /* determine image parameters */
     int depth = dimage->getBits();
@@ -155,10 +155,10 @@ static int compressJPEGLSRendered(
  */
 static int compressJPEGLSLossless(
   DiImage *dimage,
-  FILE *stream,
+  STD_NAMESPACE ostream& stream,
   const unsigned long frame)
 {
-    if ((dimage == NULL) || (stream == NULL)) return 0;
+    if (dimage == NULL) return 0;
 
     // access essential image parameters
     int width = dimage->getColumns();
@@ -297,7 +297,7 @@ static int compressJPEGLSLossless(
 
 int DiJPLSPlugin::write(
   DiImage *dimage,
-  FILE *stream,
+  STD_NAMESPACE ostream& stream,
   const unsigned long frame) const
 {
     if (trueLosslessMode_)

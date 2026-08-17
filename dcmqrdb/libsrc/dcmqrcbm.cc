@@ -614,6 +614,30 @@ OFCondition DcmQueryRetrieveMoveContext::addAllStoragePresentationContexts(T_ASC
         transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
         numTransferSyntaxes = 4;
         break;
+      case EXS_HighThroughputJPEG2000LosslessOnly:
+        /* we prefer HTJ2K Lossless */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
+      case EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly:
+        /* we prefer HTJ2K Lossless Compression */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
+      case EXS_HighThroughputJPEG2000:
+        /* we prefer HTJ2K */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionTransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
       case EXS_JPEGLSLossless:
         /* we prefer JPEG-LS Lossless */
         transferSyntaxes[0] = UID_JPEGLSLosslessTransferSyntax;

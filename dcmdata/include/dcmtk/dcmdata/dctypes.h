@@ -224,6 +224,9 @@ struct DCMTK_DCMDATA_EXPORT DCMTypes
     /// The default is to use the DCMTK-specific format.
     static const size_t XF_useNativeModel;
 
+    /// encode "small (<= 1024 bytes)" binary data as Base64 (MIME) for the Native DICOM Model
+    static const size_t XF_smallEncodeBase64;
+
     ///@}
 
     /** @name convertCharacterSet() flags.

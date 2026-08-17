@@ -99,6 +99,12 @@ extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnsigned64bitVeryLongVRGen
  */
 extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnknownVRConversion; /* default OFFalse */
 
+/** Global flag to enable/disable the automatic re-conversion of defined
+ *  length UN pixel data elements read in an explicit VR transfer syntax, if the real
+ *  VR is defined in the data dictionary.
+ */
+extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnknownPixelDataVRConversion; /* default OFFalse */
+
 
 /** Global function that enables the generation of "new" value representations,
  *  i.e. the ones that have been introduced after the first edition of the DICOM

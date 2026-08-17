@@ -119,7 +119,7 @@ OFCondition DcmOtherDouble::writeXML(STD_NAMESPACE ostream &out,
         if (getLengthField() > 0)
         {
             /* encode binary data as Base64 */
-            if (flags & DCMTypes::XF_encodeBase64)
+            if (flags & DCMTypes::XF_encodeBase64 || (flags & DCMTypes::XF_smallEncodeBase64 && getLengthField() <= 1024))
             {
                 out << "<InlineBinary>";
                 Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue());
@@ -190,7 +190,7 @@ OFCondition DcmOtherDouble::writeJson(STD_NAMESPACE ostream &out,
     {
         /* adjust byte order to little endian */
         Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-        result = format.writeBinaryAttribute(out, getTag(), getLengthField(), byteValues);
+        result = format.writeBinaryAttribute(out, *this);
     }
 
     /* write JSON Closer */

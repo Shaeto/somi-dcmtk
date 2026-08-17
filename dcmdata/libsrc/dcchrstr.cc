@@ -235,8 +235,7 @@ OFCondition DcmCharString::writeJson(STD_NAMESPACE ostream &out,
         if (format.asBulkDataURI(getTag(), getLength()))
         {
             /* adjust byte order to little endian */
-            Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-            result = format.writeBulkData(out, getTag(), getLengthField(), byteValues);
+            result = format.writeBulkData(out, *this);
         }
         else
         {

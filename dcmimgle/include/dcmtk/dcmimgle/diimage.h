@@ -514,6 +514,18 @@ class DCMTK_DCMIMGLE_EXPORT DiImage
                             const unsigned long frame,
                             const int bits) = 0;
 
+    /** write pixel data to raw PPM file (abstract)
+     *
+     ** @param  stream  open C++ output stream
+     *  @param  frame   index of frame used for output
+     *  @param  bits    number of bits used for output of pixel data
+     *
+     ** @return true if successful, false otherwise
+     */
+    virtual int writeRawPPM(STD_NAMESPACE ostream& stream,
+                            const unsigned long frame,
+                            const int bits) = 0;
+
     /** write pixel data to BMP file
      *
      ** @param  stream  open C output stream
@@ -523,6 +535,18 @@ class DCMTK_DCMIMGLE_EXPORT DiImage
      ** @return true if successful, false otherwise
      */
     virtual int writeBMP(FILE *stream,
+                         const unsigned long frame,
+                         const int bits);
+
+    /** write pixel data to BMP file
+     *
+     ** @param  stream  open C++ output stream
+     *  @param  frame   index of frame used for output (default: first frame = 0)
+     *  @param  bits    number of bits used for output of pixel data (8, 24 or 32)
+     *
+     ** @return true if successful, false otherwise
+     */
+    virtual int writeBMP(STD_NAMESPACE ostream&,
                          const unsigned long frame,
                          const int bits);
 

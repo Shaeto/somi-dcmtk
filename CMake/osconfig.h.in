@@ -492,6 +492,9 @@
 /* Define if we are compiling with OpenJPEG support */
 #cmakedefine WITH_OPENJPEG
 
+/* Define if we are compiling with JPEG-2000 Grok support. */
+#cmakedefine WITH_LIBGROK
+
 /* Define if we are compiling with OpenSSL support */
 #cmakedefine WITH_OPENSSL
 

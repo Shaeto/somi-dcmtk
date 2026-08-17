@@ -128,6 +128,14 @@ public:
      */
     const DcmDictEntry* findEntry(const DcmTagKey& key, const char *privCreator) const;
 
+    /** dictionary lookup and remove entry for the given tag key and private creator name.
+     *  First the normal tag dictionary is searched.  If not found
+     *  then the repeating tag dictionary is searched.
+     *  @param key tag key
+     *  @param privCreator private creator name, may be NULL
+     */
+    void removeEntry(const DcmTagKey& key, const char *privCreator);
+
     /** dictionary lookup for the given attribute name.
      *  First, the normal tags data dictionary is searched.  If not found, the
      *  repeating groups data dictionary is searched.

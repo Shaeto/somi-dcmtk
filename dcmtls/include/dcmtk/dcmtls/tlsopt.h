@@ -120,6 +120,27 @@ public:
      */
     static void printLibraryVersion();
 
+    DcmKeyFileFormat get_keyFileFormat() const { return opt_keyFileFormat; }
+
+    OFBool get_doAuthenticate() const { return opt_doAuthenticate; }
+
+    const char* get_privateKeyFile() const { return opt_privateKeyFile; }
+
+    const char* get_certificateFile() const { return opt_certificateFile; }
+
+    const char* get_passwd() const { return opt_passwd; }
+
+    DcmTLSSecurityProfile get_tlsProfile() const { return opt_tlsProfile; }
+
+    const char* get_readSeedFile() const { return opt_readSeedFile; }
+
+    const char* get_writeSeedFile() const { return opt_writeSeedFile; }
+
+    DcmCertificateVerification get_certVerification() const { return opt_certVerification; }
+
+    const char* get_dhparam() const { return opt_dhparam; }
+
+private:
 protected:
 #ifdef WITH_OPENSSL
     /// flag indicating the file format of certificates and private keys: PEM or ASN.1
@@ -261,6 +282,9 @@ public:
       OFConsoleApplication& app,
       OFCommandLine& cmd);
 
+    /** Parse lists of certificate files and directories from the given command line arguments.
+     */
+    OFBool getCertsAndCiphers(OFConsoleApplication& app, OFCommandLine& cmd, OFList<OFString>& cert_files, OFList<OFString>& cert_dirs, OFList<OFString>& ciphers);
 private:
 
 };

@@ -287,6 +287,16 @@ DCMTK_DCMNET_EXPORT OFCondition ASC_initializeNetwork(
     T_ASC_Network ** network,
     unsigned long options = 0);
 
+// NS-SOMI, инициализация сети для уже открытого соединения
+DCMTK_DCMNET_EXPORT OFCondition ASC_initializeNetwork(
+    T_ASC_NetworkRole role,
+    DcmTransportLayer *layer,
+    int takeoverOwnership,
+    DcmTransportConnection *connection,
+    int timeout,
+    T_ASC_Network ** network,
+    unsigned long options = 0);
+
 /** network instance destruction function (destructor)
  *  @param network T_ASC_Network will be freed by this routine
  *  @return EC_Normal if successful, an error code otherwise

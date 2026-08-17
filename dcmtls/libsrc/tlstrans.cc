@@ -27,6 +27,7 @@
 #ifdef HAVE_WINDOWS_H
 // on Windows, we need Winsock2 for network functions
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #endif
 
 
@@ -41,6 +42,12 @@ BEGIN_EXTERN_C
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 END_EXTERN_C
+
+#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/un.h>
+#include <linux/sockios.h> 
+#endif 
 
 #ifdef DCMTK_HAVE_POLL
 #include <poll.h>
@@ -107,6 +114,7 @@ static OFCondition convertSSLError(int sslError)
 DcmTLSConnection::DcmTLSConnection(DcmNativeSocketType openSocket, SSL *newTLSConnection)
 : DcmTransportConnection(openSocket)
 , tlsConnection(newTLSConnection)
+, lastErrorCode(SSL_ERROR_NONE)
 {
 }
 
@@ -118,24 +126,24 @@ DcmTLSConnection::~DcmTLSConnection()
 OFCondition DcmTLSConnection::serverSideHandshake()
 {
   if (tlsConnection == NULL) return DCMTLS_EC_NoTLSTransportConnectionPresent;
-  int result = SSL_get_error(tlsConnection, SSL_accept(tlsConnection));
+  lastErrorCode = SSL_get_error(tlsConnection, SSL_accept(tlsConnection));
 
   // if the certificate verification has failed, the certificate is already
   // unavailable at this point. We know that something has gone wrong, but
   // OpenSSL does not tell us who tried to connect.
-  if (result == SSL_ERROR_NONE) logTLSConnection();
+  if (lastErrorCode == SSL_ERROR_NONE) logTLSConnection();
 
-  return convertSSLError(result);
+  return convertSSLError(lastErrorCode);
 }
 
 OFCondition DcmTLSConnection::clientSideHandshake()
 {
   DCMTLS_TRACE("Starting TLS client handshake");
   if (tlsConnection == NULL) return DCMTLS_EC_NoTLSTransportConnectionPresent;
-  int result = SSL_get_error(tlsConnection, SSL_connect(tlsConnection));
-  if (result == SSL_ERROR_NONE) logTLSConnection();
+  lastErrorCode = SSL_get_error(tlsConnection, SSL_connect(tlsConnection));
+  if (lastErrorCode == SSL_ERROR_NONE) logTLSConnection();
 
-  return convertSSLError(result);
+  return convertSSLError(lastErrorCode);
 }
 
 OFCondition DcmTLSConnection::renegotiate(const char *newSuite)
@@ -143,23 +151,39 @@ OFCondition DcmTLSConnection::renegotiate(const char *newSuite)
   if (tlsConnection == NULL) return DCMTLS_EC_NoTLSTransportConnectionPresent;
   if (newSuite == NULL) return EC_IllegalCall;
 
-  int result = SSL_get_error(tlsConnection, SSL_set_cipher_list(tlsConnection, newSuite));
-  if (result != SSL_ERROR_NONE) return convertSSLError(result);
+  lastErrorCode = SSL_get_error(tlsConnection, SSL_set_cipher_list(tlsConnection, newSuite));
+  if (lastErrorCode != SSL_ERROR_NONE) return convertSSLError(lastErrorCode);
 
-  result = SSL_get_error(tlsConnection, SSL_renegotiate(tlsConnection));
-  return convertSSLError(result);
+  lastErrorCode = SSL_get_error(tlsConnection, SSL_renegotiate(tlsConnection));
+  return convertSSLError(lastErrorCode);
 }
 
 ssize_t DcmTLSConnection::read(void *buf, size_t nbyte)
 {
-  if (tlsConnection) return SSL_read(tlsConnection, OFreinterpret_cast(char*, buf), OFstatic_cast(int, nbyte));
+  if (tlsConnection) {
+    ssize_t rc = SSL_read(tlsConnection, OFreinterpret_cast(char*, buf), OFstatic_cast(int, nbyte));
+    if (rc > 0) {
+      updatePeerStatistics(rc, 0);
+      lastErrorCode = SSL_ERROR_NONE;
+    } else
+      lastErrorCode = SSL_get_error(tlsConnection, rc);
+    return rc;
+  }
   errno = EIO; /* IO Error */
   return -1;
 }
 
 ssize_t DcmTLSConnection::write(void *buf, size_t nbyte)
 {
-  if (tlsConnection) return SSL_write(tlsConnection, OFreinterpret_cast(char*, buf), OFstatic_cast(int, nbyte));
+  if (tlsConnection) {
+    ssize_t rc = SSL_write(tlsConnection, OFreinterpret_cast(char*, buf), OFstatic_cast(int, nbyte));
+    if (rc > 0) {
+      updatePeerStatistics(0, rc);
+      lastErrorCode = SSL_ERROR_NONE;
+    } else
+      lastErrorCode = SSL_get_error(tlsConnection, rc);
+    return rc;
+  }
   errno = EIO; /* IO Error */
   return -1;
 }
@@ -171,7 +195,7 @@ void DcmTLSConnection::close()
     // execute SSL_shutdown(), which sends the TLS close_notify alert to the peer,
     // unless we are the parent process after a fork() operation and this connection
     // will be handled by the client.
-    if (! isParentProcessMode()) SSL_shutdown(tlsConnection);
+    if (! isParentProcessMode()) lastErrorCode = SSL_get_error(tlsConnection, SSL_shutdown(tlsConnection));
     SSL_free(tlsConnection);
     tlsConnection = NULL;
   }
@@ -228,6 +252,11 @@ unsigned long DcmTLSConnection::getPeerCertificate(void *buf, unsigned long bufL
   return result;
 }
 
+int DcmTLSConnection::getDataSizeAvailable()
+{
+  return SSL_pending(tlsConnection);
+}
+
 OFBool DcmTLSConnection::networkDataAvailable(int timeout)
 {
   /* this is an approximation since SSL_pending does not support
@@ -276,6 +305,54 @@ OFBool DcmTLSConnection::networkDataAvailable(int timeout)
   }
 }
 
+OFBool DcmTLSConnection::networkReadyForWrite(int timeout)
+{
+  if (tlsConnection == NULL) return OFFalse;
+
+  struct timeval t;
+  int nfound;
+
+#ifndef DCMTK_HAVE_POLL
+  fd_set fdset;
+  FD_ZERO(&fdset);
+  FD_SET(getSocket(), &fdset);
+#endif
+  t.tv_sec = timeout;
+  t.tv_usec = 0;
+
+#ifdef DCMTK_HAVE_POLL
+  struct pollfd pfd[] =
+  {
+   { getSocket(), POLLOUT, 0 }
+  };
+  nfound = poll(pfd, 1, t.tv_sec*1000+(t.tv_usec/1000));
+#else
+  // This is safe because on Windows the first select() parameter is ignored anyway
+  nfound = select(OFstatic_cast(int, getSocket() + 1), NULL, &fdset, NULL, &t);
+#endif /* DCMTK_HAVE_POLL */
+
+  if (DCM_dcmnetLogger.isEnabledFor(OFLogger::DEBUG_LOG_LEVEL))
+  {
+    DU_logSelectResult(nfound);
+  }
+  if (nfound <= 0) return OFFalse;
+  else
+  {
+#ifdef DCMTK_HAVE_POLL
+    if (pfd[0].revents & POLLOUT) return OFTrue;
+    else return OFFalse;  /* This should not really happen */
+#else
+    if (FD_ISSET(getSocket(), &fdset)) return OFTrue;
+    else return OFFalse;  /* This should not really happen */
+#endif
+  }
+}
+
+OFerror_code DcmTLSConnection::getLastErrorCode()
+{
+    return OFerror_code( lastErrorCode, OFsystem_category() );
+}
+
 OFBool DcmTLSConnection::isTransparentConnection()
 {
   return OFFalse;
@@ -312,6 +389,64 @@ void DcmTLSConnection::logTLSConnection()
   DCMTLS_DEBUG(
     "================== BEGIN TLS CONNECTION DETAILS =================\n" << dumpConnectionParameters(s) <<
     "\n=================== END TLS CONNECTION DETAILS ==================");
+}
+
+OFCondition DcmTLSConnection::getConnectionAddressName(OFString& str)
+{
+    if (getSocket() == -1)
+        return EC_IllegalCall;
+
+    // biggest possible length is 108 bytes for unix socket path
+    char myIP[256];
+
+    // use biggest structure from sockaddr family
+    struct sockaddr_in6 my_addr;
+    socklen_t len = sizeof(my_addr);
+    memset(&my_addr, 0, sizeof(my_addr));
+
+    if (getsockname(getSocket(), (struct sockaddr *) &my_addr, &len) == 0)
+    {
+        if (((sockaddr *)&my_addr)->sa_family == AF_INET6)
+        {
+            if (inet_ntop(AF_INET6, &((sockaddr_in6 *)&my_addr)->sin6_addr, myIP, sizeof(myIP)) == NULL)
+            {
+                OFString msg = "inet_ntop error (";
+                msg += OFStandard::getLastNetworkErrorCode().message();
+                msg += ") occurred in routine: getConnectionAddressName";
+
+                return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+            }
+        }
+#ifdef __linux__
+        else if (((sockaddr *)&my_addr)->sa_family == AF_UNIX)
+        {
+           strncpy(myIP, ((sockaddr_un *)&my_addr)->sun_path, sizeof(myIP) - 1);
+        }
+#endif
+        else
+        {
+            if (inet_ntop(AF_INET, &((sockaddr_in *)&my_addr)->sin_addr, myIP, sizeof(myIP)) == NULL)
+            {
+                OFString msg = "inet_ntop error (";
+                msg += OFStandard::getLastNetworkErrorCode().message();
+                msg += ") occurred in routine: getConnectionAddressName";
+
+                return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+            }
+        }
+    }
+    else
+    {
+        OFString msg = "getsockname error (";
+        msg += OFStandard::getLastNetworkErrorCode().message();
+        msg += ") occurred in routine: getConnectionAddressName";
+
+        return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+    }
+
+    str = myIP;
+
+    return EC_Normal;
 }
 
 #else  /* WITH_OPENSSL */

@@ -159,7 +159,11 @@ static const DcmCipherSuiteList globalCipherSuiteList[] =
     {"TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8",            TLS1_TXT_ECDHE_ECDSA_WITH_AES_256_CCM_8,         TPV_TLSv12, TKE_ECDH,       TCA_ECDSA,  TCE_AES,      TCM_CBC_MAC, TKM_CCM,  256, 256},
 #endif
     {"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",       TLS1_TXT_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,    TPV_TLSv12, TKE_ECDH,       TCA_ECDSA,  TCE_AESGCM,   TCM_AEAD,    TKM_GCM,  256, 256},
-    {"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",         TLS1_TXT_ECDHE_RSA_WITH_AES_256_GCM_SHA384,      TPV_TLSv12, TKE_ECDH,       TCA_RSA,    TCE_AESGCM,   TCM_AEAD,    TKM_GCM,  256, 256}
+    {"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",         TLS1_TXT_ECDHE_RSA_WITH_AES_256_GCM_SHA384,      TPV_TLSv12, TKE_ECDH,       TCA_RSA,    TCE_AESGCM,   TCM_AEAD,    TKM_GCM,  256, 256},
+
+    {"TLS_GOSTR341112_256_WITH_MAGMA_CTR_OMAC",       "GOST2012-MAGMA-MAGMAOMAC",                      TPV_TLSv12, TKE_DH,         TCA_GOSTR341112,  TCE_Magma,      TCM_CBC_MAC,  TKM_CTR_ACPKM, 256, 256},
+    {"TLS_GOSTR341112_256_WITH_KUZNYECHIK_CTR_OMAC",  "GOST2012-KUZNYECHIK-KUZNYECHIKOMAC",            TPV_TLSv12, TKE_DH,         TCA_GOSTR341112,  TCE_Kuznyechik, TCM_CBC_MAC,  TKM_CTR_ACPKM, 256, 256},
+    {"TLS_GOSTR341112_256_WITH_28147_CNT_IMIT",       "IANA-GOST2012-GOST8912-GOST8912",               TPV_TLSv12, TKE_DH,         TCA_GOSTR341112,  TCE_GOST28147,  TCM_GOST_MAC, TKM_CNT_IMIT,  256, 256}
 };
 
 #define GLOBAL_NUM_CIPHERSUITES (sizeof(globalCipherSuiteList)/sizeof(DcmCipherSuiteList))
@@ -178,6 +182,10 @@ static const DcmCipherSuiteList globalTLS13CipherSuiteList[] =
     {"TLS_AES_128_GCM_SHA256",                        TLS1_3_RFC_AES_128_GCM_SHA256,                   TPV_TLSv13, TKE_TLSv13,     TCA_TLSv13, TCE_AES,      TCM_SHA256,  TKM_GCM,  128, 128},
     {"TLS_CHACHA20_POLY1305_SHA256",                  TLS1_3_RFC_CHACHA20_POLY1305_SHA256,             TPV_TLSv13, TKE_TLSv13,     TCA_TLSv13, TCE_ChaCha20, TCM_SHA256,  TKM_NA,   256, 256},
     {"TLS_AES_256_GCM_SHA384",                        TLS1_3_RFC_AES_256_GCM_SHA384,                   TPV_TLSv13, TKE_TLSv13,     TCA_TLSv13, TCE_AES,      TCM_SHA384,  TKM_GCM,  256, 256},
+    {"TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_L",     "TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_L",     TPV_TLSv13, TKE_TLSv13_GOST, TCA_TLSv13_GOST, TCE_Kuznyechik, TCM_GOSTR341112, TKM_MGM, 256, 256},
+    {"TLS_GOSTR341112_256_WITH_MAGMA_MGM_L",          "TLS_GOSTR341112_256_WITH_MAGMA_MGM_L",          TPV_TLSv13, TKE_TLSv13_GOST, TCA_TLSv13_GOST, TCE_Magma,      TCM_GOSTR341112, TKM_MGM, 256, 256},
+    {"TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_S",     "TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_S",     TPV_TLSv13, TKE_TLSv13_GOST, TCA_TLSv13_GOST, TCE_Kuznyechik, TCM_GOSTR341112, TKM_MGM, 256, 256},
+    {"TLS_GOSTR341112_256_WITH_MAGMA_MGM_S",          "TLS_GOSTR341112_256_WITH_MAGMA_MGM_S",          TPV_TLSv13, TKE_TLSv13_GOST, TCA_TLSv13_GOST, TCE_Magma,      TCM_GOSTR341112, TKM_MGM, 256, 256}
 };
 
 #define GLOBAL_NUM_TLS13_CIPHERSUITES (sizeof(globalTLS13CipherSuiteList)/sizeof(DcmCipherSuiteList))
@@ -451,6 +459,9 @@ OFCondition DcmTLSCiphersuiteHandler::addCipherSuite(const char *suite)
   // first look up the index for the TLS ciphersuite name,
   // then look up the OpenSSL ciphersuite name based on this index.
   size_t idx = lookupCiphersuite(suite); // can handle NULL pointers
+  if (idx >= GLOBAL_NUM_CIPHERSUITES) {
+      idx = lookupCiphersuiteByOpenSSLName(suite);
+  }
   if (idx < GLOBAL_NUM_CIPHERSUITES)
   {
     if (! ciphersuiteSupported[idx])
@@ -549,6 +560,20 @@ OFCondition DcmTLSCiphersuiteHandler::addCipherSuite(const char *suite)
     ciphersuiteList.push_back(idx);
     return EC_Normal;
   }
+
+  idx = lookupTLS13Ciphersuite(suite);
+  if (idx >= GLOBAL_NUM_TLS13_CIPHERSUITES) {
+      idx = lookupTLS13CiphersuiteByOpenSSLName(suite);
+  }
+  if (idx < GLOBAL_NUM_TLS13_CIPHERSUITES) {
+      if (!isTLS13Enabled()) {
+         DCMTLS_FATAL("Ciphersuite '" << suite << "' not permitted with security profile '" << lookupProfileName(currentProfile) << "'");
+         return DCMTLS_EC_CiphersuiteNotAllowed;
+      }
+      tls13ciphersuiteList.push_back(idx);
+      return EC_Normal;
+  }
+
   // invalid/unknown cipher suite name
   return DCMTLS_EC_UnknownCiphersuite( suite ? suite : "(NULL)" );
 }

@@ -10,3 +10,5 @@ endforeach()
 foreach(PROGRAM dcmcjpls dcmdjpls dcml2pnm)
   DCMTK_TARGET_LINK_MODULES(${PROGRAM} dcmjpls dcmtkcharls dcmimage)
 endforeach()
+
+DCMTK_TARGET_LINK_MODULES(dcmcjpls dcmjpls dcmtkcharls dcmjpeg ijg8 ijg12 ijg16 dcmimage dcmimgle dcmdata oflog ofstd ofstd)

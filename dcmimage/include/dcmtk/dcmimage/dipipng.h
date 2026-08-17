@@ -102,7 +102,7 @@ class DCMTK_DCMIMAGE_EXPORT DiPNGPlugin
      *  @return true if successful, false otherwise
      */
     virtual int write(DiImage *image,
-                      FILE *stream,
+                      STD_NAMESPACE ostream& stream,
                       const unsigned long frame = 0) const;
 
     /** set interlace type for PNG creation

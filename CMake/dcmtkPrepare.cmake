@@ -190,6 +190,7 @@ endif()
 # DCMTK build options
 option(DCMTK_WITH_TIFF "Configure DCMTK with support for TIFF." ON)
 option(DCMTK_WITH_PNG "Configure DCMTK with support for PNG." ON)
+option(DCMTK_WITH_LIBGROK "Configure DCMTK with support for JPEG-2000." ON)
 option(DCMTK_WITH_XML "Configure DCMTK with support for XML." ON)
 option(DCMTK_WITH_ZLIB "Configure DCMTK with support for ZLIB." ON)
 option(DCMTK_WITH_OPENSSL "Configure DCMTK with support for OPENSSL." ON)

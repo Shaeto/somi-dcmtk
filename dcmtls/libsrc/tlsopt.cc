@@ -632,3 +632,37 @@ OFCondition DcmTLSOptions::createTransportLayer(
     return EC_Normal;
 }
 #endif
+
+OFBool DcmTLSOptions::getCertsAndCiphers(OFConsoleApplication& app, OFCommandLine& cmd, OFList<OFString>& cert_files, OFList<OFString>& cert_dirs, OFList<OFString>& ciphers)
+{
+    if (cmd.findOption("--add-cert-file", 0, OFCommandLine::FOM_First))
+    {
+      const char *current = NULL;
+      do {
+        app.checkValue(cmd.getValue(current));
+        cert_files.push_back(current);
+      } while (cmd.findOption("--add-cert-file", 0, OFCommandLine::FOM_Next));
+    }
+
+    if (cmd.findOption("--add-cert-dir", 0, OFCommandLine::FOM_First))
+    {
+      const char *current = NULL;
+      do {
+        app.checkValue(cmd.getValue(current));
+        cert_dirs.push_back(current);
+      } while (cmd.findOption("--add-cert-dir", 0, OFCommandLine::FOM_Next));
+    }
+
+    // get additional ciphersuites
+    if (cmd.findOption("--cipher", 0, OFCommandLine::FOM_First))
+    {
+        const char *current = NULL;
+        do
+        {
+          app.checkValue(cmd.getValue(current));
+          ciphers.push_back(current);
+        } while (cmd.findOption("--cipher", 0, OFCommandLine::FOM_Next));
+    }
+
+    return OFTrue;
+}

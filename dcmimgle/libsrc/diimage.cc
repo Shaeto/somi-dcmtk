@@ -893,3 +893,96 @@ int DiImage::writeBMP(FILE *stream,
     }
     return result;
 }
+
+int DiImage::writeBMP(STD_NAMESPACE ostream& stream,
+                      const unsigned long frame,
+                      const int bits)
+{
+    int result = 0;
+    if (stream.good() && ((bits == 8) || (bits == 24) || (bits == 32)))
+    {
+        /* create device independent bitmap: palette (8) or truecolor (24/32) */
+        void *data = NULL;
+        const unsigned long bytes = createDIB(data, 0, frame, bits, 1 /*upsideDown*/);
+        if ((data != NULL) && (bytes > 0))
+        {
+            /* number of bytes */
+            SB_BitmapFileHeader fileHeader;
+            SB_BitmapInfoHeader infoHeader;
+            Uint32 *palette = (bits == 8) ? new Uint32[256] : OFstatic_cast(Uint32 *, NULL);
+            /* fill bitmap file header with data */
+            fileHeader.bfType[0] = 'B';
+            fileHeader.bfType[1] = 'M';
+            fileHeader.bfSize = 14 /*sizeof(SB_BitmapFileHeader)*/ + 40 /*sizeof(SB_BitmapInfoHeader)*/ + bytes;
+            fileHeader.bfReserved1 = 0;
+            fileHeader.bfReserved2 = 0;
+            fileHeader.bfOffBits = 14 /*sizeof(SB_BitmapFileHeader)*/ + 40 /*sizeof(SB_BitmapInfoHeader)*/;
+            /* fill bitmap info header with data */
+            infoHeader.biSize = 40 /*sizeof(SB_BitmapInfoHeader)*/;
+            infoHeader.biWidth = Columns;
+            infoHeader.biHeight = Rows;
+            infoHeader.biPlanes = 1;
+            infoHeader.biBitCount = bits;
+            infoHeader.biCompression = 0;
+            infoHeader.biSizeImage = 0;
+            infoHeader.biXPelsPerMeter = 0;
+            infoHeader.biYPelsPerMeter = 0;
+            infoHeader.biClrUsed = 0;
+            infoHeader.biClrImportant = 0;
+            /* create and fill color palette */
+            if (palette != NULL)
+            {
+                /* add palette size */
+                fileHeader.bfSize += 256 * 4;
+                fileHeader.bfOffBits += 256 * 4;
+                /* fill palette entries with gray values */
+                for (Uint32 i = 0; i < 256; ++i)
+                    palette[i] = (i << 16) | (i << 8) | i;
+            }
+            /* swap bytes if necessary */
+            if (gLocalByteOrder != EBO_LittleEndian)
+            {
+                /* other data elements are always '0' and, therefore, can remain as they are */
+                swap4Bytes(OFreinterpret_cast(Uint8 *, &fileHeader.bfSize));
+                swap4Bytes(OFreinterpret_cast(Uint8 *, &fileHeader.bfOffBits));
+                swap4Bytes(OFreinterpret_cast(Uint8 *, &infoHeader.biSize));
+                swap4Bytes(OFreinterpret_cast(Uint8 *, &infoHeader.biWidth));
+                swap4Bytes(OFreinterpret_cast(Uint8 *, &infoHeader.biHeight));
+                swap2Bytes(OFreinterpret_cast(Uint8 *, &infoHeader.biPlanes));
+                swap2Bytes(OFreinterpret_cast(Uint8 *, &infoHeader.biBitCount));
+                if (palette != NULL)
+                    swapBytes(OFreinterpret_cast(Uint8 *, palette), 256 * 4 /*byteLength*/, 4 /*valWidth*/);
+            }
+            /* write bitmap file header: do not write the struct because of 32-bit alignment */
+            int ok = (stream.write(OFreinterpret_cast(const char *, &fileHeader.bfType), sizeof(fileHeader.bfType)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &fileHeader.bfSize), sizeof(fileHeader.bfSize)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &fileHeader.bfReserved1), sizeof(fileHeader.bfReserved1)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &fileHeader.bfReserved2), sizeof(fileHeader.bfReserved2)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &fileHeader.bfOffBits), sizeof(fileHeader.bfOffBits)).good());
+            /* write bitmap info header: do not write the struct because of 32-bit alignment  */
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biSize), sizeof(infoHeader.biSize)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biWidth), sizeof(infoHeader.biWidth)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biHeight), sizeof(infoHeader.biHeight)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biPlanes), sizeof(infoHeader.biPlanes)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biBitCount), sizeof(infoHeader.biBitCount)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biCompression), sizeof(infoHeader.biCompression)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biSizeImage), sizeof(infoHeader.biSizeImage)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biXPelsPerMeter), sizeof(infoHeader.biXPelsPerMeter)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biYPelsPerMeter), sizeof(infoHeader.biYPelsPerMeter)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biClrUsed), sizeof(infoHeader.biClrUsed)).good());
+            ok &= (stream.write(OFreinterpret_cast(const char *, &infoHeader.biClrImportant), sizeof(infoHeader.biClrImportant)).good());
+            /* write color palette (if applicable) */
+            if (palette != NULL)
+                ok &= (stream.write(OFreinterpret_cast(const char *, palette), 4 * 256).good());
+            /* write pixel data */
+            ok &= (stream.write(OFreinterpret_cast(const char *, data), OFstatic_cast(size_t, bytes)).good());
+            /* delete color palette */
+            delete[] palette;
+            if (ok)
+                result = 1;
+        }
+        /* delete pixel data */
+        delete OFstatic_cast(char *, data);     // type cast necessary to avoid compiler warnings using gcc >2.95
+    }
+    return result;
+}

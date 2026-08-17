@@ -449,6 +449,11 @@ class DCMTK_DCMDATA_EXPORT DicomDirInterface
         return ConsistencyCheck;
     }
 
+    OFBool mandatoryChecks() const
+    {
+        return DoMandatoryChecks;
+    }
+
     /** enable/disable the "abort on first error" mode.
      *  If the mode is enabled, addDicomFile() reports an error message and
      *  returns with an error status code if something went wrong.
@@ -571,6 +576,8 @@ class DCMTK_DCMDATA_EXPORT DicomDirInterface
      */
     OFBool disableConsistencyCheck(const OFBool newMode = OFFalse);
 
+    OFBool disableMandatoryChecks(const OFBool newMode = OFFalse);
+
     /** add pluggable image support.
      *  NB: This plugin is required to create icon images from DICOM files!
      *  @param plugin pointer to an instance of the plugin implementation.
@@ -600,6 +607,13 @@ class DCMTK_DCMDATA_EXPORT DicomDirInterface
      *  @return EC_Normal upon success, an error code otherwise
      */
     OFCondition selectApplicationProfile(const E_ApplicationProfile profile);
+
+    /**
+     * DICOMDIR object used to store the directory information.
+     */
+    OFCondition loadDicomFile(const OFFilename &filename,
+                              const OFFilename &directory,
+                              DcmFileFormat &fileformat);
 
     /** load and check DICOM file regarding the current application profile
      *  @param filename name of the DICOM file to be checked
@@ -1623,6 +1637,8 @@ class DCMTK_DCMDATA_EXPORT DicomDirInterface
     OFBool IconImageMode;
     /// update existing file-set
     OFBool FilesetUpdateMode;
+    /// do mandatory attributes + xfer checks
+    OFBool DoMandatoryChecks;
 
     /// name of the DICOMDIR backup file
     OFFilename BackupFilename;

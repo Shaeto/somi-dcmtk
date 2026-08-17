@@ -117,7 +117,7 @@ OFString DcmPath::toString() const
             pathStr.append(OFconst_cast(DcmTag*, &obj->getTag())->getTagName());
             it++;
         }
-        else if ((vr == EVR_item) || (vr == EVR_dataset))
+        else if ((vr == EVR_item) || (vr == EVR_dataset) || (vr == EVR_metainfo))
         {
 #ifdef PRIu32
             OFStandard::snprintf(buf, sizeof(buf), "[%" PRIu32 "]", (*it)->m_itemNo);
@@ -381,7 +381,7 @@ OFCondition DcmPathProcessor::findOrCreatePath(DcmObject* obj, const OFString& p
 
     // do real work in private member functions
     OFString pathCopy = path;
-    if ((obj->ident() == EVR_item) || (obj->ident() == EVR_dataset))
+    if ((obj->ident() == EVR_item) || (obj->ident() == EVR_dataset) || (obj->ident() == EVR_metainfo))
         return findOrCreateItemPath(OFstatic_cast(DcmItem*, obj), pathCopy);
     else if (obj->ident() == EVR_SQ)
         return findOrCreateSequencePath(OFstatic_cast(DcmSequenceOfItems*, obj), pathCopy);
@@ -409,7 +409,7 @@ OFCondition DcmPathProcessor::findOrDeletePath(DcmObject* obj, const OFString& p
     OFString pathCopy   = path;
     OFCondition result;
     clear();
-    if ((obj->ident() == EVR_item) || (obj->ident() == EVR_dataset))
+    if ((obj->ident() == EVR_item) || (obj->ident() == EVR_dataset) || (obj->ident() == EVR_metainfo))
         result = findOrCreateItemPath(OFstatic_cast(DcmItem*, obj), pathCopy);
     else if (obj->ident() == EVR_SQ)
         result = findOrCreateSequencePath(OFstatic_cast(DcmSequenceOfItems*, obj), pathCopy);
@@ -566,7 +566,7 @@ OFCondition DcmPathProcessor::deleteLastElemFromPath(DcmObject* objSearchedIn, D
     if (path->size() == 1)
     {
         // if we have only a single elem in path, given object must be cont. item
-        if ((objSearchedIn->ident() != EVR_item) && (objSearchedIn->ident() != EVR_dataset))
+        if ((objSearchedIn->ident() != EVR_item) && (objSearchedIn->ident() != EVR_dataset) && (objSearchedIn->ident() != EVR_metainfo))
             return makeOFCondition(OFM_dcmdata, 25, OF_error, "Cannot search leaf element in object being not an item");
         containingItem = OFstatic_cast(DcmItem*, objSearchedIn);
     }

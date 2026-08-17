@@ -108,6 +108,10 @@ typedef struct {
       DcmNativeSocketType listenSocket;
       DcmTransportLayer *tLayer;
       int tLayerOwned;
+      // NS-SOMI
+      DcmTransportConnection *tConn;
+      char bindto[128];
+      int listenSocketDomain;
   }   TCP;
     }   networkSpecific;
 }   PRIVATE_NETWORKKEY;

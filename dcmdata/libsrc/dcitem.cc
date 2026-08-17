@@ -4703,7 +4703,6 @@ OFCondition DcmItem::newDicomElement(DcmElement*& newElement,
         readAsUN);  // read as VR UN (result ignored)
 }
 
-
 OFCondition DcmItem::newDicomElement(DcmElement *&newElement,
                                      DcmTag &tag,
                                      const Uint32 length,
@@ -4717,7 +4716,7 @@ OFCondition DcmItem::newDicomElement(DcmElement *&newElement,
     readAsUN = OFFalse;
 
     /* revert UN elements with finite length back to known VR if possible */
-    if ((evr == EVR_UN) && (length != DCM_UndefinedLength) && dcmEnableUnknownVRConversion.get())
+    if ((evr == EVR_UN) && (length != DCM_UndefinedLength) && (dcmEnableUnknownVRConversion.get() || (dcmEnableUnknownPixelDataVRConversion.get() && tag.getGroup() == 0x7fe0 && tag.getElement() == 0x0010)))
     {
         /* look up VR in data dictionary */
         DcmTag newTag(tag.getGroup(), tag.getElement());

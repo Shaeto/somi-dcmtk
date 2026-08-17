@@ -409,13 +409,18 @@ OFCondition DcmSequenceOfItems::writeJson(STD_NAMESPACE ostream& out,
     // write sequence content
     if (!itemList->empty())
     {
+        unsigned int itemNo = 0;
         format.printValuePrefix(out);
         itemList->seek(ELP_first);
+        format.levelDown(getTag(), itemNo++);
         status = itemList->get()->writeJson(out, format);
+        format.levelUp();
         while (status.good() && itemList->seek(ELP_next))
         {
             format.printNextArrayElementPrefix(out);
+            format.levelDown(getTag(), itemNo++);
             status = itemList->get()->writeJson(out, format);
+            format.levelUp();
         }
         format.printValueSuffix(out);
     }

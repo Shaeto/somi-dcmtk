@@ -1596,7 +1596,7 @@ void DcmElement::writeJsonOpener(STD_NAMESPACE ostream &out,
     /* write "ggggeeee" (no comma, upper case!) */
     /* for private element numbers, zero out 2 first element digits */
     /* or output full element number "eeee" */
-    out << STD_NAMESPACE setw(4) << STD_NAMESPACE uppercase << tag.getETag() << "\":"
+    out << STD_NAMESPACE setw(4) << tag.getETag() << "\":"
         << format.space() << "{" << STD_NAMESPACE dec << STD_NAMESPACE setfill(' ');
     out << STD_NAMESPACE nouppercase;
     /* increase indentation level */
@@ -1628,9 +1628,7 @@ OFCondition DcmElement::writeJson(STD_NAMESPACE ostream &out,
     {
         if (format.asBulkDataURI(getTag(), getLength()))
         {
-            /* adjust byte order to little endian */
-            Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-            result = format.writeBulkData(out, getTag(), getLengthField(), byteValues);
+            result = format.writeBulkData(out, *this);
         }
         else
         {

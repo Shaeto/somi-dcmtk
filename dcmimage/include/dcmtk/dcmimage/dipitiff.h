@@ -109,7 +109,7 @@ class DCMTK_DCMIMAGE_EXPORT DiTIFFPlugin
      *  @return true if successful, false otherwise
      */
     virtual int write(DiImage *image,
-                      FILE *stream,
+                      STD_NAMESPACE ostream& stream,
                       const unsigned long frame = 0) const;
 
     /** set compression type for TIFF creation

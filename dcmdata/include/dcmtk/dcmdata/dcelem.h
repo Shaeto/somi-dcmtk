@@ -957,6 +957,7 @@ class DCMTK_DCMDATA_EXPORT DcmElement
       Uint16 bitsStored) const;
 
   protected:
+    friend class DcmJsonFormat;
 
     /** This function returns this element's value. The returned value corresponds to the
      *   byte ordering (little or big endian) that was passed.

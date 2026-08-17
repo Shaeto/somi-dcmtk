@@ -25,6 +25,7 @@
 #ifdef HAVE_WINDOWS_H
 // on Windows, we need Winsock2 for network functions
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #endif
 
 #include "dcmtk/dcmnet/dcmtrans.h"
@@ -58,6 +59,16 @@ enum
 #endif
 };
 
+#ifdef HAVE_GUSI_H
+#include <GUSI.h>   /* Use the Grand Unified Sockets Interface (GUSI) on Macintosh */
+#endif
+
+#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/un.h>
+#include <linux/sockios.h>
+#endif
+
 OFGlobal<Sint32> dcmSocketSendTimeout(60);
 OFGlobal<Sint32> dcmSocketReceiveTimeout(60);
 
@@ -65,6 +76,7 @@ DcmTransportConnection::DcmTransportConnection(DcmNativeSocketType openSocket)
 : theSocket(openSocket)
 , isForkedParent(OFFalse)
 {
+  m_bytesReceived = m_bytesSent = 0;
   if (theSocket >= 0)
   {
 
@@ -297,6 +309,23 @@ void DcmTransportConnection::dumpConnectionParameters(STD_NAMESPACE ostream& out
     out << dumpConnectionParameters(str) << OFendl;
 }
 
+// novoscript
+void DcmTransportConnection::getPeerStatistics(uint64_t *bytesReceived, uint64_t *bytesSent) const
+{
+  if (bytesReceived)
+    *bytesReceived = m_bytesReceived;
+
+  if (bytesSent)
+    *bytesSent = m_bytesSent;
+}
+
+// novoscript
+void DcmTransportConnection::updatePeerStatistics(uint64_t bytesReceived, uint64_t bytesSent)
+{
+  m_bytesReceived += bytesReceived;
+  m_bytesSent += bytesSent;
+}
+
 void DcmTransportConnection::setParentProcessMode()
 {
   isForkedParent = OFTrue;
@@ -336,20 +365,28 @@ OFCondition DcmTCPConnection::renegotiate(const char * /* newSuite */ )
 
 ssize_t DcmTCPConnection::read(void *buf, size_t nbyte)
 {
+  ssize_t bytes;
 #ifdef HAVE_WINSOCK_H
   return recv(getSocket(), (char *)buf, OFstatic_cast(int, nbyte), 0);
 #else
-  return ::read(getSocket(), (char *)buf, nbyte);
+  bytes = ::read(getSocket(), (char *)buf, nbyte);
 #endif
+  if (bytes>0)
+    updatePeerStatistics(bytes, 0);
+  return bytes;
 }
 
 ssize_t DcmTCPConnection::write(void *buf, size_t nbyte)
 {
+  ssize_t bytes;
 #ifdef HAVE_WINSOCK_H
   return send(getSocket(), (char *)buf, OFstatic_cast(int, nbyte), 0);
 #else
-  return ::write(getSocket(), (char *)buf, nbyte);
+  bytes = ::write(getSocket(), (char *)buf, nbyte);
 #endif
+  if (bytes>0)
+    updatePeerStatistics(0, bytes);
+  return bytes;
 }
 
 void DcmTCPConnection::close()
@@ -380,6 +417,23 @@ unsigned long DcmTCPConnection::getPeerCertificateLength()
 unsigned long DcmTCPConnection::getPeerCertificate(void * /* buf */ , unsigned long /* bufLen */ )
 {
   return 0;
+}
+
+int DcmTCPConnection::getDataSizeAvailable()
+{
+#ifdef HAVE_WINSOCK_H
+    unsigned long bytesAvailable = 0;
+
+    if (ioctlsocket(getSocket(), FIONREAD, &bytesAvailable)==0 && bytesAvailable >= 0) return (int) bytesAvailable;
+#else
+#ifdef __linux__
+    int bytesAvailable = 0;
+
+    if (ioctl(getSocket(), FIONREAD, &bytesAvailable)==0 && bytesAvailable >= 0) return bytesAvailable;
+#endif
+#endif
+
+    return -1;
 }
 
 OFBool DcmTCPConnection::networkDataAvailable(int timeout)
@@ -454,6 +508,83 @@ OFBool DcmTCPConnection::networkDataAvailable(int timeout)
   return OFFalse;
 }
 
+OFBool DcmTCPConnection::networkReadyForWrite(int timeout)
+{
+  struct timeval t;
+  int nfound;
+  OFTimer timer;
+  int lTimeout = timeout;
+
+#ifndef DCMTK_HAVE_POLL
+  fd_set fdset;
+  FD_ZERO(&fdset);
+
+#ifdef __MINGW32__
+  /* on MinGW, FD_SET expects an unsigned first argument */
+  FD_SET((unsigned int) getSocket(), &fdset);
+#else
+  FD_SET(getSocket(), &fdset);
+#endif /* __MINGW32__ */
+#endif /* DCMTK_HAVE_POLL */
+
+  while (1)
+  {
+      // timeval can be undefined after the call to select, see
+      // http://man7.org/linux/man-pages/man2/select.2.html
+      t.tv_sec = lTimeout;
+      t.tv_usec = 0;
+
+#ifdef DCMTK_HAVE_POLL
+      struct pollfd pfd[] =
+      {
+        { getSocket(), POLLOUT, 0 }
+      };
+      nfound = poll(pfd, 1, t.tv_sec*1000+(t.tv_usec/1000));
+#else
+      // This is safe because on Win32 the first parameter of select() is ignored anyway
+      nfound = select(OFstatic_cast(int, getSocket() + 1), NULL, &fdset, NULL, &t);
+#endif /* DCMTK_HAVE_POLL */
+
+      if (nfound < 0)
+      {
+        // check for interrupt call
+        if (OFStandard::getLastNetworkErrorCode().value() == DCMNET_EINTR)
+        {
+            int diff = OFstatic_cast(int, timer.getDiff());
+            if (diff < timeout)
+            {
+                lTimeout = timeout - diff;
+                continue; // retry
+            }
+        }
+        else
+        {
+            DCMNET_ERROR("socket select returned with error: " << OFStandard::getLastNetworkErrorCode().message());
+            return OFFalse;
+        }
+      }
+      if (nfound == 0)
+      {
+        return OFFalse; // a regular timeout
+      }
+      else
+      {
+#ifdef DCMTK_HAVE_POLL
+        if (pfd[0].revents & POLLOUT) return OFTrue;
+#else
+        if (FD_ISSET(getSocket(), &fdset)) return OFTrue;
+#endif
+        else return OFFalse;  /* This should not really happen */
+      }
+  }
+  return OFFalse;
+}
+
+OFerror_code DcmTCPConnection::getLastErrorCode()
+{
+  return OFStandard::getLastNetworkErrorCode();
+}
+
 OFBool DcmTCPConnection::isTransparentConnection()
 {
   return OFTrue;
@@ -463,4 +594,62 @@ OFString& DcmTCPConnection::dumpConnectionParameters(OFString& str)
 {
   str = "Transport connection: TCP/IP, unencrypted.";
   return str;
+}
+
+OFCondition DcmTCPConnection::getConnectionAddressName(OFString& str)
+{
+    if (getSocket() == -1)
+        return EC_IllegalCall;
+
+    // biggest possible length is 108 bytes for unix socket path
+    char myIP[256];
+
+    // use biggest structure from sockaddr family
+    struct sockaddr_in6 my_addr;
+    socklen_t len = sizeof(my_addr);
+    memset(&my_addr, 0, sizeof(my_addr));
+
+    if (getsockname(getSocket(), (struct sockaddr *) &my_addr, &len) == 0)
+    {
+        if (((sockaddr *)&my_addr)->sa_family == AF_INET6)
+        {
+            if (inet_ntop(AF_INET6, &((sockaddr_in6 *)&my_addr)->sin6_addr, myIP, sizeof(myIP)) == NULL)
+            {
+                OFString msg = "inet_ntop error (";
+                msg += OFStandard::getLastNetworkErrorCode().message();
+                msg += ") occurred in routine: getConnectionAddressName";
+
+                return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+            }
+        }
+#ifdef __linux__
+        else if (((sockaddr *)&my_addr)->sa_family == AF_UNIX)
+        {
+           strncpy(myIP, ((sockaddr_un *)&my_addr)->sun_path, sizeof(myIP) - 1);
+        }
+#endif
+        else
+        {
+            if (inet_ntop(AF_INET, &((sockaddr_in *)&my_addr)->sin_addr, myIP, sizeof(myIP)) == NULL)
+            {
+                OFString msg = "inet_ntop error (";
+                msg += OFStandard::getLastNetworkErrorCode().message();
+                msg += ") occurred in routine: getConnectionAddressName";
+
+                return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+            }
+        }
+    }
+    else
+    {
+        OFString msg = "getsockname error (";
+        msg += OFStandard::getLastNetworkErrorCode().message();
+        msg += ") occurred in routine: getConnectionAddressName";
+
+        return makeDcmnetCondition(DULC_TCPIOERROR, OF_error, msg.c_str());
+    }
+
+    str = myIP;
+
+    return EC_Normal;
 }

@@ -120,12 +120,31 @@ public:
    */
   virtual unsigned long getPeerCertificate(void *buf, unsigned long bufLen);
 
+  /** checks whether the transport connection is ready for write.
+   *  Abstract method.
+   *  @param timeout maximum number of seconds to wait if not ready.
+   *     If this parameter is 0, the function does not block.
+   *  @returns true if transport is ready for write, false otherwise.
+   */
+  virtual OFBool networkReadyForWrite(int timeout);
+
   /** checks if data is available to be read on the transport connection.
    *  @param timeout maximum number of seconds to wait if no data is available.
    *     If this parameter is 0, the function does not block.
    *  @returns OFTrue if data is available, OFFalse otherwise.
    */
   virtual OFBool networkDataAvailable(int timeout);
+
+  /** obtains result code for last TLS/SSL I/O operation
+   *  Abstract method.
+   *  @returns result code for TLS/SSL I/O operation.
+   */
+  virtual OFerror_code getLastErrorCode();
+
+  /** obtain number of readable bytes
+   *  @returns number of bytes which are available for immediate read or -1 if check failed
+   */
+  virtual int getDataSizeAvailable();
 
   /** returns OFTrue if this connection is a transparent TCP connection,
    *  OFFalse if the connection is a secure connection.
@@ -137,6 +156,12 @@ public:
    *  @return reference to string
    */
   virtual OFString& dumpConnectionParameters(OFString& str);
+
+  /** determines the current address to which the transport connection is bound
+   * @param str the string for address name
+   * @return EC_Normal if successful, an error code otherwise.
+   */
+  virtual OFCondition getConnectionAddressName(OFString& str);
 
 private:
 
@@ -152,6 +177,8 @@ private:
   /// pointer to the TLS connection structure used by the OpenSSL library
   SSL *tlsConnection;
 
+  /// result code for last TLS/SSL I/O operation
+  int lastErrorCode;
 };
 
 #endif /* WITH_OPENSSL */

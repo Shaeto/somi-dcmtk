@@ -21,6 +21,7 @@
 
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 
+#include "dcmtk/ofstd/ofstack.h"
 #include "dcmtk/dcmdata/dctk.h"
 #include "dcmtk/dcmdata/cmdlnarg.h"
 #include "dcmtk/ofstd/ofconapp.h"
@@ -29,6 +30,10 @@
 #include "dcmtk/dcmjpls/djlsutil.h"   /* for dcmjpls typedefs */
 #include "dcmtk/dcmjpls/djencode.h"   /* for class DJLSEncoderRegistration */
 #include "dcmtk/dcmjpls/djrparam.h"   /* for class DJLSRepresentationParameter */
+#include "dcmtk/dcmjpeg/djdecode.h"  /* for dcmjpeg decoders */
+#include "dcmtk/dcmdata/dcostrmb.h"
+#include "dcmtk/dcmdata/dcistrmb.h"
+#include "dcmtk/dcmdata/dcpxitem.h"
 
 #ifdef WITH_ZLIB
 #include <zlib.h>      /* for zlibVersion() */
@@ -45,9 +50,82 @@
 static OFLogger dcmcjplsLogger = OFLog::getLogger("dcmtk.apps." OFFIS_CONSOLE_APPLICATION);
 
 static char rcsid[] = "$dcmtk: " OFFIS_CONSOLE_APPLICATION " v"
-  OFFIS_DCMTK_VERSION " " OFFIS_DCMTK_RELEASEDATE " $";
+                      OFFIS_DCMTK_VERSION " " OFFIS_DCMTK_RELEASEDATE " $";
 
 // ********************************************
+
+OFBool fixBadToshibaJpegPixels(DcmDataset *dset)
+{
+    OFCondition l_error = EC_Normal;
+    OFStack<DcmStack> pixelStack;
+    static unsigned char toshibaMagicJpeg[] = { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46 };
+
+    DcmStack resultStack;
+    resultStack.push(dset);
+    while(dset->search(DCM_PixelData, resultStack, ESM_afterStackTop, OFTrue).good() && l_error.good())
+    {
+        if (resultStack.top()->ident() == EVR_PixelData)
+        {
+            DcmPixelData *pixelData = OFstatic_cast(DcmPixelData *, resultStack.top());
+
+            unsigned char testBuf[sizeof(toshibaMagicJpeg)];
+
+            memset(testBuf, 0, sizeof(testBuf));
+
+            if (pixelData->getPartialValue(testBuf, 0, sizeof(testBuf)).good())
+            {
+                if (memcmp(testBuf, toshibaMagicJpeg, sizeof(toshibaMagicJpeg)) == 0)
+                {
+                    size_t stackSize = resultStack.card();
+                    if (stackSize >= 3)
+                    {
+                        DcmObject *item = resultStack.elem(1);
+                        DcmObject *seq = resultStack.elem(2);
+
+                        if (item->ident() == EVR_item && seq->ident() == EVR_SQ && (seq->getGTag() == 0x9 && seq->getETag() == 0x1010))
+                        {
+                            pixelStack.push(resultStack);
+                        }
+                    }
+                }
+            }
+        }
+        else
+            l_error = EC_CannotChangeRepresentation;
+    }
+
+    if (l_error.good())
+    {
+        while(pixelStack.size() && l_error.good())
+        {
+            resultStack = pixelStack.top();
+            DcmPixelData *pixelData = OFstatic_cast(DcmPixelData *, resultStack.top());
+
+            pixelData->loadAllDataIntoMemory();
+            Uint8 *jpegData = NULL;
+
+            Uint32 fragmentLength = pixelData->getLength();
+            if (pixelData->getUint8Array(jpegData).good() && jpegData) {
+                DcmPixelSequence *pixSeq = new DcmPixelSequence(DcmTag(DCM_PixelData, EVR_OB));
+                // create empty offset table
+                DcmPixelItem *offsetTable = new DcmPixelItem(DcmTag(DCM_Item,EVR_OB));
+                pixSeq->insert(offsetTable);
+
+                DcmPixelItem *data = new DcmPixelItem(DcmTag(DCM_Item,EVR_OB));
+                data->putUint8Array(jpegData, fragmentLength);
+                pixSeq->insert(data);
+
+                pixelData->putOriginalRepresentation(EXS_JPEGProcess14, NULL, pixSeq);
+                if (pixelData->chooseRepresentation(dset->getOriginalXfer(), NULL, resultStack).good()) {
+
+                }
+            }
+            pixelStack.pop();
+        }
+    }
+
+    return OFTrue;
+}
 
 
 #define SHORTCOL 3
@@ -83,6 +161,7 @@ int main(int argc, char *argv[])
   OFBool           opt_createOffsetTable = OFTrue;
   JLS_UIDCreation  opt_uidcreation = EJLSUC_default;
   OFBool           opt_secondarycapture = OFFalse;
+  OFBool           opt_fixtoshibajfif = OFTrue;
 
   // output options
   E_GrpLenEncoding opt_oglenc = EGL_recalcGL;
@@ -170,6 +249,8 @@ LICENSE_FILE_DECLARE_COMMAND_LINE_OPTIONS
       cmd.addOption("--uid-default",            "+ud",    "assign new UID if lossy compression (default)");
       cmd.addOption("--uid-always",             "+ua",    "always assign new UID");
       cmd.addOption("--uid-never",             "+un",    "never assign new UID");
+    cmd.addSubGroup("Data correction:");
+      cmd.addOption("--fix-toshiba-jfif",       "+fit",    "Fix Toshiba GEIIS invalid JFIF icons");
 
   cmd.addGroup("output options:");
     cmd.addSubGroup("post-1993 value representations:");
@@ -367,6 +448,11 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
       if (cmd.findOption("--uid-never")) opt_uidcreation = EJLSUC_never;
       cmd.endOptionBlock();
 
+      // Data Correction
+      cmd.beginOptionBlock();
+      if (cmd.findOption("--fix-toshiba-jfif")) opt_fixtoshibajfif = OFTrue;
+      cmd.endOptionBlock();
+
       // output options
       // post-1993 value representations
       cmd.beginOptionBlock();
@@ -410,19 +496,22 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
       opt_prefer_cooked, opt_fragmentSize, opt_createOffsetTable,
       opt_uidcreation, opt_secondarycapture, opt_interleaveMode, opt_useFFpadding);
 
+    // NS-SOMI: register jpeg codec for non standard dicoms with different syntaxes
+    DJDecoderRegistration::registerCodecs();
+
     /* make sure data dictionary is loaded */
     if (!dcmDataDict.isDictionaryLoaded())
     {
         OFLOG_WARN(dcmcjplsLogger, "no data dictionary loaded, "
-           << "check environment variable: "
-           << DCM_DICT_ENVIRONMENT_VARIABLE);
+                   << "check environment variable: "
+                   << DCM_DICT_ENVIRONMENT_VARIABLE);
     }
 
     // open inputfile
     if ((opt_ifname == NULL) || (strlen(opt_ifname) == 0))
     {
-      OFLOG_FATAL(dcmcjplsLogger, "invalid filename: <empty string>");
-      return 1;
+        OFLOG_FATAL(dcmcjplsLogger, "invalid filename: <empty string>");
+        return 1;
     }
 
     OFLOG_INFO(dcmcjplsLogger, "reading input file " << opt_ifname);
@@ -431,8 +520,8 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
     OFCondition error = fileformat.loadFile(opt_ifname, opt_ixfer, EGL_noChange, DCM_MaxReadLength, opt_readMode);
     if (error.bad())
     {
-      OFLOG_FATAL(dcmcjplsLogger, error.text() << ": reading file: " <<  opt_ifname);
-      return 1;
+        OFLOG_FATAL(dcmcjplsLogger, error.text() << ": reading file: " <<  opt_ifname);
+        return 1;
     }
     DcmDataset *dataset = fileformat.getDataset();
 
@@ -445,6 +534,14 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
         OFLOG_FATAL(dcmcjplsLogger, "no conversion from compressed original to uncompressed transfer syntax possible");
         return 1;
       }
+    }
+    else
+    {
+        if (opt_fixtoshibajfif && dataset->tagExistsWithValue(DcmTagKey(0x0009, 0x0010)) && dataset->tagExistsWithValue(DcmTagKey(0x0009, 0x1010)))
+        {
+            OFLOG_INFO(dcmcjplsLogger, "Fixing TOSHIBA icons");
+            fixBadToshibaJpegPixels(dataset);
+        }
     }
 
     OFString sopClass;
@@ -468,8 +565,8 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
     OFCondition result = dataset->chooseRepresentation(opt_oxfer, &rp);
     if (result.bad())
     {
-      OFLOG_FATAL(dcmcjplsLogger, result.text() << ": encoding file: " << opt_ifname);
-      return 1;
+        OFLOG_FATAL(dcmcjplsLogger, result.text() << ": encoding file: " << opt_ifname);
+        return 1;
     }
     if (dataset->canWriteXfer(opt_oxfer))
     {
@@ -483,18 +580,19 @@ LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
 
     fileformat.loadAllDataIntoMemory();
     error = fileformat.saveFile(opt_ofname, opt_oxfer, opt_oenctype, opt_oglenc, opt_opadenc,
-      OFstatic_cast(Uint32, opt_filepad), OFstatic_cast(Uint32, opt_itempad), EWM_updateMeta);
+                                OFstatic_cast(Uint32, opt_filepad), OFstatic_cast(Uint32, opt_itempad), EWM_updateMeta);
 
     if (error.bad())
     {
-      OFLOG_FATAL(dcmcjplsLogger, error.text() << ": writing file: " <<  opt_ofname);
-      return 1;
+        OFLOG_FATAL(dcmcjplsLogger, error.text() << ": writing file: " <<  opt_ofname);
+        return 1;
     }
 
     OFLOG_INFO(dcmcjplsLogger, "conversion successful");
 
     // deregister global codecs
     DJLSEncoderRegistration::cleanup();
+    DJDecoderRegistration::cleanup();
 
     return 0;
 }

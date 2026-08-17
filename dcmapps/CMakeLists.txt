@@ -11,6 +11,7 @@ include_directories(
   "${dcmiod_SOURCE_DIR}/include"
   "${dcmjpeg_SOURCE_DIR}/include"
   "${dcmjpls_SOURCE_DIR}/include"
+  "${dcmjp2k_SOURCE_DIR}/include"
   "${dcmnet_SOURCE_DIR}/include"
   "${dcmpmap_SOURCE_DIR}/include"
   "${dcmpstat_SOURCE_DIR}/include"
