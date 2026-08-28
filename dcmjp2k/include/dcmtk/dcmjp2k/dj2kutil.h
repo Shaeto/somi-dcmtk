@@ -1,10 +1,31 @@
-#ifndef DCMJP2K_DJ2KUTILS_H
-#define DCMJP2K_DJ2KUTILS_H
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ---
+ * This file is based on source code from DCMTK (DICOM Toolkit),
+ * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
+ */
+
+#ifndef SOMI_DCMTK_DCMJP2K_DJ2KUTILS_H
+#define SOMI_DCMTK_DCMJP2K_DJ2KUTILS_H
 
 #include "dcmtk/config/osconfig.h"
-#include "dcmtk/ofstd/ofcond.h"   /* for class OFCondition */
+#include "dcmtk/ofstd/ofcond.h" /* for class OFCondition */
 #include "dcmtk/oflog/oflog.h"
-#include "dcmtk/dcmimgle/diutils.h"  /* for EP_Interpretation */
+#include "dcmtk/dcmimgle/diutils.h" /* for EP_Interpretation */
 #include "dcmtk/dcmjp2k/d2kdefine.h"
 
 class DcmItem;
@@ -15,8 +36,8 @@ OFLogger DCM_dcmjp2kGetLogger();
 
 #define DCMJP2K_TRACE(msg) OFLOG_TRACE(DCM_dcmjp2kGetLogger(), msg)
 #define DCMJP2K_DEBUG(msg) OFLOG_DEBUG(DCM_dcmjp2kGetLogger(), msg)
-#define DCMJP2K_INFO(msg)  OFLOG_INFO(DCM_dcmjp2kGetLogger(), msg)
-#define DCMJP2K_WARN(msg)  OFLOG_WARN(DCM_dcmjp2kGetLogger(), msg)
+#define DCMJP2K_INFO(msg) OFLOG_INFO(DCM_dcmjp2kGetLogger(), msg)
+#define DCMJP2K_WARN(msg) OFLOG_WARN(DCM_dcmjp2kGetLogger(), msg)
 #define DCMJP2K_ERROR(msg) OFLOG_ERROR(DCM_dcmjp2kGetLogger(), msg)
 #define DCMJP2K_FATAL(msg) OFLOG_FATAL(DCM_dcmjp2kGetLogger(), msg)
 
@@ -28,16 +49,16 @@ void DCMJ2KInitLogMessaging();
  */
 enum J2K_UIDCreation
 {
-  /** Upon compression, assign new SOP instance UID if compression is lossy.
-   *  Upon decompression never assign new SOP instance UID.
-   */
-  EJ2KUC_default,
+    /** Upon compression, assign new SOP instance UID if compression is lossy.
+     *  Upon decompression never assign new SOP instance UID.
+     */
+    EJ2KUC_default,
 
-  /// always assign new SOP instance UID on compression and decompression
-  EJ2KUC_always,
+    /// always assign new SOP instance UID on compression and decompression
+    EJ2KUC_always,
 
-  /// never assign new SOP instance UID
-  EJ2KUC_never
+    /// never assign new SOP instance UID
+    EJ2KUC_never
 };
 
 /** describes how the decoder should handle planar configuration of
@@ -45,19 +66,19 @@ enum J2K_UIDCreation
  */
 enum J2K_PlanarConfiguration
 {
-  /// restore planar configuration as indicated in data set
-  EJ2KPC_restore,
+    /// restore planar configuration as indicated in data set
+    EJ2KPC_restore,
 
-  /** automatically determine whether color-by-plane is required from
-   *  the SOP Class UID and decompressed photometric interpretation
-   */
-  EJ2KPC_auto,
+    /** automatically determine whether color-by-plane is required from
+     *  the SOP Class UID and decompressed photometric interpretation
+     */
+    EJ2KPC_auto,
 
-  /// always create color-by-pixel planar configuration
-  EJ2KPC_colorByPixel,
+    /// always create color-by-pixel planar configuration
+    EJ2KPC_colorByPixel,
 
-  /// always create color-by-plane planar configuration
-  EJ2KPC_colorByPlane
+    /// always create color-by-plane planar configuration
+    EJ2KPC_colorByPlane
 };
 
 /** describes how the encoder handles the image bit depth
@@ -65,19 +86,19 @@ enum J2K_PlanarConfiguration
  */
 enum J2K_CompressionBitDepth
 {
-  /// keep original bit depth
-  EJ2KBD_original,
+    /// keep original bit depth
+    EJ2KBD_original,
 
-  /** limit bit depth to a certain value, i.e. scale down
-   *  if the original image bit depth is larger
-   */
-  EJ2KBD_limit,
+    /** limit bit depth to a certain value, i.e. scale down
+     *  if the original image bit depth is larger
+     */
+    EJ2KBD_limit,
 
-  /** force bit depth to a certain value, i.e. scale up
-   *  or scale down the original image to match the given
-   *  bit depth.
-   */
-  EJ2KBD_force
+    /** force bit depth to a certain value, i.e. scale up
+     *  or scale down the original image to match the given
+     *  bit depth.
+     */
+    EJ2KBD_force
 };
 
 /** describes how the encoder build
@@ -85,37 +106,34 @@ enum J2K_CompressionBitDepth
  */
 enum J2K_Progression
 {
-  /// LRCP
-  EJ2O_progression_lrcp,
+    /// LRCP
+    EJ2O_progression_lrcp,
 
-  /// RLCP
-  EJ2O_progression_rlcp,
+    /// RLCP
+    EJ2O_progression_rlcp,
 
-  /// RPCL
-  EJ2O_progression_rpcl,
+    /// RPCL
+    EJ2O_progression_rpcl,
 
-  /// PCRL
-  EJ2O_progression_pcrl,
+    /// PCRL
+    EJ2O_progression_pcrl,
 
-  /// CPRL
-  EJ2O_progression_cprl
+    /// CPRL
+    EJ2O_progression_cprl
 };
 
 /* describes format for encoder output data
  */
 enum J2K_OutputFormat
 {
-  /// code-stream
-  EJ2O_format_jpc,
+    /// raw code-stream
+    EJ2O_format_j2k,
 
-  /// JP2
-  EJ2O_format_jp2,
+    /// JP2
+    EJ2O_format_jp2,
 
-  /// JPX
-  EJ2O_format_jpx,
-
-  /// HTJ2K
-  EJ2O_format_htj2k
+    /// HTJ2K
+    EJ2O_format_htj2k
 };
 
 // CONDITION CONSTANTS
@@ -168,24 +186,23 @@ extern const OFCondition EC_J2KTooMuchCompressedData;
 class DCMTK_DCMJP2K_EXPORT DcmJp2kHelper
 {
 public:
+    /** helper function that locates the photometric interpretation attribute
+     *  in a DICOM dataset and returns a parsed value.
+     *  @param item the dataset in which the element is searched
+     *  @return photometric interpretation enum, EPI_Unknown if unknown string or attribute missing
+     */
+    static EP_Interpretation getPhotometricInterpretation(DcmItem* item);
 
-  /** helper function that locates the photometric interpretation attribute
-   *  in a DICOM dataset and returns a parsed value.
-   *  @param item the dataset in which the element is searched
-   *  @return photometric interpretation enum, EPI_Unknown if unknown string or attribute missing
-   */
-  static EP_Interpretation getPhotometricInterpretation(DcmItem *item);
-
-  /** helper function that validates input jpeg-2000 stream/jpx and is trying to detect stream bitness and
-   *  optionally imae width/height and number of components
-   *  @param data the pointer to memory containing jp2k stream data
-   *  @param len is a number of bytes in jp2k stream
-   *  @param width is a pointer to integer, receive image width if not NULL
-   *  @param height is a pointer to integer, receive image height if not NULL
-   *  @param num_components is a pointer to integer, receive image number of color components if not NULL
-   *  @return depth of jpeg-2000 stream or 0 if it is not valid
-   */
-  static unsigned int guessStreamBitness(const void *data, unsigned int len, int *width, int *height, int *num_components);
+    /** helper function that validates input jpeg-2000 stream/jpx and is trying to detect stream bitness and
+     *  optionally imae width/height and number of components
+     *  @param data the pointer to memory containing jp2k stream data
+     *  @param len is a number of bytes in jp2k stream
+     *  @param width is a pointer to integer, receive image width if not NULL
+     *  @param height is a pointer to integer, receive image height if not NULL
+     *  @param num_components is a pointer to integer, receive image number of color components if not NULL
+     *  @return depth of jpeg-2000 stream or 0 if it is not valid
+     */
+    static unsigned int guessStreamBitness(const void* data, unsigned int len, int* width, int* height, int* num_components);
 };
 
 #endif

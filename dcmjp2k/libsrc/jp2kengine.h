@@ -1,5 +1,26 @@
-#ifndef _JP2KENGINE_H
-#define _JP2KENGINE_H
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ---
+ * This file is based on source code from DCMTK (DICOM Toolkit),
+ * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
+ */
+
+#ifndef SOMI_DCMTK_JP2KENGINE_H
+#define SOMI_DCMTK_JP2KENGINE_H
 
 #include "dcmtk/ofstd/ofstdinc.h"
 #include "dcmtk/ofstd/oftypes.h"
@@ -7,43 +28,40 @@
 
 enum class jp2kEncodeBufferFmt
 {
-    jpc,
+    j2k,
     jp2,
-    jpx,
     htj2k
 };
 
-OFCondition jp2kEncodeBuffer(
-    unsigned long columns,
+OFCondition jp2kEncodeBuffer(unsigned long columns,
     unsigned long rows,
     Uint16 samplesPerPixel,
     Uint16 bitsPerSample,
     OFBool signedSample,
     Uint16 planarConfig,
     jp2kEncodeBufferFmt fmt,
-    const void **planes,
+    const void** planes,
     Uint8*& to,
-    STD_NAMESPACE ostream *toStream,
+    STD_NAMESPACE ostream* toStream,
     Uint32& length,
-/*
-    OFTrue - reversible (lossless) wavelet transformation, no quantization or code stream truncation
-    OFFalse - irreversible wavelet transformation with code stream truncation
-*/
+    /*
+        OFTrue - reversible (lossless) wavelet transformation, no quantization or code stream truncation
+        OFFalse - irreversible wavelet transformation with code stream truncation
+    */
     OFBool losslessProcess,
-/*
-   This option specifies the compression ratio for lossy compression.
-   The default ratio of 0.2 means that the image will be compressed
-   to 20% of the original size. The original size is caculated based
-   on Bits Stored, not Bits Allocated (i.e. may be smaller than the
-   size of the raw Pixel Data element)
-*/
+    /*
+       This option specifies the compression ratio for lossy compression.
+       The default ratio of 0.2 means that the image will be compressed
+       to 20% of the original size. The original size is caculated based
+       on Bits Stored, not Bits Allocated (i.e. may be smaller than the
+       size of the raw Pixel Data element)
+    */
     double compressionRatio);
 
-OFCondition jp2kDecodeBuffer(
-    Uint8 *compressedFrameBuffer,
+OFCondition jp2kDecodeBuffer(Uint8* compressedFrameBuffer,
     Uint32 compressedFrameBufferSize,
-    Uint8 *uncompressedFrameBuffer,
+    Uint8* uncompressedFrameBuffer,
     Uint32 uncompressedFrameBufferSize,
     OFString& decompressedColorModel);
 
-#endif // _JP2KENGINE_H
+#endif  // SOMI_DCMTK_JP2KENGINE_H

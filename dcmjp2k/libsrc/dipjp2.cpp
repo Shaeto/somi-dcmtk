@@ -1,3 +1,24 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ---
+ * This file is based on source code from DCMTK (DICOM Toolkit),
+ * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
+ */
+
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/ofstd/ofconsol.h"
 #include "dcmtk/dcmdata/dctypes.h"
@@ -13,10 +34,9 @@
  *  constructors  *
  *----------------*/
 
-DiJPEG2000Plugin::DiJPEG2000Plugin()
-    : DiPluginFormat()
+DiJPEG2000Plugin::DiJPEG2000Plugin() : DiPluginFormat()
 {
-    Format = EJ2O_format_jpc;
+    Format = EJ2O_format_j2k;
     lossyMode = OFFalse;
     trueLosslessMode = OFFalse;
     force8BitMode = OFFalse;
@@ -89,19 +109,17 @@ void DiJPEG2000Plugin::setProgressionOrder(J2K_Progression order)
     progressionOrder = order;
 }
 
-int DiJPEG2000Plugin::write(DiImage *image,
-                            STD_NAMESPACE ostream& stream,
-                            const unsigned long frame) const
+int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const unsigned long frame) const
 {
     int result = 0;
     if ((image != NULL) && stream.good())
     {
         /* create bitmap with 8 bits per sample */
-        const void *data = image->getOutputData(frame, 8 /*bits*/, 0 /*planar*/);
+        const void* data = image->getOutputData(frame, 8 /*bits*/, 0 /*planar*/);
         if (data != NULL)
         {
-            const OFBool isMono = (image->getInternalColorModel() == EPI_Monochrome1) ||
-                                  (image->getInternalColorModel() == EPI_Monochrome2);
+            const OFBool isMono
+                = (image->getInternalColorModel() == EPI_Monochrome1) || (image->getInternalColorModel() == EPI_Monochrome2);
 
             /* taking the address of the variable prevents register allocation
              * which is needed here because otherwise longjmp might clobber
@@ -112,32 +130,38 @@ int DiJPEG2000Plugin::write(DiImage *image,
                 /* nothing */
             };
 
-            const void *planes[3] = {data, ((Uint8 *)data + 1), ((Uint8 *)data + 1)};
+            const void* planes[3] = { data, ((Uint8*) data + 1), ((Uint8*) data + 1) };
 
-            Uint32 jpegLen  = 0;
-            Uint8 *jpegData = NULL;
+            Uint32 jpegLen = 0;
+            Uint8* jpegData = NULL;
 
             jp2kEncodeBufferFmt fmt = jp2kEncodeBufferFmt::jp2;
-            switch(Format)
+            switch (Format)
             {
-                case EJ2O_format_jpc:
-                    fmt = jp2kEncodeBufferFmt::jpc;
+                case EJ2O_format_j2k:
+                    fmt = jp2kEncodeBufferFmt::j2k;
                     break;
                 case EJ2O_format_jp2:
                     fmt = jp2kEncodeBufferFmt::jp2;
-                    break;
-                case EJ2O_format_jpx:
-                    fmt = jp2kEncodeBufferFmt::jpx;
                     break;
                 case EJ2O_format_htj2k:
                     fmt = jp2kEncodeBufferFmt::htj2k;
                     break;
             }
-            if (jp2kEncodeBuffer(image->getColumns(), image->getRows(),
-                                 isMono ? 1 : 3, 8 /*image->getBits()*/,
-                                 OFFalse, 0,
-                                 fmt,
-                                 planes, jpegData, &stream, jpegLen, (trueLosslessMode || !lossyMode), compressionRatio).good())
+            if (jp2kEncodeBuffer(image->getColumns(),
+                    image->getRows(),
+                    isMono ? 1 : 3,
+                    8 /*image->getBits()*/,
+                    OFFalse,
+                    0,
+                    fmt,
+                    planes,
+                    jpegData,
+                    &stream,
+                    jpegLen,
+                    (trueLosslessMode || !lossyMode),
+                    compressionRatio)
+                    .good())
             {
                 /* All done. */
                 result = 1;

@@ -1,5 +1,26 @@
-#ifndef DIPJP2_H
-#define DIPJP2_H
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ---
+ * This file is based on source code from DCMTK (DICOM Toolkit),
+ * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
+ */
+
+#ifndef SOMI_DCMTK_DIPJP2_H
+#define SOMI_DCMTK_DIPJP2_H
 
 #include "dcmtk/config/osconfig.h"
 
@@ -21,12 +42,9 @@ class DiImage;
 
 /** Implementation of a JPEG-2000 plugin for the dcmimgle/dcmimage library
  */
-class DCMTK_DCMJP2K_EXPORT DiJPEG2000Plugin
-  : public DiPluginFormat
+class DCMTK_DCMJP2K_EXPORT DiJPEG2000Plugin : public DiPluginFormat
 {
-
-  public:
-
+public:
     /** constructor
      */
     DiJPEG2000Plugin();
@@ -41,15 +59,13 @@ class DCMTK_DCMJP2K_EXPORT DiJPEG2000Plugin
      *  @param frame index of frame used for output (default: first frame = 0)
      *  @return true if successful, false otherwise
      */
-    virtual int write(DiImage *image,
-                      STD_NAMESPACE ostream& stream,
-                      const unsigned long frame = 0) const;
+    virtual int write(DiImage* image, STD_NAMESPACE ostream& stream, const unsigned long frame = 0) const;
 
     /** callback function used to report IJG warning messages and the like.
      *  Should not be called by user code directly.
      *  @param arg opaque pointer to JPEG compress structure
      */
-    void outputMessage(void *arg) const;
+    void outputMessage(void* arg) const;
 
     /** get version information of the JP2000 library.
      *  Typical output format: "JPEG-2000"
@@ -81,7 +97,7 @@ class DCMTK_DCMJP2K_EXPORT DiJPEG2000Plugin
      */
     void setForce8BitMode(OFBool force_8b_mode);
 
-    /** 
+    /**
      * This option specifies the compression ratio for lossy compression.
      * The default ratio of 0.2 means that the image will be compressed
      * to 20% of the original size. The original size is caculated based
@@ -118,8 +134,8 @@ class DCMTK_DCMJP2K_EXPORT DiJPEG2000Plugin
      */
     void setProgressionOrder(J2K_Progression order);
 
- private:
-    /// JPEG-2000 encoder output data format (default: EJ2O_format_jpc)
+private:
+    /// JPEG-2000 encoder output data format (default: EJ2O_format_j2c)
     J2K_OutputFormat Format;
 
     /// lossy mode (default: false)

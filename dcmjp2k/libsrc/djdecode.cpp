@@ -1,99 +1,102 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ---
+ * This file is based on source code from DCMTK (DICOM Toolkit),
+ * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
+ */
+
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/dcmjp2k/djdecode.h"
-#include "dcmtk/dcmdata/dccodec.h"  /* for DcmCodecStruct */
+#include "dcmtk/dcmdata/dccodec.h" /* for DcmCodecStruct */
 #include "dcmtk/dcmjp2k/djcparam.h"
 #include "dcmtk/dcmjp2k/djcodecd.h"
 #include "dcmtk/dcmjp2k/dj2kutil.h"
 
 // initialization of static members
-OFBool DJ2KDecoderRegistration::registered_                            = OFFalse;
-DJ2KCodecParameter *DJ2KDecoderRegistration::cp_                       = NULL;
-DJ2KLosslessDecoder *DJ2KDecoderRegistration::losslessdecoder_         = NULL;
-DJ2KNearLosslessDecoder *DJ2KDecoderRegistration::nearlosslessdecoder_ = NULL;
-DJPXLosslessDecoder *DJ2KDecoderRegistration::jpx_losslessdecoder_     = NULL;
-DJPXNearLosslessDecoder *DJ2KDecoderRegistration::jpx_nearlosslessdecoder_ = NULL;
-#ifdef ENABLE_HTJ2K
-DHTJ2KDecoder *DJ2KDecoderRegistration::htj2k_decoder_                 = NULL;
-DHTJ2KLosslessCompressionDecoder *DJ2KDecoderRegistration::htj2k_losslessdecoder_ = NULL;
-DHTJ2KLosslessOnlyDecoder *DJ2KDecoderRegistration::htj2k_losslessonlydecoder_ = NULL;
-#endif
+OFBool DJ2KDecoderRegistration::registered_ = OFFalse;
+std::unique_ptr<DJ2KCodecParameter> DJ2KDecoderRegistration::cp_;
+std::unique_ptr<DJ2KLosslessDecoder> DJ2KDecoderRegistration::losslessdecoder_;
+std::unique_ptr<DJ2KNearLosslessDecoder> DJ2KDecoderRegistration::nearlosslessdecoder_;
+std::unique_ptr<DJPXLosslessDecoder> DJ2KDecoderRegistration::jpx_losslessdecoder_;
+std::unique_ptr<DJPXNearLosslessDecoder> DJ2KDecoderRegistration::jpx_nearlosslessdecoder_;
+std::unique_ptr<DHTJ2KDecoder> DJ2KDecoderRegistration::htj2k_decoder_;
+std::unique_ptr<DHTJ2KLosslessCompressionDecoder> DJ2KDecoderRegistration::htj2k_losslessdecoder_;
+std::unique_ptr<DHTJ2KLosslessOnlyDecoder> DJ2KDecoderRegistration::htj2k_losslessonlydecoder_;
 
 void DJ2KDecoderRegistration::registerCodecs(
-    J2K_UIDCreation uidcreation,
-    J2K_PlanarConfiguration planarconfig,
-    OFBool ignoreOffsetTable)
+    J2K_UIDCreation uidcreation, J2K_PlanarConfiguration planarconfig, OFBool ignoreOffsetTable)
 {
-  DCMJ2KInitLogMessaging();
+    DCMJ2KInitLogMessaging();
 
-  if (! registered_)
-  {
-    cp_ = new DJ2KCodecParameter(uidcreation, planarconfig, ignoreOffsetTable);
-    if (cp_)
+    if (!registered_)
     {
-      losslessdecoder_ = new DJ2KLosslessDecoder();
-      if (losslessdecoder_) DcmCodecList::registerCodec(losslessdecoder_, NULL, cp_);
+        try
+        {
+            cp_ = std::make_unique<DJ2KCodecParameter>(uidcreation, planarconfig, ignoreOffsetTable);
 
-      nearlosslessdecoder_ = new DJ2KNearLosslessDecoder();
-      if (nearlosslessdecoder_) DcmCodecList::registerCodec(nearlosslessdecoder_, NULL, cp_);
+            losslessdecoder_ = std::make_unique<DJ2KLosslessDecoder>();
+            DcmCodecList::registerCodec(losslessdecoder_.get(), NULL, cp_.get());
 
-      jpx_losslessdecoder_ = new DJPXLosslessDecoder();
-      if (jpx_losslessdecoder_) DcmCodecList::registerCodec(jpx_losslessdecoder_, NULL, cp_);
+            nearlosslessdecoder_ = std::make_unique<DJ2KNearLosslessDecoder>();
+            DcmCodecList::registerCodec(nearlosslessdecoder_.get(), NULL, cp_.get());
 
-      jpx_nearlosslessdecoder_ = new DJPXNearLosslessDecoder();
-      if (jpx_nearlosslessdecoder_) DcmCodecList::registerCodec(jpx_nearlosslessdecoder_, NULL, cp_);
+            jpx_losslessdecoder_ = std::make_unique<DJPXLosslessDecoder>();
+            DcmCodecList::registerCodec(jpx_losslessdecoder_.get(), NULL, cp_.get());
 
-#ifdef ENABLE_HTJ2K
-      htj2k_decoder_ = new DHTJ2KDecoder();
-      if (htj2k_decoder_) DcmCodecList::registerCodec(htj2k_decoder_, NULL, cp_);
+            jpx_nearlosslessdecoder_ = std::make_unique<DJPXNearLosslessDecoder>();
+            DcmCodecList::registerCodec(jpx_nearlosslessdecoder_.get(), NULL, cp_.get());
 
-      htj2k_losslessdecoder_ = new DHTJ2KLosslessCompressionDecoder();
-      if (htj2k_losslessdecoder_) DcmCodecList::registerCodec(htj2k_losslessdecoder_, NULL, cp_);
+            htj2k_decoder_ = std::make_unique<DHTJ2KDecoder>();
+            DcmCodecList::registerCodec(htj2k_decoder_.get(), NULL, cp_.get());
 
-      htj2k_losslessonlydecoder_ = new DHTJ2KLosslessOnlyDecoder();
-      if (htj2k_losslessonlydecoder_) DcmCodecList::registerCodec(htj2k_losslessonlydecoder_, NULL, cp_);
-#endif
-      registered_ = OFTrue;
+            htj2k_losslessdecoder_ = std::make_unique<DHTJ2KLosslessCompressionDecoder>();
+            DcmCodecList::registerCodec(htj2k_losslessdecoder_.get(), NULL, cp_.get());
+
+            htj2k_losslessonlydecoder_ = std::make_unique<DHTJ2KLosslessOnlyDecoder>();
+            DcmCodecList::registerCodec(htj2k_losslessonlydecoder_.get(), NULL, cp_.get());
+
+            registered_ = OFTrue;
+        }
+        catch (const std::exception&)
+        {
+        }
     }
-  }
 }
 
 void DJ2KDecoderRegistration::cleanup()
 {
-  if (registered_)
-  {
-    DcmCodecList::deregisterCodec(losslessdecoder_);
-    DcmCodecList::deregisterCodec(nearlosslessdecoder_);
-    DcmCodecList::deregisterCodec(jpx_losslessdecoder_);
-    DcmCodecList::deregisterCodec(jpx_nearlosslessdecoder_);
-#ifdef ENABLE_HTJ2K
-    DcmCodecList::deregisterCodec(htj2k_decoder_);
-    DcmCodecList::deregisterCodec(htj2k_losslessdecoder_);
-    DcmCodecList::deregisterCodec(htj2k_losslessonlydecoder_);
-#endif
+    if (registered_)
+    {
+        DcmCodecList::deregisterCodec(losslessdecoder_.get());
+        DcmCodecList::deregisterCodec(nearlosslessdecoder_.get());
+        DcmCodecList::deregisterCodec(jpx_losslessdecoder_.get());
+        DcmCodecList::deregisterCodec(jpx_nearlosslessdecoder_.get());
+        DcmCodecList::deregisterCodec(htj2k_decoder_.get());
+        DcmCodecList::deregisterCodec(htj2k_losslessdecoder_.get());
+        DcmCodecList::deregisterCodec(htj2k_losslessonlydecoder_.get());
 
-    delete losslessdecoder_;
-    delete nearlosslessdecoder_;
-    delete jpx_losslessdecoder_;
-    delete jpx_nearlosslessdecoder_;
-#ifdef ENABLE_HTJ2K
-    delete htj2k_decoder_;
-    delete htj2k_losslessdecoder_;
-    delete htj2k_losslessonlydecoder_;
-#endif
-    delete cp_;
-    registered_ = OFFalse;
-#ifdef DEBUG
-    // not needed but useful for debugging purposes
-    losslessdecoder_ = NULL;
-    nearlosslessdecoder_ = NULL;
-    jpx_losslessdecoder_ = NULL;
-    jpx_nearlosslessdecoder_ = NULL;
-#ifdef ENABLE_HTJ2K
-    htj2k_decoder_ = NULL;
-    htj2k_losslessdecoder_ = NULL;
-    htj2k_losslessonlydecoder_ = NULL;
-#endif
-    cp_      = NULL;
-#endif
-  }
+        losslessdecoder_.reset();
+        nearlosslessdecoder_.reset();
+        jpx_losslessdecoder_.reset();
+        jpx_nearlosslessdecoder_.reset();
+        htj2k_decoder_.reset();
+        htj2k_losslessdecoder_.reset();
+        htj2k_losslessonlydecoder_.reset();
+        cp_.reset();
+        registered_ = OFFalse;
+    }
 }
