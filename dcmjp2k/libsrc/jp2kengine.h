@@ -25,6 +25,17 @@
 #include "dcmtk/ofstd/ofstdinc.h"
 #include "dcmtk/ofstd/oftypes.h"
 #include "dcmtk/ofstd/ofcond.h"
+#include "dcmtk/dcmdata/dcerror.h"
+
+#include <cstddef>
+#include <span>
+
+// инициализация JPEG-2000 кодека
+// вызывается перед использованием jp2kEncodeBuffer/jp2kDecodeBuffer
+void jp2kInitialize();
+
+// освобождение ресурсов JPEG-2000 кодека
+void jp2kDeInitialize();
 
 enum class jp2kEncodeBufferFmt
 {
@@ -58,10 +69,14 @@ OFCondition jp2kEncodeBuffer(unsigned long columns,
     */
     double compressionRatio);
 
-OFCondition jp2kDecodeBuffer(Uint8* compressedFrameBuffer,
-    Uint32 compressedFrameBufferSize,
-    Uint8* uncompressedFrameBuffer,
-    Uint32 uncompressedFrameBufferSize,
-    OFString& decompressedColorModel);
+OFCondition jp2kDecodeBuffer(std::istream& code_stream,
+    std::span<Uint8> outBuffer,
+    bool force_rgb,
+    bool planar,
+    int& jpgWidth,
+    int& jpgHeight,
+    int& jpgNumComponents,
+    int& jpgDepth,
+    bool& jpgSigned);
 
 #endif  // SOMI_DCMTK_JP2KENGINE_H

@@ -33,6 +33,43 @@
 
 #include "jp2kengine.h"
 
+#include <concepts>
+#include <cstdint>
+#include <stdexcept>
+#include <vector>
+#include <algorithm>
+#include <atomic>
+
+namespace
+{
+std::atomic<int> init_reference_count{ 0 };
+}
+
+void jp2kInitialize()
+{
+    int previous_count = init_reference_count.fetch_add(1);
+
+    if (previous_count == 0)
+    {
+        uint8_t numThreads = 0;
+        grk_initialize(nullptr, numThreads, nullptr);
+    }
+}
+
+// освобождение ресурсов JPEG-2000 кодека
+void jp2kDeInitialize()
+{
+    int previous_count = init_reference_count.fetch_sub(1);
+    if (previous_count == 1)
+    {
+        grk_deinitialize();
+    }
+    else if (previous_count <= 0)
+    {
+        init_reference_count.store(0);
+    }
+}
+
 /**
  * @struct WriteCallbackInfo
  * @brief used by write callbacks to get information about stream
@@ -152,13 +189,164 @@ OFCondition jp2kEncodeBuffer(unsigned long columns,
     return EC_NotYetImplemented;
 }
 
-OFCondition jp2kDecodeBuffer(Uint8* compressedFrameBuffer,
-    Uint32 compressedFrameBufferSize,
-    Uint8* uncompressedFrameBuffer,
-    Uint32 uncompressedFrameBufferSize,
-    OFString& decompressedColorModel)
+static size_t code_stream_read(uint8_t* buffer, size_t numBytes, void* user_data)
 {
-    if (compressedFrameBuffer == NULL || uncompressedFrameBuffer == NULL)
+    std::istream* strm = static_cast<std::istream*>(user_data);
+    if (strm == nullptr)
+        return 0;
+    try
+    {
+        strm->read(reinterpret_cast<char*>(buffer), numBytes);
+        if (strm->bad())
+            return 0;
+    }
+    catch (const std::exception&)
+    {
+        return 0;
+    }
+    return strm->gcount();
+}
+
+static bool code_stream_seek(uint64_t offset, void* user_data)
+{
+    std::istream* strm = static_cast<std::istream*>(user_data);
+    if (strm == nullptr)
+        return false;
+    if (offset > static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max()))
+        return false;
+    try
+    {
+        strm->seekg(static_cast<std::streamoff>(offset), std::ios::beg);
+        if (strm->bad())
+            return false;
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
+    return true;
+}
+
+enum class OutputLayout
+{
+    Interleaved,  // RGBRGBRGB...
+    Planar        // RRR...GGG...BBB...
+};
+
+template<typename T>
+concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
+
+// Вспомогательная шаблонная функция для жесткой оптимизации Interleaved режима
+template<size_t NumComps, typename T>
+void merge_interleaved_fixed(const grk_image* image, uint32_t maxW, uint32_t maxH, std::span<T> outBuffer)
+{
+    for (uint32_t y = 0; y < maxH; ++y)
+    {
+        size_t destRowOffset = static_cast<size_t>(y) * maxW * NumComps;
+
+        for (uint32_t x = 0; x < maxW; ++x)
+        {
+            size_t pixelOffset = destRowOffset + (static_cast<size_t>(x) * NumComps);
+
+            for (size_t c = 0; c < NumComps; ++c)
+            {
+                const auto& comp = image->comps[c];
+                if (x < comp.w && y < comp.h)
+                {
+                    size_t srcIndex = static_cast<size_t>(y) * comp.w + x;
+                    outBuffer[pixelOffset + c] = static_cast<T>(reinterpret_cast<const int32_t*>(comp.data)[srcIndex]);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * @brief объединения компонентов (только 1 или 3) gtk_image в результирующий буфер
+ */
+template<ValidIntegerOutput T>
+void merge_grk_components_optimized(const grk_image* image, std::span<T> outBuffer, OutputLayout layout)
+{
+    if (!image || !image->comps || (image->numcomps != 1 && image->numcomps != 3))
+    {
+        throw std::invalid_argument("Grok image must have exactly 1 or 3 components.");
+    }
+
+    // 1. Вычисление максимальных размеров
+    uint32_t maxW = image->comps[0].w;
+    uint32_t maxH = image->comps[0].h;
+    if (image->numcomps == 3)
+    {
+        maxW = std::max({ maxW, image->comps[1].w, image->comps[2].w });
+        maxH = std::max({ maxH, image->comps[1].h, image->comps[2].h });
+    }
+
+    size_t requiredSize = static_cast<size_t>(maxW) * maxH * image->numcomps;
+    if (outBuffer.size() < requiredSize)
+    {
+        throw std::out_of_range("Output buffer is too small.");
+    }
+
+    // Инициализация нулями (для пустот в неполных компонентах)
+    if (image->numcomps == 3)
+    {
+        std::fill(outBuffer.begin(), outBuffer.end(), T{ 0 });
+    }
+
+    // 2. Режим вывода: Planar (RRR...GGG...BBB...)
+    if (layout == OutputLayout::Planar)
+    {
+        size_t planeSize = static_cast<size_t>(maxW) * maxH;
+
+        for (uint32_t c = 0; c < image->numcomps; ++c)
+        {
+            const auto& comp = image->comps[c];
+            if (!comp.data)
+                continue;
+
+            size_t planeOffset = c * planeSize;
+
+            for (uint32_t y = 0; y < comp.h; ++y)
+            {
+                size_t srcRowOffset = static_cast<size_t>(y) * comp.w;
+                size_t destRowOffset = planeOffset + static_cast<size_t>(y) * maxW;
+
+                std::transform(reinterpret_cast<const int32_t*>(comp.data) + srcRowOffset,
+                    reinterpret_cast<const int32_t*>(comp.data) + srcRowOffset + comp.w,
+                    outBuffer.begin() + destRowOffset,
+                    [](int32_t val)
+                    {
+                        return static_cast<T>(val);
+                    });
+            }
+        }
+    }
+    // 3. Режим вывода: Interleaved (RGBRGBRGB...)
+    else
+    {
+        // Делаем ветвление на этапе выполнения, но передаем размер как параметр шаблона compile-time
+        if (image->numcomps == 1)
+        {
+            merge_interleaved_fixed<1, T>(image, maxW, maxH, outBuffer);
+        }
+        else
+        {
+            merge_interleaved_fixed<3, T>(image, maxW, maxH, outBuffer);
+        }
+    }
+}
+
+OFCondition jp2kDecodeBuffer(std::istream& code_stream,
+    std::span<Uint8> outBuffer,
+    bool force_rgb,
+    bool planar,
+    int& jpgWidth,
+    int& jpgHeight,
+    int& jpgNumComponents,
+    int& jpgDepth,
+    bool& jpgSigned)
+{
+    if (outBuffer.data() == nullptr || outBuffer.empty())
         return EC_IllegalCall;
 
     // compressed image header info
@@ -169,25 +357,83 @@ OFCondition jp2kDecodeBuffer(Uint8* compressedFrameBuffer,
     // headerInfo.force_rgb = true;
 
     grk_stream_params decCompressedStream = {};
-    decCompressedStream.buf = compressedFrameBuffer;
-    decCompressedStream.buf_len = compressedFrameBufferSize;
+    decCompressedStream.read_fn = code_stream_read;
+    decCompressedStream.seek_fn = code_stream_seek;
+    decCompressedStream.user_data = static_cast<void*>(&code_stream);
+    code_stream.seekg(0, std::ios::end);
+    auto end_pos = code_stream.tellg();
+    decCompressedStream.stream_len = end_pos;
 
     grk_decompress_parameters decompressParams = {};
+    decompressParams.force_rgb = force_rgb;
 
-    // 1. decompress
     grk_object* codec = grk_decompress_init(&decCompressedStream, &decompressParams);
+    if (!codec)
+    {
+        return EC_J2KInvalidCompressedData;
+    }
+
     if (!grk_decompress_read_header(codec, &headerInfo))
     {
         if (codec)
             grk_object_unref(codec);
         return EC_J2KInvalidCompressedData;
     }
+
+    jpgNumComponents = headerInfo.header_image.numcomps;
+    jpgWidth = headerInfo.header_image.comps[0].w;
+    jpgHeight = headerInfo.header_image.comps[0].h;
+    jpgDepth = headerInfo.header_image.comps[0].prec;
+    jpgSigned = headerInfo.header_image.comps[0].sgnd;
+
+    // запрещаем работать с JPEG-2000 имеющем
+    for (auto c = 1; c < jpgNumComponents; ++c)
+    {
+        jpgWidth = std::max(jpgWidth, static_cast<int>(headerInfo.header_image.comps[c].w));
+        jpgHeight = std::max(jpgHeight, static_cast<int>(headerInfo.header_image.comps[c].h));
+        jpgDepth = std::max(jpgDepth, static_cast<int>(headerInfo.header_image.comps[c].prec));
+        if (!jpgSigned)
+            jpgSigned = headerInfo.header_image.comps[c].sgnd;
+    }
+    if (force_rgb)
+    {
+        // sRGB всегда беззнаковый
+        jpgSigned = false;
+    }
+
     bool rc = grk_decompress(codec, nullptr);
-    grk_object_unref(codec);
     if (!rc)
     {
+        grk_object_unref(codec);
         return EC_J2KInvalidCompressedData;
     }
+    grk_image* image = grk_decompress_get_image(codec);
+    if (image == nullptr)
+    {
+        grk_object_unref(codec);
+        return EC_InternalError;
+    }
+
+#if 0
+    // Copy the decoded samples into the caller-provided frame buffer. The output
+    // sample width (1, 2 or 4 bytes) is derived from the stored bit depth.
+    // This must happen before the codec is released because the image is owned
+    // by the codec object.
+    const size_t byteSize = static_cast<size_t>((jpgDepth + 7) / 8);
+    OFCondition copyCond;
+    if (byteSize <= 1)
+        copyCond = jp2kCopyDecodedPixels<Uint8>(image, uncompressedFrameBuffer, uncompressedFrameBufferSize, planar_mode);
+    else if (byteSize == 2)
+        copyCond = jp2kCopyDecodedPixels<Uint16>(
+            image, reinterpret_cast<Uint16*>(uncompressedFrameBuffer), uncompressedFrameBufferSize / 2, planar_mode);
+    else
+        copyCond = jp2kCopyDecodedPixels<Uint32>(
+            image, reinterpret_cast<Uint32*>(uncompressedFrameBuffer), uncompressedFrameBufferSize / 4, planar_mode);
+#endif
+
+    merge_grk_components_optimized<uint8_t>(image, outBuffer, planar ? OutputLayout::Planar : OutputLayout::Interleaved);
+
+    grk_object_unref(codec);
 
     return EC_Normal;
 }

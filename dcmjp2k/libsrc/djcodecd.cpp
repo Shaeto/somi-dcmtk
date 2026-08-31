@@ -37,6 +37,7 @@
 // dcmimgle includes
 #include "dcmtk/dcmimgle/dcmimage.h" /* for class DicomImage */
 
+#include "dcpixistream.h"
 #include "jp2kengine.h"
 
 E_TransferSyntax DJ2KLosslessDecoder::supportedTransferSyntax() const
@@ -84,7 +85,6 @@ DJ2KDecoderBase::DJ2KDecoderBase() : DcmCodec()
 DJ2KDecoderBase::~DJ2KDecoderBase()
 {
 }
-
 
 OFBool DJ2KDecoderBase::canChangeCoding(const E_TransferSyntax oldRepType, const E_TransferSyntax newRepType) const
 {
@@ -230,33 +230,31 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
     OFString imagePhotometricInterpretation;
     dataset->findAndGetOFString(DCM_SOPClassUID, imageSopClass);
     dataset->findAndGetOFString(DCM_PhotometricInterpretation, imagePhotometricInterpretation);
-    // Uint16 imagePlanarConfiguration = 0; // 0 is color-by-pixel, 1 is color-by-plane
 
-#if 0
+    Uint16 imagePlanarConfiguration = 0;  // 0 is color-by-pixel, 1 is color-by-plane
     if (imageSamplesPerPixel > 1)
     {
         switch (djcp->getPlanarConfiguration())
         {
-        case EJ2KPC_restore:
-            // get planar configuration from dataset
-            imagePlanarConfiguration = 2; // invalid value
-            dataset->findAndGetUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
-            // determine auto default if not found or invalid
-            if (imagePlanarConfiguration > 1)
+            case EJ2KPC_restore:
+                // get planar configuration from dataset
+                imagePlanarConfiguration = 2;  // invalid value
+                dataset->findAndGetUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
+                // determine auto default if not found or invalid
+                if (imagePlanarConfiguration > 1)
+                    imagePlanarConfiguration = determinePlanarConfiguration(imageSopClass, imagePhotometricInterpretation);
+                break;
+            case EJ2KPC_auto:
                 imagePlanarConfiguration = determinePlanarConfiguration(imageSopClass, imagePhotometricInterpretation);
-            break;
-        case EJ2KPC_auto:
-            imagePlanarConfiguration = determinePlanarConfiguration(imageSopClass, imagePhotometricInterpretation);
-            break;
-        case EJ2KPC_colorByPixel:
-            imagePlanarConfiguration = 0;
-            break;
-        case EJ2KPC_colorByPlane:
-            imagePlanarConfiguration = 1;
-            break;
+                break;
+            case EJ2KPC_colorByPixel:
+                imagePlanarConfiguration = 0;
+                break;
+            case EJ2KPC_colorByPlane:
+                imagePlanarConfiguration = 1;
+                break;
         }
     }
-#endif
 
     // allocate space for uncompressed pixel data element
     Uint16* pixeldata16 = NULL;
@@ -264,191 +262,110 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
     if (result.bad())
         return result;
 
-    //    memset(pixeldata16, 0xff, totalSize);
-
     Uint8* pixeldata8 = OFreinterpret_cast(Uint8*, pixeldata16);
-    DcmPixelItem* pixItem = NULL;
-    Uint8* jlsData = NULL;
-    Uint8* jlsFragmentData = NULL;
     Sint32 currentFrame = 0;
     Uint32 currentItem = 1;  // item 0 contains the offset table
-    Uint32 fragmentLength = 0;
     OFBool done = OFFalse;
     Uint32 fragmentsForThisFrame = 0;
     OFString jlsTempName;
     OFString pnmTempName;
-    size_t compressedSize;
 
-    while (result.good() && !done)
+    while (!done)
     {
         DCMJP2K_INFO("Current Frame Number: " << currentFrame + 1);
 
-        // compute the number of JPEG2000 fragments we need in order to decode the next frame
+        // compute the number of JPEG-2000 fragments we need in order to decode the next frame
         fragmentsForThisFrame = computeNumberOfFragments(imageFrames, currentFrame, currentItem, ignoreOffsetTable, pixSeq);
         if (fragmentsForThisFrame == 0)
             result = EC_J2KCannotComputeNumberOfFragments;
 
-        // get the size of all the fragments
-        compressedSize = 0;
-        if (result.good())
-        {
-            // Don't modify the original values for now
-            Uint32 fragmentsForThisFrame2 = fragmentsForThisFrame;
-            Uint32 currentItem2 = currentItem;
+        DcmPixelItemStream code_stream(pixSeq, currentItem, currentItem + fragmentsForThisFrame);
+        currentItem += fragmentsForThisFrame;
 
-            while (result.good() && fragmentsForThisFrame2--)
-            {
-                result = pixSeq->getItem(pixItem, currentItem2++);
-                if (result.good() && pixItem)
-                {
-                    fragmentLength = pixItem->getLength();
-                    if (result.good())
-                        compressedSize += fragmentLength;
-                }
-            } /* while */
+        int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
+        bool jpgSigned = false;
+
+        result = jp2kDecodeBuffer(code_stream,
+            std::span<Uint8>(pixeldata8, frameSize),
+            imageSamplesPerPixel == 3 ? true : false,
+            imagePlanarConfiguration == 0,
+            jpgWidth,
+            jpgHeight,
+            jpgNumComponents,
+            jpgDepth,
+            jpgSigned);
+
+        if (result.bad())
+        {
+            // fix for stupid modalities with uncompressed icons in encoded dicoms
+            if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
+                return result;
+            code_stream.seekg(0, std::ios::beg);
+            code_stream.read(reinterpret_cast<char*>(pixeldata8), frameSize);
+            if (code_stream.gcount() != frameSize)
+                return EC_J2KImageDataMismatch;
+        }
+        else
+        {
+            if (jpgWidth != imageColumns)
+                return EC_J2KImageDataMismatch;
+            else if (jpgHeight != imageRows)
+                return EC_J2KImageDataMismatch;
+            else if (jpgNumComponents != imageSamplesPerPixel)
+                return EC_J2KImageDataMismatch;
+            else if ((bytesPerSample == 1) && (jpgDepth > 8))
+                return EC_J2KImageDataMismatch;
+            else if ((bytesPerSample == 2) && (jpgDepth <= 8))
+                return EC_J2KImageDataMismatch;
         }
 
-        // get the compressed data
-        if (result.good())
+        // decompression is complete, finally adjust byte order if necessary
+        if (bytesPerSample == 2)  // we're writing bytes into words
         {
-            Uint32 offset = 0;
-            jlsData = new Uint8[compressedSize];
-
-            while (result.good() && fragmentsForThisFrame--)
-            {
-                result = pixSeq->getItem(pixItem, currentItem++);
-                if (result.good() && pixItem)
-                {
-                    fragmentLength = pixItem->getLength();
-                    result = pixItem->getUint8Array(jlsFragmentData);
-                    if (result.good() && jlsFragmentData)
-                    {
-                        memcpy(&jlsData[offset], jlsFragmentData, fragmentLength);
-                        offset += fragmentLength;
-                    }
-                }
-            } /* while */
+            result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, pixeldata8, totalSize, sizeof(Uint16));
+            if (result.bad())
+                return result;
         }
 
-        if (result.good())
-        {
-            OFString decompressedColorModel;
-            int jpgWidth, jpgHeight, jpgNumComponents, jpgDepth;
-
-            jpgDepth = scanJpegDataForBitDepth(jlsData, compressedSize, &jpgWidth, &jpgHeight, &jpgNumComponents);
-
-            if (jpgDepth == 0 && compressedSize == frameSize)
-            {
-                // fix for stupid modalities with uncompressed icons in encoded dicoms
-                memcpy(pixeldata8, jlsData, compressedSize);
-                delete[] jlsData;
-                result = EC_Normal;
-            }
-            else
-            {
-                result = jpgDepth > 0 ? EC_Normal : EC_J2KInvalidCompressedData;
-
-                if (result.good())
-                {
-                    if (jpgWidth != imageColumns)
-                        result = EC_J2KImageDataMismatch;
-                    else if (jpgHeight != imageRows)
-                        result = EC_J2KImageDataMismatch;
-                    else if (jpgNumComponents != imageSamplesPerPixel)
-                        result = EC_J2KImageDataMismatch;
-                    else if ((bytesPerSample == 1) && (jpgDepth > 8))
-                        result = EC_J2KImageDataMismatch;
-                    else if ((bytesPerSample == 2) && (jpgDepth <= 8))
-                        result = EC_J2KImageDataMismatch;
-                }
-
-                if (!result.good())
-                {
-                    delete[] jlsData;
-                }
-                else
-                {
-                    result = jp2kDecodeBuffer(jlsData, compressedSize, pixeldata8, totalSize, decompressedColorModel);
-
-                    delete[] jlsData;
-
-#if 0  // we don't want (now) to change planar configuration for uncompressed images
-                    if (result.good() && imageSamplesPerPixel == 3)
-                    {
-                        if (imagePlanarConfiguration == 1 && params.ilv != ILV_NONE)
-                        {
-                            // The dataset says this should be planarConfiguration == 1, but
-                            // it isn't -> convert it.
-                            DCMJPLS_INFO("different planar configuration in JPEG stream, converting to \"1\"");
-                            if (bytesPerSample == 1)
-                                result = createPlanarConfiguration1Byte(pixeldata8, imageColumns, imageRows);
-                            else
-                                result = createPlanarConfiguration1Word(OFreinterpret_cast(Uint16*, pixeldata8), imageColumns, imageRows);
-                        }
-                        else if (imagePlanarConfiguration == 0 && params.ilv != ILV_SAMPLE && params.ilv != ILV_LINE)
-                        {
-                            // The dataset says this should be planarConfiguration == 0, but
-                            // it isn't -> convert it.
-                            DCMJPLS_INFO("different planar configuration in JPEG stream, converting to \"0\"");
-                            if (bytesPerSample == 1)
-                                result = createPlanarConfiguration0Byte(pixeldata8, imageColumns, imageRows);
-                            else
-                                result = createPlanarConfiguration0Word(OFreinterpret_cast(Uint16*, pixeldata8), imageColumns, imageRows);
-                        }
-                    }
-#endif
-                }
-            }
-            if (result.good())
-            {
-                // decompression is complete, finally adjust byte order if necessary
-                if (bytesPerSample == 1)  // we're writing bytes into words
-                {
-                    result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, pixeldata8, totalSize, sizeof(Uint16));
-                }
-            }
-
-            if (result.good())
-            {
-                // increment frame number, check if we're finished
-                if (++currentFrame == imageFrames)
-                    done = OFTrue;
-                pixeldata8 += frameSize;
-            }
-        }
+        // increment frame number, check if we're finished
+        if (++currentFrame == imageFrames)
+            done = OFTrue;
+        pixeldata8 += frameSize;
     }
 
-    if (result.good()
-        && (imagePhotometricInterpretation == "YBR_RCT" || imagePhotometricInterpretation == "YBR_ICT"
-            || imagePhotometricInterpretation == "YUV_RCT" || imagePhotometricInterpretation == "YUV_ICT"))
-    {
-        result = ((DcmItem*) dataset)->putAndInsertString(DCM_PhotometricInterpretation, "RGB");
-    }
+    OFString decompressedColorModel;
+    result = determineDecompressedColorModel(fromRepParam, pixSeq, cp, dataset, decompressedColorModel);
+    if (result.bad())
+        return result;
+    result = ((DcmItem*) dataset)->putAndInsertOFStringArray(DCM_PhotometricInterpretation, decompressedColorModel);
+    if (result.bad())
+        return result;
 
-    if (result.good())
-        result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PlanarConfiguration, 0);
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
+    if (result.bad())
+        return result;
 
     // Number of Frames might have changed in case the previous value was wrong
-    if (result.good() && (numberOfFramesPresent || (imageFrames > 1)))
+    if (numberOfFramesPresent || (imageFrames > 1))
     {
         char numBuf[20];
         sprintf(numBuf, "%ld", OFstatic_cast(long, imageFrames));
         result = ((DcmItem*) dataset)->putAndInsertString(DCM_NumberOfFrames, numBuf);
+        if (result.bad())
+            return result;
     }
 
-    if (result.good())
+    // the following operations do not affect the Image Pixel Module
+    // but other modules such as SOP Common.  We only perform these
+    // changes if we're on the main level of the dataset,
+    // which should always identify itself as dataset, not as item.
+    if ((dataset->ident() == EVR_dataset) && (djcp->getUIDCreation() == EJ2KUC_always))
     {
-        // the following operations do not affect the Image Pixel Module
-        // but other modules such as SOP Common.  We only perform these
-        // changes if we're on the main level of the dataset,
-        // which should always identify itself as dataset, not as item.
-        if ((dataset->ident() == EVR_dataset) && (djcp->getUIDCreation() == EJ2KUC_always))
-        {
-            // create new SOP instance UID
-            result = DcmCodec::newInstance((DcmItem*) dataset, NULL, NULL, NULL);
-        }
+        // create new SOP instance UID
+        result = DcmCodec::newInstance((DcmItem*) dataset, NULL, NULL, NULL);
+        if (result.bad())
+            return result;
     }
-
 
     return result;
 }
@@ -560,19 +477,9 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
     Uint16 bytesPerSample,
     OFString& decompressedColorModel)
 {
-    DcmPixelItem* pixItem = NULL;
-    Uint8* jlsData = NULL;
-    Uint8* jlsFragmentData = NULL;
-    Uint32 fragmentLength = 0;
-    size_t compressedSize = 0;
     Uint32 fragmentsForThisFrame = 0;
     OFCondition result = EC_Normal;
     OFBool ignoreOffsetTable = cp->ignoreOffsetTable();
-
-    // compute the number of JPEG-LS fragments we need in order to decode the next frame
-    fragmentsForThisFrame = computeNumberOfFragments(imageFrames, frameNo, currentItem, ignoreOffsetTable, fromPixSeq);
-    if (fragmentsForThisFrame == 0)
-        result = EC_J2KCannotComputeNumberOfFragments;
 
     // determine planar configuration for uncompressed data
     OFString imageSopClass;
@@ -582,6 +489,9 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
 
     Uint32 frameSize = bytesPerSample * imageRows * imageColumns * imageSamplesPerPixel;
     Uint16 imagePlanarConfiguration = 0;  // 0 is color-by-pixel, 1 is color-by-plane
+
+    if (frameSize > bufSize)
+        return EC_IllegalParameter;
 
     if (imageSamplesPerPixel > 1)
     {
@@ -607,114 +517,58 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
         }
     }
 
-    // get the size of all the fragments
-    if (result.good())
-    {
-        // Don't modify the original values for now
-        Uint32 fragmentsForThisFrame2 = fragmentsForThisFrame;
-        Uint32 currentItem2 = currentItem;
+    // compute the number of JPEG-2000 fragments we need in order to decode the next frame
+    fragmentsForThisFrame = computeNumberOfFragments(imageFrames, frameNo, currentItem, ignoreOffsetTable, fromPixSeq);
+    if (fragmentsForThisFrame == 0)
+        result = EC_J2KCannotComputeNumberOfFragments;
 
-        while (result.good() && fragmentsForThisFrame2--)
-        {
-            result = fromPixSeq->getItem(pixItem, currentItem2++);
-            if (result.good() && pixItem)
-            {
-                fragmentLength = pixItem->getLength();
-                if (result.good())
-                    compressedSize += fragmentLength;
-            }
-        } /* while */
+    DcmPixelItemStream code_stream(fromPixSeq, currentItem, currentItem + fragmentsForThisFrame);
+    currentItem += fragmentsForThisFrame;
+
+    int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
+    bool jpgSigned = false;
+
+    result = jp2kDecodeBuffer(code_stream,
+        std::span<Uint8>(reinterpret_cast<Uint8*>(buffer), bufSize),
+        true,
+        imagePlanarConfiguration == 1,
+        jpgWidth,
+        jpgHeight,
+        jpgNumComponents,
+        jpgDepth,
+        jpgSigned);
+
+
+    if (result.bad())
+    {
+        // fix for stupid modalities with uncompressed icons in encoded dicoms
+        if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
+            return result;
+        code_stream.seekg(0, std::ios::beg);
+        code_stream.read(reinterpret_cast<char*>(buffer), frameSize);
+        if (code_stream.gcount() != frameSize)
+            return EC_J2KImageDataMismatch;
+    }
+    else
+    {
+        if (jpgWidth != imageColumns)
+            return EC_J2KImageDataMismatch;
+        else if (jpgHeight != imageRows)
+            return EC_J2KImageDataMismatch;
+        else if (jpgNumComponents != imageSamplesPerPixel)
+            return EC_J2KImageDataMismatch;
+        else if ((bytesPerSample == 1) && (jpgDepth > 8))
+            return EC_J2KImageDataMismatch;
+        else if ((bytesPerSample == 2) && (jpgDepth <= 8))
+            return EC_J2KImageDataMismatch;
     }
 
-    // get the compressed data
-    if (result.good())
+    // decompression is complete, finally adjust byte order if necessary
+    if (bytesPerSample == 2)  // we're writing bytes into words
     {
-        Uint32 offset = 0;
-        jlsData = new Uint8[compressedSize];
-
-        while (result.good() && fragmentsForThisFrame--)
-        {
-            result = fromPixSeq->getItem(pixItem, currentItem++);
-            if (result.good() && pixItem)
-            {
-                fragmentLength = pixItem->getLength();
-                result = pixItem->getUint8Array(jlsFragmentData);
-                if (result.good() && jlsFragmentData)
-                {
-                    memcpy(&jlsData[offset], jlsFragmentData, fragmentLength);
-                    offset += fragmentLength;
-                }
-            }
-        } /* while */
-    }
-
-    if (result.good())
-    {
-        int jpgWidth, jpgHeight, jpgNumComponents, jpgDepth;
-
-        jpgDepth = scanJpegDataForBitDepth(jlsData, compressedSize, &jpgWidth, &jpgHeight, &jpgNumComponents);
-
-        if (jpgDepth == 0 && compressedSize == frameSize)
-        {
-            // fix for stupid modalities with uncompressed icons in encoded dicoms
-            memcpy((Uint8*) buffer, jlsData, compressedSize);
-            delete[] jlsData;
-            result = EC_Normal;
-        }
-        else
-        {
-            result = jpgDepth > 0 ? EC_Normal : EC_J2KInvalidCompressedData;
-
-            if (result.good())
-            {
-                if (jpgWidth != imageColumns)
-                    result = EC_J2KImageDataMismatch;
-                else if (jpgHeight != imageRows)
-                    result = EC_J2KImageDataMismatch;
-                else if (jpgNumComponents != imageSamplesPerPixel)
-                    result = EC_J2KImageDataMismatch;
-                else if ((bytesPerSample == 1) && (jpgDepth > 8))
-                    result = EC_J2KImageDataMismatch;
-                else if ((bytesPerSample == 2) && (jpgDepth <= 8))
-                    result = EC_J2KImageDataMismatch;
-            }
-
-            if (!result.good())
-            {
-                delete[] jlsData;
-            }
-            else
-            {
-                result = jp2kDecodeBuffer(jlsData, compressedSize, (Uint8*) buffer, bufSize, decompressedColorModel);
-
-                delete[] jlsData;
-
-                if (result.good() && imageSamplesPerPixel == 3)
-                {
-                    if (imagePlanarConfiguration == 1)
-                    {
-                        // The dataset says this should be planarConfiguration == 1, but
-                        // it isn't -> convert it.
-                        DCMJP2K_WARN("different planar configuration in JPEG stream, converting to \"1\"");
-                        if (bytesPerSample == 1)
-                            result
-                                = createPlanarConfiguration1Byte(OFreinterpret_cast(Uint8*, buffer), imageColumns, imageRows);
-                        else
-                            result
-                                = createPlanarConfiguration1Word(OFreinterpret_cast(Uint16*, buffer), imageColumns, imageRows);
-                    }
-                }
-
-                if (result.good())
-                {
-                    // decompression is complete, finally adjust byte order if necessary
-                    if (bytesPerSample == 1)  // we're writing bytes into words
-                    {
-                        result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, buffer, bufSize, sizeof(Uint16));
-                    }
-                }
-            }
-        }
+        result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, buffer, frameSize, sizeof(Uint16));
+        if (result.bad())
+            return result;
     }
 
     return result;
@@ -858,7 +712,7 @@ Uint32 DJ2KDecoderBase::computeNumberOfFragments(
                         }
                         else
                             break; /* something went wrong, break out of while loop */
-                    }              /* while */
+                    } /* while */
                 }
             }
         }
@@ -973,7 +827,7 @@ Uint8 DJ2KDecoderBase::scanJpegDataForBitDepth(
                 }
                 break;
         }
-    }          // while
+    }  // while
     return 0;  // no SIZ marker found
 }
 

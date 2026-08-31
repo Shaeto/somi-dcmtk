@@ -26,6 +26,8 @@
 #include "dcmtk/dcmjp2k/djcodecd.h"
 #include "dcmtk/dcmjp2k/dj2kutil.h"
 
+#include "jp2kengine.h"
+
 // initialization of static members
 OFBool DJ2KDecoderRegistration::registered_ = OFFalse;
 std::unique_ptr<DJ2KCodecParameter> DJ2KDecoderRegistration::cp_;
@@ -46,6 +48,8 @@ void DJ2KDecoderRegistration::registerCodecs(
     {
         try
         {
+            jp2kInitialize();
+
             cp_ = std::make_unique<DJ2KCodecParameter>(uidcreation, planarconfig, ignoreOffsetTable);
 
             losslessdecoder_ = std::make_unique<DJ2KLosslessDecoder>();
@@ -97,6 +101,7 @@ void DJ2KDecoderRegistration::cleanup()
         htj2k_losslessdecoder_.reset();
         htj2k_losslessonlydecoder_.reset();
         cp_.reset();
+        jp2kDeInitialize();
         registered_ = OFFalse;
     }
 }

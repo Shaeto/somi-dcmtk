@@ -1993,7 +1993,7 @@ int main(int argc, char *argv[])
 #endif /* WITH_OPENJPEG */
                     {
                         /* initialize JPEG 2000 plugin */
-                        DiJP2000Plugin plugin;
+                        DiJPEG2000Plugin plugin;
                         plugin.setLossyMode(opt_lossy_jp2k);
                         plugin.setTrueLosslessMode(opt_true_lossless);
                         plugin.setForce8BitMode(opt_force_8_bit);
@@ -2004,7 +2004,7 @@ int main(int argc, char *argv[])
                         plugin.setLevels(opt_levels);
                         plugin.setProgressionOrder(opt_progression);
 #if defined(WITH_LIBGROK)
-                        plugin.useFileFormat(opt_fileType == EFT_JP2K_FILE);
+                        plugin.setOutputFormat(opt_fileType == EFT_JP2K_FILE ? EJ2O_format_jp2 : EJ2O_format_j2k);
 #elif defined(WITH_OPENJPEG)
                         plugin.useFileFormat(opt_fileType == EFT_JP2K_FILE);
                         plugin.useOpenJPEG(opt_use_openjpeg);

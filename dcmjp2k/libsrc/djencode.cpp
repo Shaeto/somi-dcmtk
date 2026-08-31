@@ -26,6 +26,8 @@
 #include "dcmtk/dcmjp2k/djcodece.h"
 #include "dcmtk/dcmjp2k/dj2kutil.h"
 
+#include "jp2kengine.h"
+
 // initialization of static members
 OFBool DJ2KEncoderRegistration::registered_ = OFFalse;
 std::unique_ptr<DJ2KCodecParameter> DJ2KEncoderRegistration::cp_;
@@ -50,6 +52,8 @@ void DJ2KEncoderRegistration::registerCodecs(OFBool preferCookedEncoding,
     {
         try
         {
+            jp2kInitialize();
+
             cp_ = std::make_unique<DJ2KCodecParameter>(preferCookedEncoding,
                 fragmentSize,
                 createOffsetTable,
@@ -102,6 +106,7 @@ void DJ2KEncoderRegistration::cleanup()
         htj2k_losslessonlyencoder_.reset();
         htj2k_nearlosslessencoder_.reset();
         cp_.reset();
+        jp2kDeInitialize();
         registered_ = OFFalse;
     }
 }

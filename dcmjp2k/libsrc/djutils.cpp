@@ -58,10 +58,11 @@ MAKE_DCMJP2K_ERROR(
 MAKE_DCMJP2K_ERROR(14, J2KUnsupportedImageType, "Unsupported type of image for JPEG-2000 compression");
 MAKE_DCMJP2K_ERROR(15, J2KTooMuchCompressedData, "Too much compressed data, trailing data after image");
 
-static int DCMJ2KInitLogMessagingInitialized = 0;
 
 void DCMJ2KInitLogMessaging()
 {
+    static int DCMJ2KInitLogMessagingInitialized = 0;
+
     if (!DCMJ2KInitLogMessagingInitialized)
     {
         DCMJ2KInitLogMessagingInitialized = 1;
