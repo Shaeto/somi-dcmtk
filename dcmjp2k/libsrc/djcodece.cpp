@@ -692,26 +692,26 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
         planes[0] = OFstatic_cast(const void*, OFstatic_cast(const char*, draw) + plane_size * frame);
     }
 
-    jp2kEncodeBufferFmt fmt;
+    somi::jp2kEncodeBufferFmt fmt;
     E_TransferSyntax xfer_ = supportedTransferSyntax();
 
     if (xfer_ == EXS_HighThroughputJPEG2000 || xfer_ == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly
         || xfer_ == EXS_HighThroughputJPEG2000LosslessOnly)
     {
-        fmt = jp2kEncodeBufferFmt::htj2k;
+        fmt = somi::jp2kEncodeBufferFmt::htj2k;
     }
     else if (!(xfer_ == EXS_JPEG2000LosslessOnly || xfer_ == EXS_JPEG2000))
     {
         // EXS_JPEG2000MulticomponentLosslessOnly or EXS_JPEG2000Multicomponent
-        fmt = jp2kEncodeBufferFmt::jp2;
+        fmt = somi::jp2kEncodeBufferFmt::jp2;
     }
     else
     {
         // EXS_JPEG2000LosslessOnly or EXS_JPEG2000
-        fmt = jp2kEncodeBufferFmt::j2k;
+        fmt = somi::jp2kEncodeBufferFmt::j2k;
     }
 
-    result = jp2kEncodeBuffer(width,
+    result = somi::jp2kEncodeBuffer(width,
         height,
         samplesPerPixel,
         depth,

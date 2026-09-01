@@ -48,7 +48,7 @@ void DJ2KDecoderRegistration::registerCodecs(
     {
         try
         {
-            jp2kInitialize();
+            somi::jp2kInitialize();
 
             cp_ = std::make_unique<DJ2KCodecParameter>(uidcreation, planarconfig, ignoreOffsetTable);
 
@@ -101,7 +101,7 @@ void DJ2KDecoderRegistration::cleanup()
         htj2k_losslessdecoder_.reset();
         htj2k_losslessonlydecoder_.reset();
         cp_.reset();
-        jp2kDeInitialize();
+        somi::jp2kDeInitialize();
         registered_ = OFFalse;
     }
 }

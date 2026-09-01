@@ -285,10 +285,10 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
         int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
         bool jpgSigned = false;
 
-        result = jp2kDecodeBuffer(code_stream,
+        result = somi::jp2kDecodeBuffer(code_stream,
             std::span<Uint8>(pixeldata8, frameSize),
-            imageSamplesPerPixel == 3 ? true : false,
-            imagePlanarConfiguration == 0,
+            imageSamplesPerPixel == 3,
+            imagePlanarConfiguration == 1,
             jpgWidth,
             jpgHeight,
             jpgNumComponents,
@@ -300,10 +300,17 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
             // fix for stupid modalities with uncompressed icons in encoded dicoms
             if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
                 return result;
-            code_stream.seekg(0, std::ios::beg);
-            code_stream.read(reinterpret_cast<char*>(pixeldata8), frameSize);
-            if (code_stream.gcount() != frameSize)
+            try
+            {
+                code_stream.seekg(0, std::ios::beg);
+                code_stream.read(reinterpret_cast<char*>(pixeldata8), frameSize);
+                if (code_stream.gcount() != frameSize)
+                    return EC_J2KImageDataMismatch;
+            }
+            catch (const std::exception&)
+            {
                 return EC_J2KImageDataMismatch;
+            }
         }
         else
         {
@@ -528,9 +535,9 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
     int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
     bool jpgSigned = false;
 
-    result = jp2kDecodeBuffer(code_stream,
+    result = somi::jp2kDecodeBuffer(code_stream,
         std::span<Uint8>(reinterpret_cast<Uint8*>(buffer), bufSize),
-        true,
+        imageSamplesPerPixel == 3,
         imagePlanarConfiguration == 1,
         jpgWidth,
         jpgHeight,
@@ -544,10 +551,17 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
         // fix for stupid modalities with uncompressed icons in encoded dicoms
         if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
             return result;
-        code_stream.seekg(0, std::ios::beg);
-        code_stream.read(reinterpret_cast<char*>(buffer), frameSize);
-        if (code_stream.gcount() != frameSize)
+        try
+        {
+            code_stream.seekg(0, std::ios::beg);
+            code_stream.read(reinterpret_cast<char*>(buffer), frameSize);
+            if (code_stream.gcount() != frameSize)
+                return EC_J2KImageDataMismatch;
+        }
+        catch (const std::exception&)
+        {
             return EC_J2KImageDataMismatch;
+        }
     }
     else
     {

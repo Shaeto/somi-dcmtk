@@ -135,20 +135,20 @@ int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const
             Uint32 jpegLen = 0;
             Uint8* jpegData = NULL;
 
-            jp2kEncodeBufferFmt fmt = jp2kEncodeBufferFmt::jp2;
+            somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
             switch (Format)
             {
                 case EJ2O_format_j2k:
-                    fmt = jp2kEncodeBufferFmt::j2k;
+                    fmt = somi::jp2kEncodeBufferFmt::j2k;
                     break;
                 case EJ2O_format_jp2:
-                    fmt = jp2kEncodeBufferFmt::jp2;
+                    fmt = somi::jp2kEncodeBufferFmt::jp2;
                     break;
                 case EJ2O_format_htj2k:
-                    fmt = jp2kEncodeBufferFmt::htj2k;
+                    fmt = somi::jp2kEncodeBufferFmt::htj2k;
                     break;
             }
-            if (jp2kEncodeBuffer(image->getColumns(),
+            if (somi::jp2kEncodeBuffer(image->getColumns(),
                     image->getRows(),
                     isMono ? 1 : 3,
                     8 /*image->getBits()*/,

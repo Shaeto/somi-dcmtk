@@ -30,6 +30,9 @@
 #include <cstddef>
 #include <span>
 
+namespace somi
+{
+
 // инициализация JPEG-2000 кодека
 // вызывается перед использованием jp2kEncodeBuffer/jp2kDecodeBuffer
 void jp2kInitialize();
@@ -78,5 +81,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     int& jpgNumComponents,
     int& jpgDepth,
     bool& jpgSigned);
+
+}  // namespace somi
 
 #endif  // SOMI_DCMTK_JP2KENGINE_H

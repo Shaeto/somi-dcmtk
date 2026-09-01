@@ -28,6 +28,8 @@
 // dcmimgle includes
 #include "dcmtk/dcmimgle/dcmimage.h" /* for class DicomImage */
 
+#include "dcmtk/dcmjp2k/invocable.h" /* for somi::scope_guard */
+
 #include <math.h>
 #include <grok.h>
 
@@ -35,15 +37,16 @@
 
 #include <concepts>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 #include <algorithm>
 #include <atomic>
 
-namespace
+namespace somi
 {
+
 std::atomic<int> init_reference_count{ 0 };
-}
 
 void jp2kInitialize()
 {
@@ -236,102 +239,86 @@ enum class OutputLayout
 template<typename T>
 concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
 
-// Вспомогательная шаблонная функция для жесткой оптимизации Interleaved режима
-template<size_t NumComps, typename T>
-void merge_interleaved_fixed(const grk_image* image, uint32_t maxW, uint32_t maxH, std::span<T> outBuffer)
-{
-    for (uint32_t y = 0; y < maxH; ++y)
-    {
-        size_t destRowOffset = static_cast<size_t>(y) * maxW * NumComps;
-
-        for (uint32_t x = 0; x < maxW; ++x)
-        {
-            size_t pixelOffset = destRowOffset + (static_cast<size_t>(x) * NumComps);
-
-            for (size_t c = 0; c < NumComps; ++c)
-            {
-                const auto& comp = image->comps[c];
-                if (x < comp.w && y < comp.h)
-                {
-                    size_t srcIndex = static_cast<size_t>(y) * comp.w + x;
-                    outBuffer[pixelOffset + c] = static_cast<T>(reinterpret_cast<const int32_t*>(comp.data)[srcIndex]);
-                }
-            }
-        }
-    }
-}
-
 /**
- * @brief объединения компонентов (только 1 или 3) gtk_image в результирующий буфер
+ * @brief объединения компонентов gtk_image в результирующий буфер
  */
-template<ValidIntegerOutput T>
-void merge_grk_components_optimized(const grk_image* image, std::span<T> outBuffer, OutputLayout layout)
+template<typename I, ValidIntegerOutput O>
+void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32_t outW, uint32_t outH, OutputLayout layout)
 {
-    if (!image || !image->comps || (image->numcomps != 1 && image->numcomps != 3))
+    if (!image || !image->comps || (image->numcomps != 1 && image->numcomps != 2 && image->numcomps != 3))
     {
-        throw std::invalid_argument("Grok image must have exactly 1 or 3 components.");
+        throw std::invalid_argument("Grok image must have exactly 1, 2 or 3 components.");
     }
 
-    // 1. Вычисление максимальных размеров
-    uint32_t maxW = image->comps[0].w;
-    uint32_t maxH = image->comps[0].h;
-    if (image->numcomps == 3)
-    {
-        maxW = std::max({ maxW, image->comps[1].w, image->comps[2].w });
-        maxH = std::max({ maxH, image->comps[1].h, image->comps[2].h });
-    }
+    const uint32_t numComps = image->numcomps;
+    const size_t planeSize = static_cast<size_t>(outW) * outH;
 
-    size_t requiredSize = static_cast<size_t>(maxW) * maxH * image->numcomps;
+    const size_t requiredSize = planeSize * numComps;
     if (outBuffer.size() < requiredSize)
     {
         throw std::out_of_range("Output buffer is too small.");
     }
 
+    bool fillRequired = false;
+    for (uint32_t c = 0; c < numComps; ++c)
+    {
+        const auto& comp = image->comps[c];
+        if (comp.w != outW || comp.h != outH)
+        {
+            fillRequired = true;
+            break;
+        }
+    }
+
     // Инициализация нулями (для пустот в неполных компонентах)
-    if (image->numcomps == 3)
+    if (fillRequired)
     {
-        std::fill(outBuffer.begin(), outBuffer.end(), T{ 0 });
+        std::fill(outBuffer.begin(), outBuffer.end(), O{ 0 });
     }
 
-    // 2. Режим вывода: Planar (RRR...GGG...BBB...)
-    if (layout == OutputLayout::Planar)
+    // Шаг записи результирующего элемента: для Planar плоскости идут подряд,
+    // для Interleaved компоненты чередуются внутри пикселя.
+    const size_t dstStep = (layout == OutputLayout::Planar) ? 1 : numComps;
+
+    // Когда I и O совпадают по размеру, приведение типов тождественно,
+    // и строки можно копировать поблочно через memcpy вместо поэлементного цикла.
+    constexpr bool identityCast = sizeof(I) == sizeof(O);
+
+    for (uint32_t c = 0; c < numComps; ++c)
     {
-        size_t planeSize = static_cast<size_t>(maxW) * maxH;
+        const auto& comp = image->comps[c];
+        const I* srcBase = reinterpret_cast<const I*>(comp.data);
+        if (!srcBase)
+            continue;
 
-        for (uint32_t c = 0; c < image->numcomps; ++c)
+        // База назначения для компонента с учётом смещения x0/y0 внутри кадра.
+        const size_t destBase = (layout == OutputLayout::Planar)
+            ? static_cast<size_t>(c) * planeSize + comp.x0 + static_cast<size_t>(comp.y0) * outW
+            : static_cast<size_t>(c) + (comp.x0 + static_cast<size_t>(comp.y0) * outW) * numComps;
+
+        for (uint32_t y = 0; y < comp.h; ++y)
         {
-            const auto& comp = image->comps[c];
-            if (!comp.data)
-                continue;
+            const I* rowSrc = srcBase + static_cast<size_t>(y) * comp.stride;
+            O* rowDst = outBuffer.data() + destBase
+                + static_cast<size_t>(y) * outW * ((layout == OutputLayout::Planar) ? 1 : numComps);
 
-            size_t planeOffset = c * planeSize;
-
-            for (uint32_t y = 0; y < comp.h; ++y)
+            if constexpr (identityCast)
             {
-                size_t srcRowOffset = static_cast<size_t>(y) * comp.w;
-                size_t destRowOffset = planeOffset + static_cast<size_t>(y) * maxW;
-
-                std::transform(reinterpret_cast<const int32_t*>(comp.data) + srcRowOffset,
-                    reinterpret_cast<const int32_t*>(comp.data) + srcRowOffset + comp.w,
-                    outBuffer.begin() + destRowOffset,
-                    [](int32_t val)
-                    {
-                        return static_cast<T>(val);
-                    });
+                if (layout == OutputLayout::Planar)
+                {
+                    // Полностью непрерывная строка — копируем одним блоком.
+                    std::memcpy(rowDst, rowSrc, static_cast<size_t>(comp.w) * sizeof(I));
+                    continue;
+                }
             }
-        }
-    }
-    // 3. Режим вывода: Interleaved (RGBRGBRGB...)
-    else
-    {
-        // Делаем ветвление на этапе выполнения, но передаем размер как параметр шаблона compile-time
-        if (image->numcomps == 1)
-        {
-            merge_interleaved_fixed<1, T>(image, maxW, maxH, outBuffer);
-        }
-        else
-        {
-            merge_interleaved_fixed<3, T>(image, maxW, maxH, outBuffer);
+
+            // Interleaved либо ненулевой сдвиг разрядности — поэлементно.
+            O* dst = rowDst;
+            for (uint32_t x = 0; x < comp.w; ++x)
+            {
+                *dst = static_cast<O>(rowSrc[x]);
+                dst += dstStep;
+            }
         }
     }
 }
@@ -373,10 +360,15 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         return EC_J2KInvalidCompressedData;
     }
 
+    somi::scope_guard codec_guard(
+        [&codec]()
+        {
+            if (codec)
+                grk_object_unref(codec);
+        });
+
     if (!grk_decompress_read_header(codec, &headerInfo))
     {
-        if (codec)
-            grk_object_unref(codec);
         return EC_J2KInvalidCompressedData;
     }
 
@@ -401,39 +393,94 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         jpgSigned = false;
     }
 
+    // перед началом декомпрессии проверяем что результирующий массив выравнен на размер пикселя
+    // остальное проверит merge_grk_components
+    const size_t byteSize = static_cast<size_t>((jpgDepth + 7) / 8);
+    if (jpgDepth == 0 || (outBuffer.size() % byteSize) != 0)
+        return EC_J2KInvalidCompressedData;
+
     bool rc = grk_decompress(codec, nullptr);
     if (!rc)
     {
-        grk_object_unref(codec);
         return EC_J2KInvalidCompressedData;
     }
     grk_image* image = grk_decompress_get_image(codec);
     if (image == nullptr)
     {
-        grk_object_unref(codec);
         return EC_InternalError;
     }
 
-#if 0
-    // Copy the decoded samples into the caller-provided frame buffer. The output
-    // sample width (1, 2 or 4 bytes) is derived from the stored bit depth.
-    // This must happen before the codec is released because the image is owned
-    // by the codec object.
-    const size_t byteSize = static_cast<size_t>((jpgDepth + 7) / 8);
-    OFCondition copyCond;
-    if (byteSize <= 1)
-        copyCond = jp2kCopyDecodedPixels<Uint8>(image, uncompressedFrameBuffer, uncompressedFrameBufferSize, planar_mode);
-    else if (byteSize == 2)
-        copyCond = jp2kCopyDecodedPixels<Uint16>(
-            image, reinterpret_cast<Uint16*>(uncompressedFrameBuffer), uncompressedFrameBufferSize / 2, planar_mode);
-    else
-        copyCond = jp2kCopyDecodedPixels<Uint32>(
-            image, reinterpret_cast<Uint32*>(uncompressedFrameBuffer), uncompressedFrameBufferSize / 4, planar_mode);
-#endif
+    try
+    {
+        OutputLayout comp_layout = planar ? OutputLayout::Planar : OutputLayout::Interleaved;
 
-    merge_grk_components_optimized<uint8_t>(image, outBuffer, planar ? OutputLayout::Planar : OutputLayout::Interleaved);
-
-    grk_object_unref(codec);
+        switch (image->comps[0].data_type)
+        {
+            case GRK_INT_8:
+            {
+                if (byteSize <= 1)
+                    merge_grk_components<int8_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
+                else if (byteSize == 2)
+                    merge_grk_components<int8_t, Uint16>(image,
+                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+                else
+                    merge_grk_components<int8_t, Uint32>(image,
+                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+            }
+            break;
+            case GRK_INT_16:
+            {
+                if (byteSize <= 1)
+                    merge_grk_components<int16_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
+                else if (byteSize == 2)
+                    merge_grk_components<int16_t, Uint16>(image,
+                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+                else
+                    merge_grk_components<int16_t, Uint32>(image,
+                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+            }
+            break;
+            case GRK_INT_32:
+            {
+                if (byteSize <= 1)
+                    merge_grk_components<int32_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
+                else if (byteSize == 2)
+                    merge_grk_components<int32_t, Uint16>(image,
+                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+                else
+                    merge_grk_components<int32_t, Uint32>(image,
+                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
+                        jpgWidth,
+                        jpgHeight,
+                        comp_layout);
+            }
+            break;
+            default:
+                return EC_J2KCodecUnsupportedValue;
+                break;
+        }
+    }
+    catch (const std::exception&)
+    {
+        return EC_J2KInvalidCompressedData;
+    }
 
     return EC_Normal;
 }
+
+}  // namespace somi

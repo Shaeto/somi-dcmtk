@@ -52,7 +52,7 @@ void DJ2KEncoderRegistration::registerCodecs(OFBool preferCookedEncoding,
     {
         try
         {
-            jp2kInitialize();
+            somi::jp2kInitialize();
 
             cp_ = std::make_unique<DJ2KCodecParameter>(preferCookedEncoding,
                 fragmentSize,
@@ -106,7 +106,7 @@ void DJ2KEncoderRegistration::cleanup()
         htj2k_losslessonlyencoder_.reset();
         htj2k_nearlosslessencoder_.reset();
         cp_.reset();
-        jp2kDeInitialize();
+        somi::jp2kDeInitialize();
         registered_ = OFFalse;
     }
 }
