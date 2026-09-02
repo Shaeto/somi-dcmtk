@@ -132,9 +132,6 @@ int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const
 
             const void* planes[3] = { data, ((Uint8*) data + 1), ((Uint8*) data + 1) };
 
-            Uint32 jpegLen = 0;
-            Uint8* jpegData = NULL;
-
             somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
             switch (Format)
             {
@@ -148,19 +145,18 @@ int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const
                     fmt = somi::jp2kEncodeBufferFmt::htj2k;
                     break;
             }
+
             if (somi::jp2kEncodeBuffer(image->getColumns(),
                     image->getRows(),
                     isMono ? 1 : 3,
-                    8 /*image->getBits()*/,
-                    OFFalse,
-                    0,
-                    fmt,
                     planes,
-                    jpegData,
-                    &stream,
-                    jpegLen,
+                    8 /*image->getBits()*/,
+                    false,
+                    somi::DataLayout::Interleaved,
+                    fmt,
                     (trueLosslessMode || !lossyMode),
-                    compressionRatio)
+                    compressionRatio,
+                    stream)
                     .good())
             {
                 /* All done. */

@@ -16,6 +16,7 @@ DCMTK_ADD_LIBRARY(ofstd
   ofipc.cc
   ofjsmn.cc
   oflist.cc
+  ofmemstream.cc
   ofstd.cc
   ofstring.cc
   ofstrutl.cc

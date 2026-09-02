@@ -1,0 +1,174 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copyright 2026 Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ *  Purpose: A std::ostream writing into a dynamically growable memory buffer.
+ *
+ */
+
+#ifndef OFMEMSTREAM_H
+#define OFMEMSTREAM_H
+
+#include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
+
+#include "dcmtk/ofstd/ofdefine.h"    /* for DCMTK_OFSTD_EXPORT */
+#include "dcmtk/ofstd/oftypes.h"     /* for OFBool */
+
+#include <cstddef>
+#include <ostream>
+#include <streambuf>
+
+
+/* ------------------------- OFMemoryBufferStreamBuf ------------------------- */
+
+/** A std::streambuf that writes data into a dynamically growable memory buffer.
+ *  The buffer starts with an initial size and grows in configurable increments
+ *  as soon as more space is required.
+ *
+ *  The buffer is written via a std::ostream. The underlying memory can be
+ *  inspected without releasing it, or detached (ownership transferred to the
+ *  caller) once all data has been written.
+ */
+class DCMTK_OFSTD_EXPORT OFMemoryBufferStreamBuf : public std::streambuf
+{
+public:
+    /** constructor
+     *  @param initialSize   initial buffer capacity in bytes
+     *  @param incrementSize amount of bytes by which the buffer is grown once
+     *                       the current capacity is exhausted
+     */
+    OFMemoryBufferStreamBuf(size_t initialSize, size_t incrementSize);
+
+    /** destructor, releases the internal buffer if it was not detached */
+    virtual ~OFMemoryBufferStreamBuf();
+
+    /** number of bytes currently stored in the buffer (i.e. written so far) */
+    size_t size() const;
+
+    /** current capacity of the buffer in bytes */
+    size_t capacity() const;
+
+    /** pointer to the internal buffer, or OFnullptr if empty; valid only while
+     *  the buffer has not been detached. The pointer points to at least
+     *  size() usable bytes.
+     */
+    const char* data() const;
+
+    /** detach the internal buffer, transferring ownership to the caller.
+     *  Afterwards the stream is empty and must no longer be written to.
+     *  @param length out-parameter receiving the number of bytes that have
+     *                been written into the returned buffer
+     *  @return pointer to the buffer that now belongs to the caller. The caller
+     *          is responsible for releasing it with free(). Returns OFnullptr
+     *          if nothing has been written or the buffer was already detached.
+     */
+    char* detach(size_t& length);
+
+protected:
+    /** implements the streambuf overflow handler (called when the put area is full) */
+    virtual int_type overflow(int_type c);
+
+    /** optimized bulk write handler */
+    virtual std::streamsize xsputn(const char* s, std::streamsize n);
+
+    /** move the put pointer to an absolute position (used by seekp/tellp) */
+    virtual pos_type seekpos(pos_type pos, std::ios_base::openmode which);
+
+    /** move the put pointer relative to the begin, current or end position */
+    virtual pos_type seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which);
+
+private:
+    /// grow the buffer so that at least totalSize bytes are available
+    bool ensureCapacity(size_t totalSize);
+
+    /// reset the put area after the buffer has been (re)allocated
+    void setPutArea();
+
+    /// internal buffer, allocated with malloc()/realloc()
+    char* buffer_;
+    /// current capacity of the buffer_ allocation
+    size_t capacity_;
+    /// growth increment in bytes
+    size_t increment_;
+    /// true once the buffer has been detached; writes are then rejected
+    OFBool detached_;
+    /// current write position as an offset into buffer_ (independent of pptr)
+    size_t pos_;
+    /// high-water mark: number of bytes that have actually been written
+    size_t size_;
+};
+
+
+/* ----------------------- OFMemoryBufferOutputStream ------------------------ */
+
+/** A std::ostream that writes all data into a dynamically growable memory buffer.
+ *
+ *  Typical usage:
+ *  @code
+ *    OFMemoryBufferOutputStream out(4096, 1024); // 4 KiB initial, 1 KiB growth
+ *    out << "hello " << 42;
+ *    size_t len = 0;
+ *    char* buf = out.detach(len);
+ *    // ... use buf[0..len) ...
+ *    free(buf);
+ *  @endcode
+ */
+class DCMTK_OFSTD_EXPORT OFMemoryBufferOutputStream : public std::ostream
+{
+public:
+    /** constructor
+     *  @param initialSize   initial buffer capacity in bytes (default: 4096)
+     *  @param incrementSize amount of bytes by which the buffer is grown once
+     *                       the current capacity is exhausted (default: 1024)
+     */
+    explicit OFMemoryBufferOutputStream(
+        size_t initialSize = 4096,
+        size_t incrementSize = 1024);
+
+    /** destructor */
+    virtual ~OFMemoryBufferOutputStream();
+
+    /** number of bytes currently stored in the buffer (i.e. written so far) */
+    size_t size() const;
+
+    /** current capacity of the buffer in bytes */
+    size_t capacity() const;
+
+    /** pointer to the internal buffer, or OFnullptr if empty; valid only while
+     *  the buffer has not been detached.
+     */
+    const char* data() const;
+
+    /** detach the internal buffer, transferring ownership to the caller.
+     *  Afterwards the stream is empty and must no longer be written to.
+     *  @param length out-parameter receiving the number of bytes that have
+     *                been written into the returned buffer
+     *  @return pointer to the buffer that now belongs to the caller. The caller
+     *          is responsible for releasing it with free(). Returns OFnullptr
+     *          if nothing has been written or the buffer was already detached.
+     */
+    char* detach(size_t& length);
+
+    /** access the underlying streambuf, e.g. to call data() directly */
+    OFMemoryBufferStreamBuf* rdbuf() const;
+
+private:
+    /// the actual buffer implementation
+    OFMemoryBufferStreamBuf bufferBuf_;
+};
+
+
+#endif /* OFMEMSTREAM_H */

@@ -39,7 +39,6 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
-#include <vector>
 #include <algorithm>
 #include <atomic>
 
@@ -73,126 +72,7 @@ void jp2kDeInitialize()
     }
 }
 
-/**
- * @struct WriteCallbackInfo
- * @brief used by write callbacks to get information about stream
- *
- */
-struct WriteCallbackInfo
-{
-    explicit WriteCallbackInfo(grk_stream_params* streamParams)
-    : streamParams_(streamParams)
-    , data_(nullptr)
-    , dataLen_(0)
-    , offset_(0)
-    {
-    }
-    grk_stream_params* streamParams_;
-    uint8_t* data_;
-    size_t dataLen_;
-    size_t offset_;
-};
-
-/**
- * @brief stream write callback
- *
- * @param buffer //buffer of data to write
- * @param numBytes  // number of bytes to write
- * @param user_data  // user data
- * @return size_t // number of bytes written
- */
-size_t stream_write_fn(const uint8_t* buffer, size_t numBytes, void* user_data)
-{
-    auto sinfo = (WriteCallbackInfo*) user_data;
-    if (sinfo->offset_ + numBytes <= sinfo->dataLen_)
-        memcpy(sinfo->data_ + sinfo->offset_, buffer, numBytes);
-
-    return numBytes;
-}
-
-/**
- * @brief stream seek callback
- *
- * @param offset //offset to seek to
- * @param user_data  // user dat
- * @return true if seek successful, otherwise false
- */
-bool stream_seek_fn(uint64_t offset, void* user_data)
-{
-    auto sinfo = (WriteCallbackInfo*) user_data;
-    if (offset <= sinfo->dataLen_)
-        sinfo->offset_ = offset;
-    else
-        sinfo->offset_ = sinfo->dataLen_;
-
-    return true;
-}
-
-OFCondition jp2kEncodeBuffer(unsigned long columns,
-    unsigned long rows,
-    Uint16 samplesPerPixel,
-    Uint16 bitsPerSample,
-    OFBool signedSample,
-    Uint16 imagePlanarConfiguration,
-    jp2kEncodeBufferFmt fmt,
-    const void** planes,
-    Uint8*& to,
-    STD_NAMESPACE ostream* toStream,
-    Uint32& length,
-    OFBool losslessProcess,
-    double compressionRatio)
-{
-    const auto colourSpace = samplesPerPixel == 3 ? GRK_CLRSPC_SRGB : GRK_CLRSPC_GRAY;
-
-    // initialize compress parameters
-    grk_cparameters compressParams;
-    grk_compress_set_default_params(&compressParams);
-
-    switch (fmt)
-    {
-        case jp2kEncodeBufferFmt::j2k:
-            compressParams.cod_format = GRK_FMT_J2K;
-            break;
-        case jp2kEncodeBufferFmt::jp2:
-            compressParams.cod_format = GRK_FMT_JP2;
-            break;
-        case jp2kEncodeBufferFmt::htj2k:
-            compressParams.cod_format = GRK_FMT_JP2;
-            compressParams.cblk_sty = GRK_CBLKSTY_HT_MIXED;
-            break;
-    }
-    compressParams.irreversible = false;  // Enable reversible (lossless) compression
-
-    grk_stream_params outputStreamParams = {};
-    WriteCallbackInfo writeCallbackInfo(&outputStreamParams);
-
-    std::unique_ptr<uint8_t[]> data;
-    size_t bufLen = (size_t) samplesPerPixel * ((bitsPerSample + 7) / 8) * columns * rows;
-    data = std::make_unique<uint8_t[]>(bufLen);
-
-    outputStreamParams.seek_fn = stream_seek_fn;
-    outputStreamParams.write_fn = stream_write_fn;
-    outputStreamParams.user_data = &writeCallbackInfo;
-    writeCallbackInfo.data_ = data.get();
-    writeCallbackInfo.dataLen_ = bufLen;
-
-    // 3. create image that will be passed to encoder
-    auto components = std::make_unique<grk_image_comp[]>(samplesPerPixel);
-    for (uint32_t i = 0; i < samplesPerPixel; ++i)
-    {
-        auto c = &components[i];
-        *c = {};
-        c->w = columns;
-        c->h = rows;
-        c->prec = bitsPerSample;
-        c->sgnd = signedSample;
-    }
-    auto encInputImage = grk_image_new(samplesPerPixel, components.get(), colourSpace, true);
-
-    return EC_NotYetImplemented;
-}
-
-static size_t code_stream_read(uint8_t* buffer, size_t numBytes, void* user_data)
+static size_t code_istream_read(uint8_t* buffer, size_t numBytes, void* user_data)
 {
     std::istream* strm = static_cast<std::istream*>(user_data);
     if (strm == nullptr)
@@ -210,7 +90,7 @@ static size_t code_stream_read(uint8_t* buffer, size_t numBytes, void* user_data
     return strm->gcount();
 }
 
-static bool code_stream_seek(uint64_t offset, void* user_data)
+static bool code_istream_seek(uint64_t offset, void* user_data)
 {
     std::istream* strm = static_cast<std::istream*>(user_data);
     if (strm == nullptr)
@@ -230,11 +110,144 @@ static bool code_stream_seek(uint64_t offset, void* user_data)
     return true;
 }
 
-enum class OutputLayout
+static size_t code_ostream_write(const uint8_t* buffer, size_t numBytes, void* user_data)
 {
-    Interleaved,  // RGBRGBRGB...
-    Planar        // RRR...GGG...BBB...
-};
+    std::ostream* strm = static_cast<std::ostream*>(user_data);
+    if (strm == nullptr)
+        return 0;
+    try
+    {
+        strm->write(reinterpret_cast<const char*>(buffer), numBytes);
+        if (strm->bad())
+            return 0;
+    }
+    catch (const std::exception&)
+    {
+        return 0;
+    }
+    return numBytes;
+}
+
+static bool code_ostream_seek(uint64_t offset, void* user_data)
+{
+    std::ostream* strm = static_cast<std::ostream*>(user_data);
+    if (strm == nullptr)
+        return false;
+    if (offset > static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max()))
+        return false;
+    try
+    {
+        strm->seekp(static_cast<std::streamoff>(offset), std::ios::beg);
+        if (strm->bad())
+            return false;
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
+    return true;
+}
+
+OFCondition jp2kEncodeBuffer(size_t width,
+    size_t height,
+    uint8_t numComps,
+    const void** compsData,
+    uint8_t bitsPerSample,
+    bool signedSample,
+    DataLayout planarConfig,
+    jp2kEncodeBufferFmt fmt,
+    bool losslessProcess,
+    double compressionRatio,
+    std::ostream& output)
+{
+    if (bitsPerSample == 0 || bitsPerSample > 16)
+        return EC_J2KUnsupportedBitDepth;
+
+    // create image that will be passed to encoder
+    const grk_data_type input_data_type = GRK_INT_32;
+    const auto components = std::make_unique<grk_image_comp[]>(numComps);
+    for (uint32_t i = 0; i < numComps; ++i)
+    {
+        auto c = &components[i];
+        c->w = width;
+        c->h = height;
+        c->dx = 1;
+        c->dy = 1;
+        c->prec = bitsPerSample;
+        c->sgnd = signedSample;
+        c->data_type = input_data_type;
+    }
+
+    const auto colourSpace = numComps == 3 ? GRK_CLRSPC_SRGB : GRK_CLRSPC_GRAY;
+    auto encInputImage = grk_image_new(numComps, components.get(), colourSpace, true);
+    if (!encInputImage)
+        return EC_J2KCodecInvalidParameters;
+
+    somi::scope_guard encInputImage_guard(
+        [&encInputImage]()
+        {
+            if (encInputImage != nullptr)
+                grk_object_unref(&encInputImage->obj);
+        });
+
+    // fill in component data
+    for (uint16_t compno = 0; compno < numComps; ++compno)
+    {
+        auto comp = encInputImage->comps + compno;
+        auto compWidth = comp->w;
+        auto compHeight = comp->h;
+        auto compData = static_cast<int32_t*>(comp->data);
+        if (!compData)
+            return EC_J2KCodecInvalidParameters;
+    }
+
+    // initialize compress parameters
+    grk_cparameters compressParams;
+    grk_compress_set_default_params(&compressParams);
+
+    switch (fmt)
+    {
+        case jp2kEncodeBufferFmt::j2k:
+            compressParams.cod_format = GRK_FMT_J2K;
+            break;
+        case jp2kEncodeBufferFmt::jp2:
+            compressParams.cod_format = GRK_FMT_JP2;
+            break;
+        case jp2kEncodeBufferFmt::htj2k:
+            compressParams.cod_format = GRK_FMT_JP2;
+            compressParams.cblk_sty = GRK_CBLKSTY_HT_MIXED;
+            break;
+    }
+
+    // Enable irreversible (lossy) or reversible (lossless) compression
+    compressParams.irreversible = !losslessProcess;
+
+    grk_stream_params outputStreamParams = {};
+
+    outputStreamParams.write_fn = code_ostream_write;
+    outputStreamParams.seek_fn = code_ostream_seek;
+    outputStreamParams.user_data = static_cast<void*>(&output);
+
+    // initialize compressor
+    grk_object* codec = grk_compress_init(&outputStreamParams, &compressParams, encInputImage);
+    if (!codec)
+        return EC_J2KCodecInvalidParameters;
+
+    somi::scope_guard codec_guard(
+        [&codec]()
+        {
+            if (codec != nullptr)
+                grk_object_unref(codec);
+        });
+
+    // compress
+    uint64_t compressedLength = grk_compress(codec, nullptr);
+    if (compressedLength == 0)
+        return EC_J2KCodecUnsupportedValue;
+
+    return EC_Normal;
+}
+
 
 template<typename T>
 concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
@@ -243,7 +256,7 @@ concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) ==
  * @brief объединения компонентов gtk_image в результирующий буфер
  */
 template<typename I, ValidIntegerOutput O>
-void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32_t outW, uint32_t outH, OutputLayout layout)
+void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32_t outW, uint32_t outH, DataLayout layout)
 {
     if (!image || !image->comps || (image->numcomps != 1 && image->numcomps != 2 && image->numcomps != 3))
     {
@@ -278,7 +291,7 @@ void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32
 
     // Шаг записи результирующего элемента: для Planar плоскости идут подряд,
     // для Interleaved компоненты чередуются внутри пикселя.
-    const size_t dstStep = (layout == OutputLayout::Planar) ? 1 : numComps;
+    const size_t dstStep = (layout == DataLayout::Planar) ? 1 : numComps;
 
     // Когда I и O совпадают по размеру, приведение типов тождественно,
     // и строки можно копировать поблочно через memcpy вместо поэлементного цикла.
@@ -292,19 +305,19 @@ void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32
             continue;
 
         // База назначения для компонента с учётом смещения x0/y0 внутри кадра.
-        const size_t destBase = (layout == OutputLayout::Planar)
+        const size_t destBase = (layout == DataLayout::Planar)
             ? static_cast<size_t>(c) * planeSize + comp.x0 + static_cast<size_t>(comp.y0) * outW
             : static_cast<size_t>(c) + (comp.x0 + static_cast<size_t>(comp.y0) * outW) * numComps;
 
         for (uint32_t y = 0; y < comp.h; ++y)
         {
             const I* rowSrc = srcBase + static_cast<size_t>(y) * comp.stride;
-            O* rowDst = outBuffer.data() + destBase
-                + static_cast<size_t>(y) * outW * ((layout == OutputLayout::Planar) ? 1 : numComps);
+            O* rowDst
+                = outBuffer.data() + destBase + static_cast<size_t>(y) * outW * ((layout == DataLayout::Planar) ? 1 : numComps);
 
             if constexpr (identityCast)
             {
-                if (layout == OutputLayout::Planar)
+                if (layout == DataLayout::Planar)
                 {
                     // Полностью непрерывная строка — копируем одним блоком.
                     std::memcpy(rowDst, rowSrc, static_cast<size_t>(comp.w) * sizeof(I));
@@ -344,8 +357,8 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     // headerInfo.force_rgb = true;
 
     grk_stream_params decCompressedStream = {};
-    decCompressedStream.read_fn = code_stream_read;
-    decCompressedStream.seek_fn = code_stream_seek;
+    decCompressedStream.read_fn = code_istream_read;
+    decCompressedStream.seek_fn = code_istream_seek;
     decCompressedStream.user_data = static_cast<void*>(&code_stream);
     code_stream.seekg(0, std::ios::end);
     auto end_pos = code_stream.tellg();
@@ -363,7 +376,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     somi::scope_guard codec_guard(
         [&codec]()
         {
-            if (codec)
+            if (codec != nullptr)
                 grk_object_unref(codec);
         });
 
@@ -378,7 +391,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     jpgDepth = headerInfo.header_image.comps[0].prec;
     jpgSigned = headerInfo.header_image.comps[0].sgnd;
 
-    // запрещаем работать с JPEG-2000 имеющем
+    // вычисляем итоговый размер изображения и знаковость данных
     for (auto c = 1; c < jpgNumComponents; ++c)
     {
         jpgWidth = std::max(jpgWidth, static_cast<int>(headerInfo.header_image.comps[c].w));
@@ -397,22 +410,19 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     // остальное проверит merge_grk_components
     const size_t byteSize = static_cast<size_t>((jpgDepth + 7) / 8);
     if (jpgDepth == 0 || (outBuffer.size() % byteSize) != 0)
-        return EC_J2KInvalidCompressedData;
+        return EC_J2KCodecInvalidParameters;
 
     bool rc = grk_decompress(codec, nullptr);
     if (!rc)
-    {
         return EC_J2KInvalidCompressedData;
-    }
+
     grk_image* image = grk_decompress_get_image(codec);
     if (image == nullptr)
-    {
         return EC_InternalError;
-    }
 
     try
     {
-        OutputLayout comp_layout = planar ? OutputLayout::Planar : OutputLayout::Interleaved;
+        DataLayout comp_layout = planar ? DataLayout::Planar : DataLayout::Interleaved;
 
         switch (image->comps[0].data_type)
         {

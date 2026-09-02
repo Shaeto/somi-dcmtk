@@ -26,7 +26,8 @@
 #include "dcmtk/ofstd/oflist.h"
 #include "dcmtk/ofstd/ofstd.h"
 #include "dcmtk/ofstd/ofstream.h"
-#include "dcmtk/ofstd/offile.h" /* for class OFFile */
+#include "dcmtk/ofstd/offile.h"      /* for class OFFile */
+#include "dcmtk/ofstd/ofmemstream.h" /* OFMemoryBufferStreamBuf */
 
 // dcmdata includes
 #include "dcmtk/dcmdata/dcdatset.h" /* for class DcmDataset */
@@ -164,6 +165,64 @@ OFCondition DJ2KEncoderBase::encode(const E_TransferSyntax /* fromRepType */,
 {
     // we don't support re-coding for now.
     return EC_IllegalCall;
+}
+
+/* подсчёт рекомендуемого размера начального буфера для скомпрессированных данных
+ * Конфигурация кадра | Тип сжатия | Рекомендуемый размер буфера
+ * 8-бит, 1 канал     | Любой      | S_raw
+ * 8-бит, 3 канала    | Lossy      | S_raw / 4
+ * 8-бит, 3 канала    | Lossless   | S_raw / 1.5
+ * 12-бит, 1 канал    | Lossy      | S_raw / 5
+ * 12-бит, 1 канал    | Lossless   | S_raw / 1.8
+ * 12-бит, 3 канал    | Lossy      | S_raw / 5
+ * 12-бит, 3 канал    | Lossless   | S_raw / 1.5
+ * 16-бит, 1-3 канала | Lossy      | S_raw / 6
+ * 16-бит, 1-3 канала | Lossless   | S_raw / 1.3
+ */
+static uint64_t calcInitialCodestreamBufSize(
+    uint64_t frame_raw_size, unsigned int depth, unsigned int samplesPerPixel, bool losslessProcess)
+{
+    uint64_t frame_compressed_initial_buf_size = 0;
+
+    // используем целочисленные операции так как размер данных окна < 32 бит
+    if (depth <= 8)
+    {
+        if (samplesPerPixel == 1)
+        {
+            frame_compressed_initial_buf_size = frame_raw_size;
+        }
+        else
+        {
+            if (losslessProcess)
+            {
+                frame_compressed_initial_buf_size = (frame_raw_size * 2) / 3;
+            }
+            else
+            {
+                frame_compressed_initial_buf_size = frame_raw_size / 4;
+            }
+        }
+    }
+    else if (depth <= 12)
+    {
+        if (samplesPerPixel == 1)
+        {
+            frame_compressed_initial_buf_size = losslessProcess ? (frame_raw_size * 5) / 9 : frame_raw_size / 5;
+        }
+        else
+        {
+            frame_compressed_initial_buf_size = losslessProcess ? (frame_raw_size * 2) / 3 : frame_raw_size / 5;
+        }
+    }
+    else
+    {
+        frame_compressed_initial_buf_size = losslessProcess ? (frame_raw_size * 4) / 5 : frame_raw_size / 6;
+    }
+
+    // добавляем для заголовков
+    frame_compressed_initial_buf_size += 128 * 1024;
+
+    return frame_compressed_initial_buf_size;
 }
 
 OFCondition DJ2KEncoderBase::encode(const Uint16* pixelData,
@@ -330,7 +389,6 @@ OFCondition DJ2KEncoderBase::adjustOverlays(DcmItem* dataset, DicomImage& image)
     }
     return EC_Normal;
 }
-
 
 OFCondition DJ2KEncoderBase::updateLossyCompressionRatio(DcmItem* dataset, double ratio) const
 {
@@ -672,8 +730,6 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
     OFCondition result = EC_Normal;
 
     uint64_t plane_size = (uint64_t) width * height * (depth > 8 ? 2 : 1);
-    Uint8* jpegData = NULL;
-    Uint32 jpegLen = 0;
 
     const void* planes[3] = { NULL, NULL, NULL };
     if (samplesPerPixel == 3)
@@ -711,29 +767,33 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
         fmt = somi::jp2kEncodeBufferFmt::j2k;
     }
 
+    // полный размер кадра в свежем виде
+    uint64_t frame_raw_size = plane_size * samplesPerPixel;
+    // начальный размер буфера для скомпрессированных данных
+    uint64_t frame_compressed_initial_buf_size
+        = calcInitialCodestreamBufSize(frame_raw_size, depth, samplesPerPixel, losslessProcess);
+
+    // используем дельту 4МБ если не хватит размера буфера
+    OFMemoryBufferOutputStream stream(frame_compressed_initial_buf_size, 4 * 1024 * 1024);
+
     result = somi::jp2kEncodeBuffer(width,
         height,
         samplesPerPixel,
+        planes,
         depth,
         isSigned,
-        1 /*imagePlanarConfiguration*/,
+        somi::DataLayout::Planar,
         fmt,
-        planes,
-        jpegData,
-        NULL,
-        jpegLen,
         losslessProcess,
-        compressionRatio);
+        compressionRatio,
+        stream);
 
     if (result.good())
     {
-        // 'compressed_buffer_size' now contains the size of the compressed data in buffer
-        compressedSize = jpegLen;
-        result = pixelSequence->storeCompressedFrame(offsetList, jpegData, jpegLen, fragmentSize);
+        compressedSize = stream.size();
+        result = pixelSequence->storeCompressedFrame(
+            offsetList, reinterpret_cast<Uint8*>(const_cast<char*>(stream.data())), stream.size(), fragmentSize);
     }
-
-    if (jpegData)
-        free(jpegData);
 
     return result;
 }
