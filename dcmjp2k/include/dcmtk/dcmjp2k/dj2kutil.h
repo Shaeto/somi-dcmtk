@@ -162,22 +162,22 @@ extern const OFCondition EC_J2KUnsupportedBitDepthForTransform;
 /// error condition constant: The images' color transformation is not supported
 extern const OFCondition EC_J2KUnsupportedColorTransform;
 
-/// error condition constant: Unsupported bit depth in JPEG-LS transfer syntax
+/// error condition constant: Unsupported bit depth in JPEG-2000 transfer syntax
 extern const OFCondition EC_J2KUnsupportedBitDepth;
 
-/// error condition constant: Cannot compute number of fragments for JPEG-LS frame
+/// error condition constant: Cannot compute number of fragments for JPEG-2000 frame
 extern const OFCondition EC_J2KCannotComputeNumberOfFragments;
 
-/// error condition constant: Image data mismatch between DICOM header and JPEG-LS bitstream
+/// error condition constant: Image data mismatch between DICOM header and JPEG-2000 bitstream
 extern const OFCondition EC_J2KImageDataMismatch;
 
-/// error condition constant: Unsupported photometric interpretation for near-lossless JPEG-LS compression
+/// error condition constant: Unsupported photometric interpretation for near-lossless JPEG-2000 compression
 extern const OFCondition EC_J2KUnsupportedPhotometricInterpretation;
 
-/// error condition constant: Unsupported pixel representation for near-lossless JPEG-LS compression
+/// error condition constant: Unsupported pixel representation for near-lossless JPEG-2000 compression
 extern const OFCondition EC_J2KUnsupportedPixelRepresentation;
 
-/// error condition constant: Unsupported type of image for JPEG-LS compression
+/// error condition constant: Unsupported type of image for JPEG-2000 compression
 extern const OFCondition EC_J2KUnsupportedImageType;
 
 /// error condition constant: Trailing data after image
@@ -192,17 +192,7 @@ public:
      *  @return photometric interpretation enum, EPI_Unknown if unknown string or attribute missing
      */
     static EP_Interpretation getPhotometricInterpretation(DcmItem* item);
-
-    /** helper function that validates input jpeg-2000 stream/jpx and is trying to detect stream bitness and
-     *  optionally imae width/height and number of components
-     *  @param data the pointer to memory containing jp2k stream data
-     *  @param len is a number of bytes in jp2k stream
-     *  @param width is a pointer to integer, receive image width if not NULL
-     *  @param height is a pointer to integer, receive image height if not NULL
-     *  @param num_components is a pointer to integer, receive image number of color components if not NULL
-     *  @return depth of jpeg-2000 stream or 0 if it is not valid
-     */
-    static unsigned int guessStreamBitness(const void* data, unsigned int len, int* width, int* height, int* num_components);
+    static EP_Interpretation getPhotometricInterpretation(OFString photometric);
 };
 
 #endif

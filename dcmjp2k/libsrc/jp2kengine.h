@@ -26,9 +26,10 @@
 #include "dcmtk/ofstd/oftypes.h"
 #include "dcmtk/ofstd/ofcond.h"
 #include "dcmtk/dcmdata/dcerror.h"
+#include "dcmtk/dcmimgle/diutils.h"
 
 #include <cstddef>
-#include <variant>
+#include <functional>
 #include <span>
 
 namespace somi
@@ -77,15 +78,30 @@ OFCondition jp2kEncodeBuffer(size_t width,
     double compressionRatio,
     std::ostream& output);
 
+/* декомпрессор
+ * @param code_stream - поток входных JPEG-2000 данных
+ * @param colorModel - предполагаемая фотометрическая модель из DICOM
+ * @param dataBytes - требуемый размер единицы данных компонент в байтах
+ * @param dataLayout - требуемая модель размещения компонентов
+ * @param fnOutput.out_colorModel - фотометрическая модель результата
+ * @param fnOutput.out_width - ширина картинки результата
+ * @param fnOutput.out_height - высота картинки результата
+ * @param fnOutput.out_num_comps - количество компонент результата
+ * @param fnOutput.out_prec - глубина данных результата
+ * @param fnOutput.out_sgnd - true если данные результата знаковые
+ * @param fnOutput.out_buffer - буфер для размещения результата
+ */
 OFCondition jp2kDecodeBuffer(std::istream& code_stream,
-    std::span<Uint8> outBuffer,
-    bool force_rgb,
-    bool planar,
-    int& jpgWidth,
-    int& jpgHeight,
-    int& jpgNumComponents,
-    int& jpgDepth,
-    bool& jpgSigned);
+    EP_Interpretation colorModel,
+    unsigned int dataBytes,
+    DataLayout dataLayout,
+    const std::function<OFCondition(EP_Interpretation out_colorModel,
+        unsigned int out_width,
+        unsigned int out_height,
+        unsigned int out_num_comps,
+        unsigned int out_prec,
+        bool out_sgnd,
+        std::span<std::byte>& outBuffer)>& fnOutput);
 
 }  // namespace somi
 

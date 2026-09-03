@@ -120,6 +120,72 @@ Uint16 DJ2KDecoderBase::decodedBitsAllocated(Uint16 /* bitsAllocated */, Uint16 
     return 0;
 }
 
+OFCondition DJ2KDecoderBase::determineDecompressedColorModel(const DcmRepresentationParameter* fromParam,
+    DcmPixelSequence* fromPixSeq,
+    const DcmCodecParameter* cp,
+    DcmItem* dataset,
+    OFString& decompressedColorModel) const
+{
+    if (dataset != NULL)
+    {
+        Uint16 imageSamplesPerPixel = 0;
+        if (dataset->findAndGetUint16(DCM_SamplesPerPixel, imageSamplesPerPixel).bad())
+            return EC_TagNotFound;
+
+        EP_Interpretation colorModel = DcmJp2kHelper::getPhotometricInterpretation(dataset);
+
+        switch (colorModel)
+        {
+            case EPI_Monochrome1:
+            case EPI_Monochrome2:
+                break;
+            case EPI_PaletteColor:
+                if (imageSamplesPerPixel == 1)
+                {
+                    colorModel = EPI_PaletteColor;
+                }
+                else if (imageSamplesPerPixel == 3)
+                {
+                    colorModel = EPI_RGB;  // или EPI_YBR_FULL
+                }
+                else
+                    return EC_InvalidTag;
+                break;
+            case EPI_RGB:
+                // проверять headerInfo.mct ?
+                if (imageSamplesPerPixel != 3)
+                    return EC_InvalidTag;
+                colorModel = EPI_RGB;
+                break;
+            case EPI_ARGB:
+                if (imageSamplesPerPixel != 4)
+                    return EC_InvalidTag;
+                colorModel = EPI_ARGB;
+                break;
+            case EPI_CMYK:
+                if (imageSamplesPerPixel != 4)
+                    return EC_InvalidTag;
+                colorModel = EPI_CMYK;
+                break;
+            case EPI_YBR_Full:
+            case EPI_YBR_RCT:
+            case EPI_YBR_ICT:
+            case EPI_YBR_Full_422:
+            case EPI_YBR_Partial_422:
+                if (imageSamplesPerPixel != 3)
+                    return EC_InvalidTag;
+                colorModel = EPI_RGB;  // EPI_YBR_FULL
+                break;
+            default:
+                return EC_InvalidTag;
+        }
+
+        decompressedColorModel = DicomImage::getString(colorModel);
+        return EC_Normal;
+    }
+    return EC_IllegalParameter;
+}
+
 OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepParam,
     DcmPixelSequence* pixSeq,
     DcmPolymorphOBOW& uncompressedPixelData,
@@ -187,38 +253,8 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
     if ((imageBitsStored < 1) || (imageBitsStored > 16))
         return EC_J2KUnsupportedBitDepth;
 
-    // determine the number of bytes per sample (bits allocated) for the de-compressed object.
-    Uint16 bytesPerSample = 1;
-    if (imageBitsStored > 8)
-        bytesPerSample = 2;
-    else if (imageBitsAllocated > 8)
-        bytesPerSample = 2;
-
-    // compute size of uncompressed frame, in bytes
-    Uint32 frameSize = bytesPerSample * imageRows * imageColumns * imageSamplesPerPixel;
-
-    // check for overflow
-    if (imageRows != 0
-        && frameSize / imageRows != (OFstatic_cast(Uint32, bytesPerSample) * imageColumns * imageSamplesPerPixel))
-    {
-        DCMJP2K_WARN(
-            "cannot decompress image because uncompressed representation would exceed maximum possible size of PixelData attribute");
-        return EC_ElemLengthExceeds32BitField;
-    }
-
-    // compute size of pixel data attribute, in bytes
-    Uint32 totalSize = frameSize * imageFrames;
-
-    // check for overflow
-    if (totalSize == 0xFFFFFFFF || (frameSize != 0 && totalSize / frameSize != OFstatic_cast(Uint32, imageFrames)))
-    {
-        DCMJP2K_WARN(
-            "cannot decompress image because uncompressed representation would exceed maximum possible size of PixelData attribute");
-        return EC_ElemLengthExceeds32BitField;
-    }
-
-    if (totalSize & 1)
-        totalSize++;  // align on 16-bit word boundary
+    Uint16 pixelRepresentation = 0;
+    dataset->findAndGetUint16(DCM_PixelRepresentation, pixelRepresentation);
 
     // assume we can cast the codec parameter to what we need
     const DJ2KCodecParameter* djcp = OFreinterpret_cast(const DJ2KCodecParameter*, cp);
@@ -256,20 +292,25 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
         }
     }
 
-    // allocate space for uncompressed pixel data element
-    Uint16* pixeldata16 = NULL;
-    OFCondition result = uncompressedPixelData.createUint16Array(totalSize / sizeof(Uint16), pixeldata16);
-    if (result.bad())
-        return result;
+    // заполняются после чтения данных потока
+    Uint32 frameSize = 0, totalSize = 0;
+    std::byte* pixeldata = nullptr;
 
-    Uint8* pixeldata8 = OFreinterpret_cast(Uint8*, pixeldata16);
     Sint32 currentFrame = 0;
     Uint32 currentItem = 1;  // item 0 contains the offset table
     OFBool done = OFFalse;
     Uint32 fragmentsForThisFrame = 0;
-    OFString jlsTempName;
-    OFString pnmTempName;
 
+    Uint16 bytesPerSample = 1;
+
+    // determine the number of bytes per sample (bits allocated) for the de-compressed object.
+    if (imageBitsStored > 8)
+        bytesPerSample = 2;
+    else if (imageBitsAllocated > 8)
+        bytesPerSample = 2;
+    imageBitsAllocated = bytesPerSample * 8;
+
+    OFCondition result = EC_Normal;
     while (!done)
     {
         DCMJP2K_INFO("Current Frame Number: " << currentFrame + 1);
@@ -282,28 +323,105 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
         DcmPixelItemStream code_stream(pixSeq, currentItem, currentItem + fragmentsForThisFrame);
         currentItem += fragmentsForThisFrame;
 
-        int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
-        bool jpgSigned = false;
-
         result = somi::jp2kDecodeBuffer(code_stream,
-            std::span<Uint8>(pixeldata8, frameSize),
-            imageSamplesPerPixel == 3,
-            imagePlanarConfiguration == 1,
-            jpgWidth,
-            jpgHeight,
-            jpgNumComponents,
-            jpgDepth,
-            jpgSigned);
+            DcmJp2kHelper::getPhotometricInterpretation(imagePhotometricInterpretation),
+            bytesPerSample,
+            imagePlanarConfiguration == 0 ? somi::DataLayout::Interleaved : somi::DataLayout::Planar,
+            [&](EP_Interpretation out_colorModel,
+                unsigned int out_width,
+                unsigned int out_height,
+                unsigned int out_num_comps,
+                unsigned int out_prec,
+                bool out_sgnd,
+                std::span<std::byte>& outBuffer) -> OFCondition
+            {
+                // Согласно требованиям стандарта DICOM (PS3.5, раздел 8.2),
+                // метаданные в инкапсулированном (сжатом) файле обязаны быть строго
+                // согласованы с характеристиками исходных несжатых данных,
+                // из которых был получен сжатый поток.
+
+                if (pixeldata != nullptr)
+                {
+                    // сравниваем данные из кодека с DICOM
+                    if (out_num_comps != imageSamplesPerPixel)
+                        return EC_J2KImageDataMismatch;
+                    if (out_width != imageColumns)
+                        return EC_J2KImageDataMismatch;
+                    if (out_height != imageRows)
+                        return EC_J2KImageDataMismatch;
+                    if (out_prec != imageBitsStored)
+                        return EC_J2KImageDataMismatch;
+                    if (out_sgnd != (pixelRepresentation == 1))
+                        return EC_J2KImageDataMismatch;
+                    // заполняем данные о буфере назначения
+                    outBuffer = std::span<std::byte>(pixeldata, frameSize);
+                    return EC_Normal;
+                }
+
+                // время проверить заголовки и распределить данные
+                if (out_width != imageColumns)
+                    return EC_J2KImageDataMismatch;
+                else if (out_height != imageRows)
+                    return EC_J2KImageDataMismatch;
+
+                // устанавливаем всё чему можно доверять
+                // запоминаем выбранную цветовую модель
+                imagePhotometricInterpretation = DicomImage::getString(out_colorModel);
+                // количество компонент
+                imageSamplesPerPixel = out_num_comps;
+                // бит на компоненту
+                imageBitsStored = out_prec;
+                // номер старшего бита данных
+                imageHighBit = imageBitsStored - 1;
+                // знаковость данных
+                pixelRepresentation = out_sgnd ? 1 : 0;
+
+                // compute size of uncompressed frame, in bytes
+                frameSize = bytesPerSample * imageRows * imageColumns * imageSamplesPerPixel;
+
+                // check for overflow
+                if (imageRows != 0
+                    && frameSize / imageRows != (OFstatic_cast(Uint32, bytesPerSample) * imageColumns * imageSamplesPerPixel))
+                {
+                    DCMJP2K_WARN(
+                        "cannot decompress image because uncompressed representation would exceed maximum possible size of PixelData attribute");
+                    return EC_ElemLengthExceeds32BitField;
+                }
+
+                // compute size of pixel data attribute, in bytes
+                totalSize = frameSize * imageFrames;
+
+                // check for overflow
+                if (totalSize == 0xFFFFFFFF || (frameSize != 0 && totalSize / frameSize != OFstatic_cast(Uint32, imageFrames)))
+                {
+                    DCMJP2K_WARN(
+                        "cannot decompress image because uncompressed representation would exceed maximum possible size of PixelData attribute");
+                    return EC_ElemLengthExceeds32BitField;
+                }
+
+                if (totalSize & 1)
+                    totalSize++;  // align on 16-bit word boundary
+
+                // allocate space for uncompressed pixel data element
+                Uint16* pixeldata16 = nullptr;
+                result = uncompressedPixelData.createUint16Array(totalSize / sizeof(Uint16), pixeldata16);
+                if (result.bad())
+                    return result;
+                pixeldata = reinterpret_cast<std::byte*>(pixeldata16);
+
+                outBuffer = std::span<std::byte>(pixeldata, frameSize);
+                return EC_Normal;
+            });
 
         if (result.bad())
         {
             // fix for stupid modalities with uncompressed icons in encoded dicoms
-            if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
+            if (result != EC_J2KInvalidCompressedData || code_stream.getTotalLength() != frameSize)
                 return result;
             try
             {
                 code_stream.seekg(0, std::ios::beg);
-                code_stream.read(reinterpret_cast<char*>(pixeldata8), frameSize);
+                code_stream.read(reinterpret_cast<char*>(pixeldata), frameSize);
                 if (code_stream.gcount() != frameSize)
                     return EC_J2KImageDataMismatch;
             }
@@ -312,24 +430,11 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
                 return EC_J2KImageDataMismatch;
             }
         }
-        else
-        {
-            if (jpgWidth != imageColumns)
-                return EC_J2KImageDataMismatch;
-            else if (jpgHeight != imageRows)
-                return EC_J2KImageDataMismatch;
-            else if (jpgNumComponents != imageSamplesPerPixel)
-                return EC_J2KImageDataMismatch;
-            else if ((bytesPerSample == 1) && (jpgDepth > 8))
-                return EC_J2KImageDataMismatch;
-            else if ((bytesPerSample == 2) && (jpgDepth <= 8))
-                return EC_J2KImageDataMismatch;
-        }
 
         // decompression is complete, finally adjust byte order if necessary
         if (bytesPerSample == 2)  // we're writing bytes into words
         {
-            result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, pixeldata8, totalSize, sizeof(Uint16));
+            result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, pixeldata, totalSize, sizeof(Uint16));
             if (result.bad())
                 return result;
         }
@@ -337,17 +442,27 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
         // increment frame number, check if we're finished
         if (++currentFrame == imageFrames)
             done = OFTrue;
-        pixeldata8 += frameSize;
+        pixeldata += frameSize;
     }
 
-    OFString decompressedColorModel;
-    result = determineDecompressedColorModel(fromRepParam, pixSeq, cp, dataset, decompressedColorModel);
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_SamplesPerPixel, imageSamplesPerPixel);
     if (result.bad())
         return result;
-    result = ((DcmItem*) dataset)->putAndInsertOFStringArray(DCM_PhotometricInterpretation, decompressedColorModel);
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PixelRepresentation, pixelRepresentation);
     if (result.bad())
         return result;
-
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_BitsAllocated, imageBitsAllocated);
+    if (result.bad())
+        return result;
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_BitsStored, imageBitsStored);
+    if (result.bad())
+        return result;
+    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_HighBit, imageHighBit);
+    if (result.bad())
+        return result;
+    result = ((DcmItem*) dataset)->putAndInsertOFStringArray(DCM_PhotometricInterpretation, imagePhotometricInterpretation);
+    if (result.bad())
+        return result;
     result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
     if (result.bad())
         return result;
@@ -391,6 +506,7 @@ OFCondition DJ2KDecoderBase::decodeFrame(const DcmRepresentationParameter* /* fr
 
     // assume we can cast the codec parameter to what we need
     const DJ2KCodecParameter* djcp = OFreinterpret_cast(const DJ2KCodecParameter*, cp);
+    OFBool ignoreOffsetTable = djcp->ignoreOffsetTable();
 
     // determine properties of uncompressed dataset
     Uint16 imageSamplesPerPixel = 0;
@@ -431,6 +547,9 @@ OFCondition DJ2KDecoderBase::decodeFrame(const DcmRepresentationParameter* /* fr
     else if (imageBitsAllocated > 8)
         bytesPerSample = 2;
 
+    Uint16 pixelRepresentation = 0;
+    dataset->findAndGetUint16(DCM_PixelRepresentation, pixelRepresentation);
+
     // number of frames is an optional attribute - we don't mind if it isn't present.
     Sint32 imageFrames = 0;
     dataset->findAndGetSint32(DCM_NumberOfFrames, imageFrames).good();
@@ -440,69 +559,16 @@ OFCondition DJ2KDecoderBase::decodeFrame(const DcmRepresentationParameter* /* fr
     if (imageFrames < 1)
         imageFrames = 1;  // default in case the number of frames attribute is absent or contains garbage
 
-    // if the user has provided this information, we trust him.
-    // If the user has passed a zero, try to find out ourselves.
-    if (currentItem == 0)
-    {
-        result = determineStartFragment(frameNo, imageFrames, fromPixSeq, currentItem);
-    }
-
-    if (result.good())
-    {
-        // We got all the data we need from the dataset, let's start decoding
-        DCMJP2K_DEBUG("Starting to decode frame " << frameNo << " with fragment " << currentItem);
-
-        result = decodeFrame(fromPixSeq,
-            djcp,
-            dataset,
-            frameNo,
-            currentItem,
-            buffer,
-            bufSize,
-            imageFrames,
-            imageColumns,
-            imageRows,
-            imageSamplesPerPixel,
-            bytesPerSample,
-            decompressedColorModel);
-    }
-
-    return result;
-}
-
-OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
-    const DJ2KCodecParameter* cp,
-    DcmItem* dataset,
-    Uint32 frameNo,
-    Uint32& currentItem,
-    void* buffer,
-    Uint32 bufSize,
-    Sint32 imageFrames,
-    Uint16 imageColumns,
-    Uint16 imageRows,
-    Uint16 imageSamplesPerPixel,
-    Uint16 bytesPerSample,
-    OFString& decompressedColorModel)
-{
-    Uint32 fragmentsForThisFrame = 0;
-    OFCondition result = EC_Normal;
-    OFBool ignoreOffsetTable = cp->ignoreOffsetTable();
-
     // determine planar configuration for uncompressed data
     OFString imageSopClass;
     OFString imagePhotometricInterpretation;
     dataset->findAndGetOFString(DCM_SOPClassUID, imageSopClass);
     dataset->findAndGetOFString(DCM_PhotometricInterpretation, imagePhotometricInterpretation);
 
-    Uint32 frameSize = bytesPerSample * imageRows * imageColumns * imageSamplesPerPixel;
     Uint16 imagePlanarConfiguration = 0;  // 0 is color-by-pixel, 1 is color-by-plane
-
-    if (frameSize > bufSize)
-        return EC_IllegalParameter;
-
     if (imageSamplesPerPixel > 1)
     {
-        switch (cp->getPlanarConfiguration())
+        switch (djcp->getPlanarConfiguration())
         {
             case EJ2KPC_restore:
                 // get planar configuration from dataset
@@ -524,32 +590,75 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
         }
     }
 
+    // if the user has provided this information, we trust him.
+    // If the user has passed a zero, try to find out ourselves.
+    if (currentItem == 0)
+    {
+        result = determineStartFragment(frameNo, imageFrames, fromPixSeq, currentItem);
+        if (result.bad())
+            return result;
+    }
+
+    // We got all the data we need from the dataset, let's start decoding
+    DCMJP2K_DEBUG("Starting to decode frame " << frameNo << " with fragment " << currentItem);
+
+    Uint32 frameSize = 0;
+
+    // compute size of uncompressed frame, in bytes
+    frameSize = bytesPerSample * imageRows * imageColumns * imageSamplesPerPixel;
+
+    // check for overflow
+    if (imageRows != 0
+        && frameSize / imageRows != (OFstatic_cast(Uint32, bytesPerSample) * imageColumns * imageSamplesPerPixel))
+    {
+        DCMJP2K_WARN(
+            "cannot decompress image because uncompressed representation would exceed maximum possible size of PixelData attribute");
+        return EC_ElemLengthExceeds32BitField;
+    }
+
+    if (frameSize > bufSize)
+        return EC_IllegalParameter;
+
     // compute the number of JPEG-2000 fragments we need in order to decode the next frame
-    fragmentsForThisFrame = computeNumberOfFragments(imageFrames, frameNo, currentItem, ignoreOffsetTable, fromPixSeq);
+    Uint32 fragmentsForThisFrame = computeNumberOfFragments(imageFrames, frameNo, currentItem, ignoreOffsetTable, fromPixSeq);
     if (fragmentsForThisFrame == 0)
         result = EC_J2KCannotComputeNumberOfFragments;
 
     DcmPixelItemStream code_stream(fromPixSeq, currentItem, currentItem + fragmentsForThisFrame);
     currentItem += fragmentsForThisFrame;
 
-    int jpgWidth = 0, jpgHeight = 0, jpgNumComponents = 0, jpgDepth = 0;
-    bool jpgSigned = false;
-
     result = somi::jp2kDecodeBuffer(code_stream,
-        std::span<Uint8>(reinterpret_cast<Uint8*>(buffer), bufSize),
-        imageSamplesPerPixel == 3,
-        imagePlanarConfiguration == 1,
-        jpgWidth,
-        jpgHeight,
-        jpgNumComponents,
-        jpgDepth,
-        jpgSigned);
-
+        DcmJp2kHelper::getPhotometricInterpretation(imagePhotometricInterpretation),
+        bytesPerSample,
+        imagePlanarConfiguration == 0 ? somi::DataLayout::Interleaved : somi::DataLayout::Planar,
+        [&](EP_Interpretation out_colorModel,
+            unsigned int out_width,
+            unsigned int out_height,
+            unsigned int out_num_comps,
+            unsigned int out_prec,
+            bool out_sgnd,
+            std::span<std::byte>& outBuffer) -> OFCondition
+        {
+            // сверяем проверяем поля DICOM с данными из заголовка изображения
+            if (out_width != imageColumns)
+                return EC_J2KImageDataMismatch;
+            if (out_height != imageRows)
+                return EC_J2KImageDataMismatch;
+            if (out_num_comps != imageSamplesPerPixel)
+                return EC_J2KImageDataMismatch;
+            if (out_prec != imageBitsStored)
+                return EC_J2KImageDataMismatch;
+            if (out_sgnd != (pixelRepresentation == 1))
+                return EC_J2KImageDataMismatch;
+            decompressedColorModel = DicomImage::getString(out_colorModel);
+            outBuffer = std::span<std::byte>(static_cast<std::byte*>(buffer), bufSize);
+            return EC_Normal;
+        });
 
     if (result.bad())
     {
         // fix for stupid modalities with uncompressed icons in encoded dicoms
-        if (jpgDepth != 0 || code_stream.getTotalLength() != frameSize)
+        if (result != EC_J2KInvalidCompressedData || code_stream.getTotalLength() != frameSize)
             return result;
         try
         {
@@ -562,19 +671,6 @@ OFCondition DJ2KDecoderBase::decodeFrame(DcmPixelSequence* fromPixSeq,
         {
             return EC_J2KImageDataMismatch;
         }
-    }
-    else
-    {
-        if (jpgWidth != imageColumns)
-            return EC_J2KImageDataMismatch;
-        else if (jpgHeight != imageRows)
-            return EC_J2KImageDataMismatch;
-        else if (jpgNumComponents != imageSamplesPerPixel)
-            return EC_J2KImageDataMismatch;
-        else if ((bytesPerSample == 1) && (jpgDepth > 8))
-            return EC_J2KImageDataMismatch;
-        else if ((bytesPerSample == 2) && (jpgDepth <= 8))
-            return EC_J2KImageDataMismatch;
     }
 
     // decompression is complete, finally adjust byte order if necessary
@@ -613,37 +709,6 @@ OFCondition DJ2KDecoderBase::encode(const E_TransferSyntax /* fromRepType */,
     // we don't support re-coding for now.
     return EC_IllegalCall;
 }
-
-
-OFCondition DJ2KDecoderBase::determineDecompressedColorModel(const DcmRepresentationParameter* fromParam,
-    DcmPixelSequence* fromPixSeq,
-    const DcmCodecParameter* cp,
-    DcmItem* dataset,
-    OFString& decompressedColorModel) const
-{
-    if (dataset != NULL)
-    {
-        Uint16 imageSamplesPerPixel = 0;
-        if (dataset->findAndGetUint16(DCM_SamplesPerPixel, imageSamplesPerPixel).bad())
-            return EC_TagNotFound;
-        // we only handle one or three samples per pixel
-        if ((imageSamplesPerPixel != 3) && (imageSamplesPerPixel != 1))
-            return EC_InvalidTag;
-
-        if (imageSamplesPerPixel == 3)
-        {
-            decompressedColorModel = DicomImage::getString(EPI_RGB);
-        }
-        else
-        {
-            decompressedColorModel = DicomImage::getString(EPI_Monochrome2);
-        }
-
-        return EC_Normal;
-    }
-    return EC_IllegalParameter;
-}
-
 
 Uint16 DJ2KDecoderBase::determinePlanarConfiguration(const OFString& sopClassUID, const OFString& photometricInterpretation)
 {

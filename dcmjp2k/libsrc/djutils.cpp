@@ -69,43 +69,40 @@ void DCMJ2KInitLogMessaging()
     }
 }
 
+EP_Interpretation DcmJp2kHelper::getPhotometricInterpretation(OFString photometric)
+{
+    const char* c = photometric.c_str();  // guaranteed to be zero-terminated
+    char cp[17];                          // legal CS cannot be larger than 16 characters plus 0 byte
+    int i = 0;                            // current character
+    while (*c && (i < 16))
+    {
+        if (isalpha(*c))
+            cp[i++] = toupper(*c);
+        else if (isdigit(*c))
+            cp[i++] = *c;
+        c++;
+    }
+    cp[i] = 0;         // write terminating zero
+    photometric = cp;  // copy back into OFString
+
+    // now browse PhotometricInterpretationNames
+    i = 0;
+    while (PhotometricInterpretationNames[i].Name)
+    {
+        if (photometric == PhotometricInterpretationNames[i].Name)
+            return PhotometricInterpretationNames[i].Type;
+        i++;
+    }
+    return EPI_Unknown;
+}
+
 EP_Interpretation DcmJp2kHelper::getPhotometricInterpretation(DcmItem* item)
 {
     if (item)
     {
         OFString photometric;
         if ((item->findAndGetOFString(DCM_PhotometricInterpretation, photometric)).good() && (photometric.length() > 0))
-        {
-            const char* c = photometric.c_str();  // guaranteed to be zero-terminated
-            char cp[17];                          // legal CS cannot be larger than 16 characters plus 0 byte
-            int i = 0;                            // current character
-            while (*c && (i < 16))
-            {
-                if (isalpha(*c))
-                    cp[i++] = toupper(*c);
-                else if (isdigit(*c))
-                    cp[i++] = *c;
-                c++;
-            }
-            cp[i] = 0;         // write terminating zero
-            photometric = cp;  // copy back into OFString
-
-            // now browse PhotometricInterpretationNames
-            i = 0;
-            while (PhotometricInterpretationNames[i].Name)
-            {
-                if (photometric == PhotometricInterpretationNames[i].Name)
-                    return PhotometricInterpretationNames[i].Type;
-                i++;
-            }
-        }
+            return getPhotometricInterpretation(photometric);
     }
     return EPI_Unknown;
-}
-
-unsigned int DcmJp2kHelper::guessStreamBitness(const void* data, unsigned int len, int* width, int* height, int* num_components)
-{
-    if (!data || !len)
-        return 0;
-    return 0;  // syntax error, stop parsing
 }

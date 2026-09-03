@@ -148,6 +148,21 @@ static bool code_ostream_seek(uint64_t offset, void* user_data)
     return true;
 }
 
+template<typename T>
+concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
+
+/**
+ * @brief объединения компонентов gtk_image в результирующий буфер
+ */
+template<typename I, ValidIntegerOutput O>
+void fill_grk_component(grk_image_comp& comp)
+{
+    if (comp.data == nullptr)
+    {
+        throw std::invalid_argument("Empty component data buffer");
+    }
+}
+
 OFCondition jp2kEncodeBuffer(size_t width,
     size_t height,
     uint8_t numComps,
@@ -249,9 +264,6 @@ OFCondition jp2kEncodeBuffer(size_t width,
 }
 
 
-template<typename T>
-concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
-
 /**
  * @brief объединения компонентов gtk_image в результирующий буфер
  */
@@ -337,24 +349,25 @@ void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32
 }
 
 OFCondition jp2kDecodeBuffer(std::istream& code_stream,
-    std::span<Uint8> outBuffer,
-    bool force_rgb,
-    bool planar,
-    int& jpgWidth,
-    int& jpgHeight,
-    int& jpgNumComponents,
-    int& jpgDepth,
-    bool& jpgSigned)
+    EP_Interpretation colorModel,
+    unsigned int dataBytes,
+    DataLayout dataLayout,
+    const std::function<OFCondition(EP_Interpretation out_colorModel,
+        unsigned int out_width,
+        unsigned int out_height,
+        unsigned int out_num_comps,
+        unsigned int out_prec,
+        bool out_sgnd,
+        std::span<std::byte>& outBuffer)>& fnOutput)
 {
-    if (outBuffer.data() == nullptr || outBuffer.empty())
+    if (fnOutput == nullptr)
         return EC_IllegalCall;
+
+    if (dataBytes < 1 || dataBytes > 2)
+        return EC_J2KCodecInvalidParameters;
 
     // compressed image header info
     grk_header_info headerInfo = {};
-    // headerInfo.color_space = colourSpace;
-
-    // uncomment to force to sRGB
-    // headerInfo.force_rgb = true;
 
     grk_stream_params decCompressedStream = {};
     decCompressedStream.read_fn = code_istream_read;
@@ -365,7 +378,6 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     decCompressedStream.stream_len = end_pos;
 
     grk_decompress_parameters decompressParams = {};
-    decompressParams.force_rgb = force_rgb;
 
     grk_object* codec = grk_decompress_init(&decCompressedStream, &decompressParams);
     if (!codec)
@@ -385,32 +397,103 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         return EC_J2KInvalidCompressedData;
     }
 
-    jpgNumComponents = headerInfo.header_image.numcomps;
-    jpgWidth = headerInfo.header_image.comps[0].w;
-    jpgHeight = headerInfo.header_image.comps[0].h;
-    jpgDepth = headerInfo.header_image.comps[0].prec;
-    jpgSigned = headerInfo.header_image.comps[0].sgnd;
+    uint16_t numComps = headerInfo.header_image.numcomps;
+    uint32_t width = headerInfo.header_image.comps[0].w;
+    uint32_t height = headerInfo.header_image.comps[0].h;
+    uint8_t prec = headerInfo.header_image.comps[0].prec;
+    bool sgnd = headerInfo.header_image.comps[0].sgnd;
 
     // вычисляем итоговый размер изображения и знаковость данных
-    for (auto c = 1; c < jpgNumComponents; ++c)
+    for (auto c = 1; c < numComps; ++c)
     {
-        jpgWidth = std::max(jpgWidth, static_cast<int>(headerInfo.header_image.comps[c].w));
-        jpgHeight = std::max(jpgHeight, static_cast<int>(headerInfo.header_image.comps[c].h));
-        jpgDepth = std::max(jpgDepth, static_cast<int>(headerInfo.header_image.comps[c].prec));
-        if (!jpgSigned)
-            jpgSigned = headerInfo.header_image.comps[c].sgnd;
-    }
-    if (force_rgb)
-    {
-        // sRGB всегда беззнаковый
-        jpgSigned = false;
+        width = std::max(width, headerInfo.header_image.comps[c].w);
+        height = std::max(height, headerInfo.header_image.comps[c].h);
+        prec = std::max(prec, headerInfo.header_image.comps[c].prec);
+
+        // не допускаем различия в знаковости данных компонентов
+        if (sgnd != headerInfo.header_image.comps[c].sgnd)
+            return EC_J2KImageDataMismatch;
     }
 
-    // перед началом декомпрессии проверяем что результирующий массив выравнен на размер пикселя
-    // остальное проверит merge_grk_components
-    const size_t byteSize = static_cast<size_t>((jpgDepth + 7) / 8);
-    if (jpgDepth == 0 || (outBuffer.size() % byteSize) != 0)
-        return EC_J2KCodecInvalidParameters;
+    // данные компонент влезают в заказанный размер данных?
+    if (prec > dataBytes * 8)
+        return EC_J2KImageDataMismatch;
+
+    EP_Interpretation outpColorModel;
+
+    // сверяем данные заголовка потока с тем что указано в полях DICOM
+    switch (colorModel)
+    {
+        case EPI_Monochrome1:
+        case EPI_Monochrome2:
+            // это модели должны содержать только 1 канал
+            if (numComps != 1)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = colorModel;
+            break;
+        case EPI_PaletteColor:
+            if (numComps == 1)
+            {
+                outpColorModel = colorModel;
+            }
+            else if (numComps == 3)
+            {
+                // допускаем такое несовпадение
+                outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
+            }
+            else
+                return EC_J2KImageDataMismatch;
+            break;
+        case EPI_RGB:
+            // проверять headerInfo.mct ?
+            if (numComps != 3)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = EPI_RGB;
+            break;
+        case EPI_ARGB:
+            if (numComps != 4)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = EPI_ARGB;
+            break;
+        case EPI_CMYK:
+            if (numComps != 4)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = EPI_CMYK;
+            break;
+        case EPI_YBR_Full:
+        case EPI_YBR_RCT:
+            // поток irreversible качества а исходная модель указывает на reversible
+            if (headerInfo.irreversible)
+                return EC_J2KImageDataMismatch;
+            if (numComps != 3)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
+            break;
+        case EPI_YBR_ICT:
+            if (numComps != 3)
+                return EC_J2KImageDataMismatch;
+            outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
+            break;
+        case EPI_YBR_Full_422:
+        case EPI_YBR_Partial_422:
+            // скорее всего ошибка предыдущего кодировщика
+            if (numComps != 3)
+                return EC_J2KImageDataMismatch;
+            // надо бы еще проверить dx/dy второй и третьей компоненты ?
+            outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
+            break;
+        default:
+            // пока считаем это ошибкой, в теории можно привести к RGB/Monochrome
+            return EC_J2KImageDataMismatch;
+    }
+
+    std::span<std::byte> outBuffer;
+    OFCondition cond = fnOutput(outpColorModel, width, height, numComps, prec, sgnd, outBuffer);
+    if (cond.bad())
+        return cond;
+
+    if (outBuffer.data() == nullptr || outBuffer.empty())
+        return EC_IllegalCall;
 
     bool rc = grk_decompress(codec, nullptr);
     if (!rc)
@@ -420,64 +503,33 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     if (image == nullptr)
         return EC_InternalError;
 
+    uint64_t data_size = numComps * width * height;
     try
     {
-        DataLayout comp_layout = planar ? DataLayout::Planar : DataLayout::Interleaved;
-
         switch (image->comps[0].data_type)
         {
-            case GRK_INT_8:
-            {
-                if (byteSize <= 1)
-                    merge_grk_components<int8_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
-                else if (byteSize == 2)
-                    merge_grk_components<int8_t, Uint16>(image,
-                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
-                else
-                    merge_grk_components<int8_t, Uint32>(image,
-                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
-            }
-            break;
             case GRK_INT_16:
             {
-                if (byteSize <= 1)
-                    merge_grk_components<int16_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
-                else if (byteSize == 2)
-                    merge_grk_components<int16_t, Uint16>(image,
-                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
+                if (dataBytes == 1)
+                    merge_grk_components<int16_t, Uint8>(image,
+                        std::span<Uint8>(reinterpret_cast<Uint8*>(outBuffer.data()), data_size),
+                        width,
+                        height,
+                        dataLayout);
                 else
-                    merge_grk_components<int16_t, Uint32>(image,
-                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
+                    merge_grk_components<int16_t, Uint16>(image,
+                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), data_size),
+                        width,
+                        height,
+                        dataLayout);
             }
             break;
             case GRK_INT_32:
             {
-                if (byteSize <= 1)
-                    merge_grk_components<int32_t, Uint8>(image, outBuffer, jpgWidth, jpgHeight, comp_layout);
-                else if (byteSize == 2)
-                    merge_grk_components<int32_t, Uint16>(image,
-                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint16)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
+                if (dataBytes == 1)
+                    merge_grk_components<int32_t, Uint8>(image, std::span<Uint8>(reinterpret_cast<Uint8*>(outBuffer.data()), data_size), width, height, dataLayout);
                 else
-                    merge_grk_components<int32_t, Uint32>(image,
-                        std::span<Uint32>(reinterpret_cast<Uint32*>(outBuffer.data()), outBuffer.size_bytes() / sizeof(Uint32)),
-                        jpgWidth,
-                        jpgHeight,
-                        comp_layout);
+                    merge_grk_components<int32_t, Uint16>(image, std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), data_size), width, height, dataLayout);
             }
             break;
             default:
@@ -487,7 +539,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     }
     catch (const std::exception&)
     {
-        return EC_J2KInvalidCompressedData;
+        return EC_J2KCodecUnsupportedValue;
     }
 
     return EC_Normal;
