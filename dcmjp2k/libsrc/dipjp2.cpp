@@ -23,6 +23,7 @@
 #include "dcmtk/ofstd/ofconsol.h"
 #include "dcmtk/dcmdata/dctypes.h"
 #include "dcmtk/dcmimgle/diimage.h"
+#include "dcmtk/dcmimgle/dipixel.h"
 #include "dcmtk/dcmjp2k/dipjp2.h"
 
 #include "dcmtk/dcmjp2k/djcparam.h"
@@ -112,60 +113,67 @@ void DiJPEG2000Plugin::setProgressionOrder(J2K_Progression order)
 int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const unsigned long frame) const
 {
     int result = 0;
-    if ((image != NULL) && stream.good())
+    if (image == nullptr || stream.bad())
+        return result;
+
+    const void* data = image->getOutputData(frame, 8 /*bits*/, 1 /*planar*/);
+    if (data != NULL)
     {
-        /* create bitmap with 8 bits per sample */
-        const void* data = image->getOutputData(frame, 8 /*bits*/, 0 /*planar*/);
-        if (data != NULL)
+        EP_Interpretation colorModel = image->getInternalColorModel();
+        const OFBool isMono = (colorModel == EPI_Monochrome1) || (colorModel == EPI_Monochrome2);
+
+        /* taking the address of the variable prevents register allocation
+         * which is needed here because otherwise longjmp might clobber
+         * the content of the variable
+         */
+        if (isMono)
         {
-            const OFBool isMono
-                = (image->getInternalColorModel() == EPI_Monochrome1) || (image->getInternalColorModel() == EPI_Monochrome2);
+            /* nothing */
+        };
 
-            /* taking the address of the variable prevents register allocation
-             * which is needed here because otherwise longjmp might clobber
-             * the content of the variable
-             */
-            if (isMono)
-            {
-                /* nothing */
-            };
-
-            const void* planes[3] = { data, ((Uint8*) data + 1), ((Uint8*) data + 1) };
-
-            somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
-            switch (Format)
-            {
-                case EJ2O_format_j2k:
-                    fmt = somi::jp2kEncodeBufferFmt::j2k;
-                    break;
-                case EJ2O_format_jp2:
-                    fmt = somi::jp2kEncodeBufferFmt::jp2;
-                    break;
-                case EJ2O_format_htj2k:
-                    fmt = somi::jp2kEncodeBufferFmt::htj2k;
-                    break;
-            }
-
-            if (somi::jp2kEncodeBuffer(image->getColumns(),
-                    image->getRows(),
-                    isMono ? 1 : 3,
-                    planes,
-                    8 /*image->getBits()*/,
-                    false,
-                    somi::DataLayout::Interleaved,
-                    fmt,
-                    (trueLosslessMode || !lossyMode),
-                    compressionRatio,
-                    stream)
-                    .good())
-            {
-                /* All done. */
-                result = 1;
-            }
+        std::vector<std::span<const std::byte>> planes;
+        int num_planes = image->getInterData()->getPlanes();
+        uint64_t plane_size = image->getColumns() * image->getRows();
+        for (auto p = 0; p < num_planes; ++p)
+        {
+            planes.emplace_back(reinterpret_cast<const std::byte*>(image->getOutputPlane(p)), plane_size);
         }
-        /* delete pixel data */
-        image->deleteOutputData();
+
+        somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
+        switch (Format)
+        {
+            case EJ2O_format_j2k:
+                fmt = somi::jp2kEncodeBufferFmt::j2k;
+                break;
+            case EJ2O_format_jp2:
+                fmt = somi::jp2kEncodeBufferFmt::jp2;
+                break;
+            case EJ2O_format_htj2k:
+                fmt = somi::jp2kEncodeBufferFmt::htj2k;
+                break;
+        }
+
+        if (somi::jp2kEncodeBuffer(image->getColumns(),
+                image->getRows(),
+                8,
+                false,
+                1,
+                colorModel,
+                somi::DataLayout::Interleaved,
+                planes,
+                fmt,
+                (trueLosslessMode || !lossyMode),
+                compressionRatio,
+                stream)
+                .good())
+        {
+            /* All done. */
+            result = 1;
+        }
     }
+    /* delete pixel data */
+    image->deleteOutputData();
+
     return result;
 }
 

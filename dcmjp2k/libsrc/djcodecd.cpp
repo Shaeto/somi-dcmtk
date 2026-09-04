@@ -1001,7 +1001,6 @@ OFCondition DJ2KDecoderBase::createPlanarConfiguration0Byte(Uint8* imageFrame, U
     return EC_Normal;
 }
 
-
 OFCondition DJ2KDecoderBase::createPlanarConfiguration0Word(Uint16* imageFrame, Uint16 columns, Uint16 rows)
 {
     if (imageFrame == NULL)

@@ -728,26 +728,29 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
     EP_Representation dpr = dinter->getRepresentation();
     OFBool isSigned = (dpr == EPR_Sint8) || (dpr == EPR_Sint16) || (dpr == EPR_Sint32);
     OFCondition result = EC_Normal;
+    uint8_t bytesPerSample = depth > 8 ? 2 : 1;
 
-    uint64_t plane_size = (uint64_t) width * height * (depth > 8 ? 2 : 1);
+    uint64_t plane_size = static_cast<uint64_t>(width) * height * bytesPerSample;
+    std::vector<std::span<const std::byte>> planes;
 
-    const void* planes[3] = { NULL, NULL, NULL };
-    if (samplesPerPixel == 3)
+    if (samplesPerPixel > 1)
     {
         // for color images, dinter->getData() returns a pointer to an array
         // of pointers pointing to the real plane data
-        const void* const* draw_array = OFstatic_cast(const void* const*, draw);
-        planes[0] = OFstatic_cast(const void*, OFstatic_cast(const char*, draw_array[0]) + plane_size * frame);
-        planes[1] = OFstatic_cast(const void*, OFstatic_cast(const char*, draw_array[1]) + plane_size * frame);
-        planes[2] = OFstatic_cast(const void*, OFstatic_cast(const char*, draw_array[2]) + plane_size * frame);
+        const std::byte* const* draw_array = static_cast<const std::byte* const*>(draw);
+        for (auto p = 0; p < samplesPerPixel; ++p)
+        {
+            planes.emplace_back(draw_array[p] + plane_size * frame, plane_size);
+        }
     }
     else
     {
         // for monochrome images, dinter->getData() directly returns a pointer
         // to the single monochrome plane.
-        planes[0] = OFstatic_cast(const void*, OFstatic_cast(const char*, draw) + plane_size * frame);
+        planes.emplace_back(static_cast<const std::byte*>(draw) + plane_size * frame, plane_size);
     }
 
+    EP_Interpretation colorModel = dimage->getPhotometricInterpretation();
     somi::jp2kEncodeBufferFmt fmt;
     E_TransferSyntax xfer_ = supportedTransferSyntax();
 
@@ -778,11 +781,12 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
 
     result = somi::jp2kEncodeBuffer(width,
         height,
-        samplesPerPixel,
-        planes,
         depth,
         isSigned,
-        somi::DataLayout::Planar,
+        bytesPerSample,
+        colorModel,
+        imagePlanarConfiguration == 1 ? somi::DataLayout::Planar : somi::DataLayout::Interleaved,
+        planes,
         fmt,
         losslessProcess,
         compressionRatio,

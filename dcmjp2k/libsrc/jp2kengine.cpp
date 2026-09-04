@@ -163,22 +163,24 @@ void fill_grk_component(grk_image_comp& comp)
     }
 }
 
-OFCondition jp2kEncodeBuffer(size_t width,
-    size_t height,
-    uint8_t numComps,
-    const void** compsData,
-    uint8_t bitsPerSample,
-    bool signedSample,
+OFCondition jp2kEncodeBuffer(unsigned int width,
+    unsigned int height,
+    uint8_t prec,
+    bool sgnd,
+    uint8_t bytesPerSample,
+    EP_Interpretation colorModel,
     DataLayout planarConfig,
+    const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
     bool losslessProcess,
     double compressionRatio,
     std::ostream& output)
 {
-    if (bitsPerSample == 0 || bitsPerSample > 16)
+    if (bytesPerSample < 1 || bytesPerSample > 2 || comps.empty())
         return EC_J2KUnsupportedBitDepth;
 
     // create image that will be passed to encoder
+    size_t numComps = comps.size();
     const grk_data_type input_data_type = GRK_INT_32;
     const auto components = std::make_unique<grk_image_comp[]>(numComps);
     for (uint32_t i = 0; i < numComps; ++i)
@@ -188,8 +190,8 @@ OFCondition jp2kEncodeBuffer(size_t width,
         c->h = height;
         c->dx = 1;
         c->dy = 1;
-        c->prec = bitsPerSample;
-        c->sgnd = signedSample;
+        c->prec = prec;
+        c->sgnd = sgnd;
         c->data_type = input_data_type;
     }
 
@@ -350,7 +352,7 @@ void merge_grk_components(const grk_image* image, std::span<O> outBuffer, uint32
 
 OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     EP_Interpretation colorModel,
-    unsigned int dataBytes,
+    unsigned int bytesPerSample,
     DataLayout dataLayout,
     const std::function<OFCondition(EP_Interpretation out_colorModel,
         unsigned int out_width,
@@ -363,7 +365,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     if (fnOutput == nullptr)
         return EC_IllegalCall;
 
-    if (dataBytes < 1 || dataBytes > 2)
+    if (bytesPerSample < 1 || bytesPerSample > 2)
         return EC_J2KCodecInvalidParameters;
 
     // compressed image header info
@@ -416,7 +418,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     }
 
     // данные компонент влезают в заказанный размер данных?
-    if (prec > dataBytes * 8)
+    if (prec > bytesPerSample * 8)
         return EC_J2KImageDataMismatch;
 
     EP_Interpretation outpColorModel;
@@ -510,7 +512,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         {
             case GRK_INT_16:
             {
-                if (dataBytes == 1)
+                if (bytesPerSample == 1)
                     merge_grk_components<int16_t, Uint8>(image,
                         std::span<Uint8>(reinterpret_cast<Uint8*>(outBuffer.data()), data_size),
                         width,
@@ -526,10 +528,18 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
             break;
             case GRK_INT_32:
             {
-                if (dataBytes == 1)
-                    merge_grk_components<int32_t, Uint8>(image, std::span<Uint8>(reinterpret_cast<Uint8*>(outBuffer.data()), data_size), width, height, dataLayout);
+                if (bytesPerSample == 1)
+                    merge_grk_components<int32_t, Uint8>(image,
+                        std::span<Uint8>(reinterpret_cast<Uint8*>(outBuffer.data()), data_size),
+                        width,
+                        height,
+                        dataLayout);
                 else
-                    merge_grk_components<int32_t, Uint16>(image, std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), data_size), width, height, dataLayout);
+                    merge_grk_components<int32_t, Uint16>(image,
+                        std::span<Uint16>(reinterpret_cast<Uint16*>(outBuffer.data()), data_size),
+                        width,
+                        height,
+                        dataLayout);
             }
             break;
             default:

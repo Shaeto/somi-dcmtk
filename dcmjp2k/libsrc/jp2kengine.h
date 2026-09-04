@@ -55,13 +55,14 @@ enum class DataLayout
     Planar        // RRR...GGG...BBB...
 };
 
-OFCondition jp2kEncodeBuffer(size_t width,
-    size_t height,
-    uint8_t numComps,
-    const void** compsData,
-    uint8_t bitsPerSample,
-    bool signedSample,
+OFCondition jp2kEncodeBuffer(unsigned int width,
+    unsigned int height,
+    uint8_t prec,
+    bool sgnd,
+    uint8_t bytesPerSample,
+    EP_Interpretation colorModel,
     DataLayout planarConfig,
+    const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
     /*
         true - reversible (lossless) wavelet transformation, no quantization or code stream truncation
@@ -81,7 +82,7 @@ OFCondition jp2kEncodeBuffer(size_t width,
 /* декомпрессор
  * @param code_stream - поток входных JPEG-2000 данных
  * @param colorModel - предполагаемая фотометрическая модель из DICOM
- * @param dataBytes - требуемый размер единицы данных компонент в байтах
+ * @param bytesPerSample - требуемый размер единицы данных компонент в байтах
  * @param dataLayout - требуемая модель размещения компонентов
  * @param fnOutput.out_colorModel - фотометрическая модель результата
  * @param fnOutput.out_width - ширина картинки результата
@@ -93,7 +94,7 @@ OFCondition jp2kEncodeBuffer(size_t width,
  */
 OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     EP_Interpretation colorModel,
-    unsigned int dataBytes,
+    unsigned int bytesPerSample,
     DataLayout dataLayout,
     const std::function<OFCondition(EP_Interpretation out_colorModel,
         unsigned int out_width,
