@@ -164,6 +164,10 @@ private:
 
     /// progression order for layer, resolution, component and position
     J2K_Progression progressionOrder;
+
+    int compressJPEG2000Rendered(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const;
+
+    int compressJPEG2000Lossless(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const;
 };
 
 #endif

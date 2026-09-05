@@ -61,7 +61,6 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     bool sgnd,
     uint8_t bytesPerSample,
     EP_Interpretation colorModel,
-    DataLayout planarConfig,
     const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
     /*

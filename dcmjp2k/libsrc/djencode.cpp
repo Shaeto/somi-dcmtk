@@ -39,8 +39,7 @@ std::unique_ptr<DHTJ2KEncoder> DJ2KEncoderRegistration::htj2k_encoder_;
 std::unique_ptr<DHTJ2KLosslessOnlyEncoder> DJ2KEncoderRegistration::htj2k_losslessonlyencoder_;
 std::unique_ptr<DHTJ2KLosslessCompressionEncoder> DJ2KEncoderRegistration::htj2k_nearlosslessencoder_;
 
-void DJ2KEncoderRegistration::registerCodecs(OFBool preferCookedEncoding,
-    Uint32 fragmentSize,
+void DJ2KEncoderRegistration::registerCodecs(Uint32 fragmentSize,
     OFBool createOffsetTable,
     J2K_UIDCreation uidCreation,
     OFBool convertToSC,
@@ -54,14 +53,8 @@ void DJ2KEncoderRegistration::registerCodecs(OFBool preferCookedEncoding,
         {
             somi::jp2kInitialize();
 
-            cp_ = std::make_unique<DJ2KCodecParameter>(preferCookedEncoding,
-                fragmentSize,
-                createOffsetTable,
-                uidCreation,
-                convertToSC,
-                EJ2KPC_restore,
-                OFFalse,
-                progressionMode);
+            cp_ = std::make_unique<DJ2KCodecParameter>(
+                fragmentSize, createOffsetTable, uidCreation, convertToSC, EJ2KPC_restore, OFFalse, progressionMode);
 
             jp2_losslessencoder_ = std::make_unique<DJ2KLosslessEncoder>();
             DcmCodecList::registerCodec(jp2_losslessencoder_.get(), NULL, cp_.get());

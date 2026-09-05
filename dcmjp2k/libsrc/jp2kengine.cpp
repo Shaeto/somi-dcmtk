@@ -155,21 +155,76 @@ concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) ==
  * @brief объединения компонентов gtk_image в результирующий буфер
  */
 template<typename I, ValidIntegerOutput O>
-void fill_grk_component(grk_image_comp& comp)
+void fill_grk_component(grk_image_comp& comp, std::span<const I> inpData)
 {
     if (comp.data == nullptr)
     {
         throw std::invalid_argument("Empty component data buffer");
     }
+
+    size_t width = comp.w;
+    size_t height = comp.h;
+    size_t stride = comp.stride;
+
+    const size_t requiredSize = width * height;
+    if (inpData.size() < requiredSize)
+    {
+        throw std::out_of_range("Input plane data buffer is too small.");
+    }
+
+    O* dstBase = reinterpret_cast<O*>(comp.data);
+
+    for (size_t y = 0; y < height; ++y)
+    {
+        const I* rowSrc = inpData.data() + y * width;
+        O* rowDst = dstBase + static_cast<size_t>(y) * stride;
+
+        for (size_t x = 0; x < width; ++x)
+        {
+            rowDst[x] = static_cast<O>(rowSrc[x]);
+        }
+    }
 }
 
+/**
+ * Настройка irreversible JPEG-2000 сжатия для DICOM
+ * @param parameters Структура параметров Grok
+ * @param quality Нормализованное качество от 0.0 (минимум) до 1.0 (максимум)
+ */
+void configure_grok_dicom_quality(grk_cparameters& parameters, double quality)
+{
+    // 1. Безопасное ограничение диапазона [0.0; 1.0]
+    quality = std::max(0.0, std::min(1.0, quality));
+
+    // 2. Включаем irreversible-кодирование (Вейвлет 9/7, как требует DICOM Lossy Transfer Syntax)
+    parameters.irreversible = 1;
+    parameters.numlayers = 1;
+
+    // 3. Задаем медицинские границы коэффициентов сжатия
+    // 1.0f  - это 1:1 (исходный объем данных, максимальное качество)
+    // 25.0f - это 25:1 (сжатие в 25 раз, нижний предел для большинства модальностей)
+    double max_compression_ratio = 25.0;
+    double min_compression_ratio = 1.0;
+
+    // 4. Экспоненциальное распределение уровня качества (нелинейное)
+    // Это важно: радиологом нужен больший контроль на высоких значениях качества (от 1:1 до 5:1),
+    // чем в зоне сильной деградации (от 15:1 до 25:1).
+    // Формула инвертирует шкалу: quality=1.0 -> ratio=1.0; quality=0.0 -> ratio=25.0
+    double target_ratio = min_compression_ratio * std::pow(max_compression_ratio / min_compression_ratio, 1.0 - quality);
+
+    // 5. Передаем кодек-параметр
+    parameters.layer_rate[0] = target_ratio;
+    parameters.allocation_by_rate_distortion = true;  // Кодировать, ориентируясь на layer_rate
+    parameters.allocation_by_quality = false;         // Отключаем кодирование по PSNR values
+}
+
+// компрессия данных картинки в JPEG-2000
 OFCondition jp2kEncodeBuffer(unsigned int width,
     unsigned int height,
     uint8_t prec,
     bool sgnd,
     uint8_t bytesPerSample,
     EP_Interpretation colorModel,
-    DataLayout planarConfig,
     const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
     bool losslessProcess,
@@ -178,6 +233,14 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
 {
     if (bytesPerSample < 1 || bytesPerSample > 2 || comps.empty())
         return EC_J2KUnsupportedBitDepth;
+
+    // поддерживаем RGB, YBR_FULL, MONOCHROME1/2 и PALETTE_COLOR (только lossless)
+    if (colorModel != EPI_Monochrome1 && colorModel != EPI_Monochrome2 && colorModel != EPI_YBR_Full && colorModel != EPI_RGB
+        && colorModel != EPI_PaletteColor)
+        return EC_J2KUnsupportedColorTransform;
+
+    if (colorModel == EPI_PaletteColor && !losslessProcess)
+        return EC_J2KUnsupportedColorTransform;
 
     // create image that will be passed to encoder
     size_t numComps = comps.size();
@@ -195,7 +258,13 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
         c->data_type = input_data_type;
     }
 
-    const auto colourSpace = numComps == 3 ? GRK_CLRSPC_SRGB : GRK_CLRSPC_GRAY;
+    // выбираем параметры цветового пространства
+    GRK_COLOR_SPACE colourSpace = GRK_CLRSPC_GRAY;
+    if (colorModel == EPI_RGB)
+        colourSpace = GRK_CLRSPC_SRGB;
+    else if (colorModel == EPI_YBR_Full)
+        colourSpace = GRK_CLRSPC_SYCC;
+
     auto encInputImage = grk_image_new(numComps, components.get(), colourSpace, true);
     if (!encInputImage)
         return EC_J2KCodecInvalidParameters;
@@ -208,14 +277,34 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
         });
 
     // fill in component data
-    for (uint16_t compno = 0; compno < numComps; ++compno)
+    try
     {
-        auto comp = encInputImage->comps + compno;
-        auto compWidth = comp->w;
-        auto compHeight = comp->h;
-        auto compData = static_cast<int32_t*>(comp->data);
-        if (!compData)
-            return EC_J2KCodecInvalidParameters;
+        for (uint16_t c = 0; c < numComps; ++c)
+        {
+            auto& comp = encInputImage->comps[c];
+            if (bytesPerSample == 1)
+            {
+                if (sgnd)
+                    fill_grk_component<int8_t, int32_t>(
+                        comp, std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()));
+                else
+                    fill_grk_component<uint8_t, int32_t>(
+                        comp, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()));
+            }
+            else
+            {
+                if (sgnd)
+                    fill_grk_component<int16_t, int32_t>(
+                        comp, std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2));
+                else
+                    fill_grk_component<uint16_t, int32_t>(comp,
+                        std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2));
+            }
+        }
+    }
+    catch (const std::exception&)
+    {
+        return EC_J2KCodecUnsupportedValue;
     }
 
     // initialize compress parameters
@@ -237,7 +326,10 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     }
 
     // Enable irreversible (lossy) or reversible (lossless) compression
-    compressParams.irreversible = !losslessProcess;
+    if (!losslessProcess)
+    {
+        configure_grok_dicom_quality(compressParams, compressionRatio);
+    }
 
     grk_stream_params outputStreamParams = {};
 

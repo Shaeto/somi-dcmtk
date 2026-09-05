@@ -23,8 +23,7 @@
 #include "dcmtk/dcmjp2k/djcparam.h"
 #include "dcmtk/ofstd/ofstd.h"
 
-DJ2KCodecParameter::DJ2KCodecParameter(OFBool preferCookedEncoding,
-    Uint32 fragmentSize,
+DJ2KCodecParameter::DJ2KCodecParameter(Uint32 fragmentSize,
     OFBool createOffsetTable,
     J2K_UIDCreation uidCreation,
     OFBool convertToSC,
@@ -34,7 +33,6 @@ DJ2KCodecParameter::DJ2KCodecParameter(OFBool preferCookedEncoding,
 : DcmCodecParameter()
 , fragmentSize_(fragmentSize)
 , createOffsetTable_(createOffsetTable)
-, preferCookedEncoding_(preferCookedEncoding)
 , uidCreation_(uidCreation)
 , convertToSC_(convertToSC)
 , progressionMode_(progressionMode)
@@ -49,7 +47,6 @@ DJ2KCodecParameter::DJ2KCodecParameter(
 : DcmCodecParameter()
 , fragmentSize_(0)
 , createOffsetTable_(OFTrue)
-, preferCookedEncoding_(OFTrue)
 , uidCreation_(uidCreation)
 , convertToSC_(OFFalse)
 , progressionMode_(EJ2O_progression_lrcp)
@@ -63,7 +60,6 @@ DJ2KCodecParameter::DJ2KCodecParameter(const DJ2KCodecParameter& arg)
 
 , fragmentSize_(arg.fragmentSize_)
 , createOffsetTable_(arg.createOffsetTable_)
-, preferCookedEncoding_(arg.preferCookedEncoding_)
 , uidCreation_(arg.uidCreation_)
 , convertToSC_(arg.convertToSC_)
 , progressionMode_(arg.progressionMode_)

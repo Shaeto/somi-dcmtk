@@ -80,7 +80,6 @@ int main(int argc, char* argv[])
 
     // JPEG-2000 options
     OFCmdFloat opt_compression_ratio = 15;
-    OFBool opt_prefer_cooked = OFFalse;
 
     // encapsulated pixel data encoding options
     OFCmdUnsignedInt opt_fragmentSize = 0;  // 0=unlimited
@@ -267,18 +266,6 @@ int main(int argc, char* argv[])
             app.checkValue(cmd.getValueAndCheckMin(opt_compression_ratio, 1.0, OFFalse));
         }
 
-        // lossless compression options
-        cmd.beginOptionBlock();
-        if (cmd.findOption("--prefer-raw"))
-        {
-            opt_prefer_cooked = OFFalse;
-        }
-        if (cmd.findOption("--prefer-cooked"))
-        {
-            opt_prefer_cooked = OFTrue;
-        }
-        cmd.endOptionBlock();
-
         // encapsulated pixel data encoding options
         // pixel data fragmentation options
         cmd.beginOptionBlock();
@@ -381,7 +368,7 @@ int main(int argc, char* argv[])
 
     // register global compression codecs
     DJ2KEncoderRegistration::registerCodecs(
-        opt_prefer_cooked, opt_fragmentSize, opt_createOffsetTable, opt_uidcreation, opt_secondarycapture);
+        opt_fragmentSize, opt_createOffsetTable, opt_uidcreation, opt_secondarycapture);
 
     // create an object for automatic codec deregistration
     somi::scope_guard codecs_cleanup_guard(

@@ -32,7 +32,6 @@ class DJ2KCodecParameter : public DcmCodecParameter
 {
 public:
     /** constructor, for use with encoders.
-     *  @param preferCookedEncoding      true if the "cooked" lossless encoder should be preferred over the "raw" one
      *  @param fragmentSize              maximum fragment size (in kbytes) for compression, 0 for unlimited.
      *  @param createOffsetTable         create offset table during image compression
      *  @param uidCreation               mode for SOP Instance UID creation
@@ -41,8 +40,7 @@ public:
      *  @param ignoreOffsetTable         flag indicating whether to ignore the offset table when decompressing multiframe images
      *  @param jplsInterleaveMode        flag describing which interleave the JPEG-LS datastream should use
      */
-    DJ2KCodecParameter(OFBool preferCookedEncoding,
-        Uint32 fragmentSize = 0,
+    DJ2KCodecParameter(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
         OFBool convertToSC = OFFalse,
@@ -108,15 +106,6 @@ public:
         return planarConfiguration_;
     }
 
-    /** returns flag indicating whether or not the "cooked" lossless encoder
-     *  should be preferred over the "raw" one
-     *  @return raw/cooked lossless encoding flag
-     */
-    OFBool cookedEncodingPreferred() const
-    {
-        return preferCookedEncoding_;
-    }
-
     /** returns maximum fragment size (in kbytes) for compression, 0 for unlimited.
      *  @return maximum fragment size for compression
      */
@@ -153,9 +142,6 @@ private:
 
     /// create offset table during image compression
     OFBool createOffsetTable_;
-
-    /// Flag indicating if the "cooked" lossless encoder should be preferred over the "raw" one
-    OFBool preferCookedEncoding_;
 
     /// mode for SOP Instance UID creation (used both for encoding and decoding)
     J2K_UIDCreation uidCreation_;

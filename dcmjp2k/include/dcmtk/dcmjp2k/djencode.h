@@ -46,15 +46,13 @@ public:
     /** registers encoders for all supported JPEG-LS processes.
      *  If already registered, call is ignored unless cleanup() has
      *  been performed before.
-     *  @param preferCookedEncoding      true if the "cooked" lossless encoder should be preferred over the "raw" one
      *  @param fragmentSize              maximum fragment size (in kbytes) for compression, 0 for unlimited.
      *  @param createOffsetTable         create offset table during image compression
      *  @param uidCreation               mode for SOP Instance UID creation
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
      *  @param jplsInterleaveMode        flag describing which interleave the JPEG-LS datastream should use
      */
-    static void registerCodecs(OFBool preferCookedEncoding = OFTrue,
-        Uint32 fragmentSize = 0,
+    static void registerCodecs(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
         OFBool convertToSC = OFFalse,

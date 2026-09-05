@@ -110,33 +110,46 @@ void DiJPEG2000Plugin::setProgressionOrder(J2K_Progression order)
     progressionOrder = order;
 }
 
-int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const unsigned long frame) const
+/* This function creates a JPEG-2000 file of the rendered DICOM pixel data,
+ * with all grayscale transformations, rotation, scaling etc. applied.
+ */
+
+int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
+    STD_NAMESPACE ostream& stream,
+    const unsigned long frame) const
 {
     int result = 0;
-    if (image == nullptr || stream.bad())
+    if (dimage == nullptr || stream.bad())
         return result;
 
-    const void* data = image->getOutputData(frame, 8 /*bits*/, 1 /*planar*/);
-    if (data != NULL)
-    {
-        EP_Interpretation colorModel = image->getInternalColorModel();
-        const OFBool isMono = (colorModel == EPI_Monochrome1) || (colorModel == EPI_Monochrome2);
+    /* determine image parameters */
+    int depth = dimage->getBits();
+    int out_depth = (depth > 8) ? 16 : 8;
+    if (force8BitMode)
+        out_depth = 8;
+    EP_Interpretation colorModel = dimage->getInternalColorModel();
+    int samplesPerPixel = 3;
+    if ((colorModel == EPI_Monochrome1) || (colorModel == EPI_Monochrome2))
+        samplesPerPixel = 1;
 
-        /* taking the address of the variable prevents register allocation
-         * which is needed here because otherwise longjmp might clobber
-         * the content of the variable
-         */
-        if (isMono)
-        {
-            /* nothing */
-        };
+    /* create bitmap with 8 or 16 bits per sample */
+    size_t data_size = dimage->getOutputDataSize(out_depth);
+    const void* data = dimage->getOutputData(frame, out_depth, 1 /*planar*/);
+    if (data == NULL)
+    {
+        DCMJP2K_WARN("cannot access pixel data, JPEG-2000 export failed.");
+        return 0;
+    }
+    if (data != nullptr)
+    {
+        EP_Representation representation = dimage->getInterData()->getRepresentation();
+        bool out_sgnd = representation == EPR_Sint8 || representation == EPR_Sint16 || representation == EPR_Sint32;
 
         std::vector<std::span<const std::byte>> planes;
-        int num_planes = image->getInterData()->getPlanes();
-        uint64_t plane_size = image->getColumns() * image->getRows();
-        for (auto p = 0; p < num_planes; ++p)
+        uint64_t plane_size = data_size / samplesPerPixel;
+        for (auto p = 0; p < samplesPerPixel; ++p)
         {
-            planes.emplace_back(reinterpret_cast<const std::byte*>(image->getOutputPlane(p)), plane_size);
+            planes.emplace_back(reinterpret_cast<const std::byte*>(dimage->getOutputPlane(p)), plane_size);
         }
 
         somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
@@ -153,16 +166,15 @@ int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const
                 break;
         }
 
-        if (somi::jp2kEncodeBuffer(image->getColumns(),
-                image->getRows(),
-                8,
-                false,
-                1,
+        if (somi::jp2kEncodeBuffer(dimage->getColumns(),
+                dimage->getRows(),
+                out_depth,
+                out_sgnd,
+                out_depth > 8 ? 2 : 1,
                 colorModel,
-                somi::DataLayout::Interleaved,
                 planes,
                 fmt,
-                (trueLosslessMode || !lossyMode),
+                !lossyMode,
                 compressionRatio,
                 stream)
                 .good())
@@ -172,9 +184,23 @@ int DiJPEG2000Plugin::write(DiImage* image, STD_NAMESPACE ostream& stream, const
         }
     }
     /* delete pixel data */
-    image->deleteOutputData();
+    dimage->deleteOutputData();
 
     return result;
+}
+
+int DiJPEG2000Plugin::compressJPEG2000Lossless(
+    DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const
+{
+    return 0;
+}
+
+int DiJPEG2000Plugin::write(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const
+{
+    if (trueLosslessMode)
+        return compressJPEG2000Lossless(dimage, stream, frame);
+    else
+        return compressJPEG2000Rendered(dimage, stream, frame);
 }
 
 OFString DiJPEG2000Plugin::getLibraryVersionString()
