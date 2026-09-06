@@ -31,9 +31,9 @@ class DJ2KRepresentationParameter;
 class DJ2KCodecParameter;
 class DicomImage;
 
-/** abstract codec class for JPEG-LS encoders.
+/** abstract codec class for JPEG-2000 encoders.
  *  This abstract class contains most of the application logic
- *  needed for a dcmdata codec object that implements a JPEG-LS encoder
+ *  needed for a dcmdata codec object that implements a JPEG-2000 encoder
  *  This class only supports compression, it neither implements
  *  decoding nor transcoding.
  */

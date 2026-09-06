@@ -544,7 +544,7 @@ OFCondition DJ2KEncoderBase::waveletEncode(const Uint16* pixelData,
     // don't convert YCbCr (Full and Full 4:2:2) color images to RGB
     //  flags |= CIF_KeepYCbCrColorModel;
     // Don't optimize memory usage, but keep using the same bitsAllocated.
-    // Without this, the DICOM and the JPEG-LS value for bitsAllocated could
+    // Without this, the DICOM and the JPEG-2000 value for bitsAllocated could
     // differ and the decoder would error out.
     flags |= CIF_UseAbsolutePixelRange;
 
@@ -752,6 +752,7 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
 
     EP_Interpretation colorModel = dimage->getPhotometricInterpretation();
     somi::jp2kEncodeBufferFmt fmt;
+    J2K_Progression progressionOrder = djcp->getProgressionMode();
     E_TransferSyntax xfer_ = supportedTransferSyntax();
 
     if (xfer_ == EXS_HighThroughputJPEG2000 || xfer_ == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly
@@ -787,6 +788,7 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
         colorModel,
         planes,
         fmt,
+        progressionOrder,
         losslessProcess,
         compressionRatio,
         stream);

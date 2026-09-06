@@ -109,6 +109,7 @@ enum E_FileType
   , EFT_JP2K_CS
 #if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
   , EFT_JP2K_FILE
+  , EFT_HTJ2K_FILE
 #endif /* WITH_OPENJPEG || WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 #ifdef PASTEL_COLOR_OUTPUT
@@ -755,7 +756,7 @@ int main(int argc, char *argv[])
     OFCmdUnsignedInt opt_tile_size_x = 0;
     OFCmdUnsignedInt opt_tile_size_y = 0;
     OFCmdUnsignedInt opt_levels = 6;
-    J2K_Progression opt_progression = EJ2O_progression_lrcp;
+    J2K_Progression opt_progression = EJ2O_progression_def;
 #ifdef WITH_LIBGROK
     OFBool opt_use_grok = OFTrue;
 #endif /* WITH_LIBGROK */
@@ -974,7 +975,7 @@ int main(int argc, char *argv[])
                                                        "nominal tile height");
       cmd.addOption("--levels",              "-l",  1, "[l]evels: integer (default: 6)",
                                                        "number of wavelet resolution levels");
-      cmd.addOption("--progression",         "-po", 1, "LRCP/RLCP/RPCL/PCRL/CPRL (default: LRCP)",
+      cmd.addOption("--progression",         "-po", 1, "LRCP/RLCP/RPCL/PCRL/CPRL (default: RPCL for HTJ2K and LRCP for other)",
                                                        "progression order for layer, resolution,\ncomponent and position");
 #if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
      cmd.addSubGroup("JPEG 2000 codec:");
@@ -1027,8 +1028,11 @@ int main(int argc, char *argv[])
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
       cmd.addOption("--write-jp2k-cs",      "+ok",     "write JPEG 2000 code stream");
 #if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
-      cmd.addOption("--write-jp2k",         "+o2",     "write JPEG 2000 file");
+      cmd.addOption("--write-jp2k",         "+o2",     "write JPEG 2000 Part 1 file");
 #endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+      cmd.addOption("--write-htj2k",        "+o2h",    "write JPEG 2000 High Throughput (HTJ2K) file");
+#endif /* WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 
 #ifdef PASTEL_COLOR_OUTPUT
@@ -1628,6 +1632,10 @@ int main(int argc, char *argv[])
         {
             opt_fileType = EFT_JP2K_FILE;
         }
+        if (cmd.findOption("--write-htj2k"))
+        {
+            opt_fileType = EFT_HTJ2K_FILE;
+        }
 #elif defined(WITH_OPENJPEG)
         if (cmd.findOption("--write-jp2k"))
         {
@@ -1986,11 +1994,28 @@ int main(int argc, char *argv[])
                 case EFT_JP2K_CS:
 #if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
                 case EFT_JP2K_FILE:
-                        if (opt_fileType == EFT_JP2K_FILE) OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 file (raw)" : "writing JPEG 2000 file (rendered)"));
-                            else OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 code stream (raw)" : "writing JPEG 2000 code stream (rendered)"));
-#else /* WITH_OPENJPEG */
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+                case EFT_HTJ2K_FILE:
+#endif /* WITH_LIBGROK */
+                    switch (opt_fileType)
+                    {
+                    case EFT_JP2K_CS:
                         OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 code stream (raw)" : "writing JPEG 2000 code stream (rendered)"));
-#endif /* WITH_OPENJPEG */
+                        break;
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
+                    case EFT_JP2K_FILE:
+                        OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 file (raw)" : "writing JPEG 2000 file (rendered)"));
+                        break;
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+                    case EFT_HTJ2K_FILE:
+                        OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 High Throughput (HTJ2K) file (raw)" : "writing JPEG 2000 High Throughput (HTJ2K) file (rendered)"));
+                        break;
+#endif /* WITH_LIBGROK */
+                    default:
+                        break;
+                    }
                     {
                         /* initialize JPEG 2000 plugin */
                         DiJPEG2000Plugin plugin;
@@ -2004,7 +2029,20 @@ int main(int argc, char *argv[])
                         plugin.setLevels(opt_levels);
                         plugin.setProgressionOrder(opt_progression);
 #if defined(WITH_LIBGROK)
-                        plugin.setOutputFormat(opt_fileType == EFT_JP2K_FILE ? EJ2O_format_jp2 : EJ2O_format_j2k);
+                    switch (opt_fileType)
+                    {
+                    case EFT_JP2K_CS:
+                        plugin.setOutputFormat(EJ2O_format_j2k);
+                        break;
+                    case EFT_JP2K_FILE:
+                        plugin.setOutputFormat(EJ2O_format_jp2);
+                        break;
+                    case EFT_HTJ2K_FILE:
+                        plugin.setOutputFormat(EJ2O_format_htj2k);
+                        break;
+                    default:
+                        break;
+                    }
 #elif defined(WITH_OPENJPEG)
                         plugin.useFileFormat(opt_fileType == EFT_JP2K_FILE);
                         plugin.useOpenJPEG(opt_use_openjpeg);

@@ -28,9 +28,9 @@
 
 #include "dcmtk/dcmjp2k/djcparam.h"
 
-/** abstract codec class for JPEG-LS decoders.
+/** abstract codec class for JPEG-2000 decoders.
  *  This abstract class contains most of the application logic
- *  needed for a dcmdata codec object that implements a JPEG-LS decoder.
+ *  needed for a dcmdata codec object that implements a JPEG-2000 decoder.
  *  This class only supports decompression, it neither implements
  *  encoding nor transcoding.
  */
@@ -207,16 +207,16 @@ private:
      *  @param startItem index of fragment (pixel item) the frame starts with
      *  @param ignoreOffsetTable flag instructing the method to ignore the offset table
      *    even if present and presumably useful
-     *  @param pixSeq the compressed JPEG-LS pixel sequence
+     *  @param pixSeq the compressed JPEG-2000 pixel sequence
      *  @return number of fragments for the current frame, zero upon error
      */
     static Uint32 computeNumberOfFragments(
         Sint32 numberOfFrames, Uint32 currentFrame, Uint32 startItem, OFBool ignoreOffsetTable, DcmPixelSequence* pixSeq);
 
-    /** check whether the given buffer contains a JPEG-LS start-of-image code
-     *  @param fragmentData pointer to 4 or more bytes of JPEG-LS data
+    /** check whether the given buffer contains a JPEG-2000 start-of-image code
+     *  @param fragmentData pointer to 4 or more bytes of JPEG-2000 data
      *  @returns true if the first four bytes of the code stream indicate that
-     *     this fragment is the start of a new JPEG-LS image, i.e. starts with
+     *     this fragment is the start of a new JPEG-2000 image, i.e. starts with
      *     an SOI marker followed by SOF, COM or APPn.
      */
     static OFBool isJPEGLSStartOfImage(Uint8* fragmentData);
@@ -265,7 +265,7 @@ private:
     static OFCondition createPlanarConfiguration0Word(Uint16* imageFrame, Uint16 columns, Uint16 rows);
 };
 
-/** codec class for JPEG-LS lossless only TS decoding
+/** codec class for JPEG-2000 lossless only TS decoding
  */
 class DJ2KLosslessDecoder : public DJ2KDecoderBase
 {
@@ -276,7 +276,7 @@ class DJ2KLosslessDecoder : public DJ2KDecoderBase
     E_TransferSyntax supportedTransferSyntax() const override;
 };
 
-/** codec class for JPEG-LS lossy and lossless TS decoding
+/** codec class for JPEG-2000 lossy and lossless TS decoding
  */
 class DJ2KNearLosslessDecoder : public DJ2KDecoderBase
 {

@@ -36,12 +36,12 @@ class DHTJ2KDecoder;
 class DHTJ2KLosslessCompressionDecoder;
 class DHTJ2KLosslessOnlyDecoder;
 
-/** singleton class that registers decoders for all supported JPEG-LS processes.
+/** singleton class that registers decoders for all supported JPEG-2000 processes.
  */
 class DCMTK_DCMJP2K_EXPORT DJ2KDecoderRegistration
 {
 public:
-    /** registers decoder for all supported JPEG-LS processes.
+    /** registers decoder for all supported JPEG-2000 processes.
      *  If already registered, call is ignored unless cleanup() has
      *  been performed before.
      *  @param uidcreation flag indicating whether or not

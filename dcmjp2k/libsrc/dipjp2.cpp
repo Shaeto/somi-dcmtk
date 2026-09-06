@@ -46,7 +46,7 @@ DiJPEG2000Plugin::DiJPEG2000Plugin() : DiPluginFormat()
     tileSizeX = 0;
     tileSizeY = 0;
     numLevels = 6;
-    progressionOrder = EJ2O_progression_lrcp;
+    progressionOrder = EJ2O_progression_def;
 }
 
 
@@ -174,6 +174,7 @@ int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
                 colorModel,
                 planes,
                 fmt,
+                progressionOrder,
                 !lossyMode,
                 compressionRatio,
                 stream)

@@ -106,6 +106,10 @@ enum J2K_CompressionBitDepth
  */
 enum J2K_Progression
 {
+    /// порядок по умолчанию, определяется синтаксисом
+    /// для HTJ2K - RPCL, остальные - LRCP
+    EJ2O_progression_def,
+
     /// LRCP
     EJ2O_progression_lrcp,
 

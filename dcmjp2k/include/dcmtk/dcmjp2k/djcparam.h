@@ -26,7 +26,7 @@
 #include "dcmtk/dcmdata/dccodec.h"  /* for DcmCodecParameter */
 #include "dcmtk/dcmjp2k/dj2kutil.h" /* for enums */
 
-/** codec parameter for JPEG-LS codecs
+/** codec parameter for JPEG-2000 codecs
  */
 class DJ2KCodecParameter : public DcmCodecParameter
 {
@@ -38,7 +38,7 @@ public:
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
      *  @param planarConfiguration       flag describing how planar configuration of decompressed color images should be handled
      *  @param ignoreOffsetTable         flag indicating whether to ignore the offset table when decompressing multiframe images
-     *  @param jplsInterleaveMode        flag describing which interleave the JPEG-LS datastream should use
+     *  @param progressionMode           flag describing progression order for layer, resolution, component and position
      */
     DJ2KCodecParameter(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
@@ -46,7 +46,7 @@ public:
         OFBool convertToSC = OFFalse,
         J2K_PlanarConfiguration planarConfiguration = EJ2KPC_restore,
         OFBool ignoreOffsetTable = OFFalse,
-        J2K_Progression progressionMode = EJ2O_progression_lrcp);
+        J2K_Progression progressionMode = EJ2O_progression_def);
 
     /** constructor, for use with decoders. Initializes all encoder options to defaults.
      *  @param uidCreation               mode for SOP Instance UID creation (used both for encoding and decoding)

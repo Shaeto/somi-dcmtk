@@ -49,7 +49,7 @@ DJ2KCodecParameter::DJ2KCodecParameter(
 , createOffsetTable_(OFTrue)
 , uidCreation_(uidCreation)
 , convertToSC_(OFFalse)
-, progressionMode_(EJ2O_progression_lrcp)
+, progressionMode_(EJ2O_progression_def)
 , planarConfiguration_(planarConfiguration)
 , ignoreOffsetTable_(ignoreOffsetTable)
 {

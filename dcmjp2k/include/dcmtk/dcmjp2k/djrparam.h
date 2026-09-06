@@ -32,7 +32,7 @@ class DCMTK_DCMJP2K_EXPORT DJ2KRepresentationParameter : public DcmRepresentatio
 {
 public:
     /** constructor
-     *  @param nearlosslessDeviation used as parameter NEAR in JPEG-LS nearlossless-encoding process
+     *  @param compressionRatio compression ratio (0.0 .. 1.0)
      *  @param losslessProcess true if lossless process is requested
      */
     DJ2KRepresentationParameter(double compressionRatio, OFBool losslessProcess);

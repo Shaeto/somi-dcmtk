@@ -38,25 +38,25 @@ class DHTJ2KEncoder;
 class DHTJ2KLosslessCompressionEncoder;
 class DHTJ2KLosslessOnlyEncoder;
 
-/** singleton class that registers encoders for all supported JPEG-LS processes.
+/** singleton class that registers encoders for all supported JPEG-2000 processes.
  */
 class DCMTK_DCMJP2K_EXPORT DJ2KEncoderRegistration
 {
 public:
-    /** registers encoders for all supported JPEG-LS processes.
+    /** registers encoders for all supported JPEG-2000 processes.
      *  If already registered, call is ignored unless cleanup() has
      *  been performed before.
      *  @param fragmentSize              maximum fragment size (in kbytes) for compression, 0 for unlimited.
      *  @param createOffsetTable         create offset table during image compression
      *  @param uidCreation               mode for SOP Instance UID creation
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
-     *  @param jplsInterleaveMode        flag describing which interleave the JPEG-LS datastream should use
+     *  @param progressionMode           flag describing progression order for layer, resolution, component and position
      */
     static void registerCodecs(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
         OFBool convertToSC = OFFalse,
-        J2K_Progression progressionMode = EJ2O_progression_lrcp);
+        J2K_Progression progressionMode = EJ2O_progression_def);
 
     /** deregisters encoders.
      *  Attention: Must not be called while other threads might still use

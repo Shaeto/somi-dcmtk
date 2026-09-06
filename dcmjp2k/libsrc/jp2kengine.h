@@ -63,6 +63,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     EP_Interpretation colorModel,
     const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
+    J2K_Progression progressionOrder,
     /*
         true - reversible (lossless) wavelet transformation, no quantization or code stream truncation
         false - irreversible wavelet transformation with code stream truncation

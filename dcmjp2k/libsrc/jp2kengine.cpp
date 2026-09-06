@@ -53,7 +53,7 @@ void jp2kInitialize()
 
     if (previous_count == 0)
     {
-        uint8_t numThreads = 0;
+        uint8_t numThreads = 4;
         grk_initialize(nullptr, numThreads, nullptr);
     }
 }
@@ -227,6 +227,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     EP_Interpretation colorModel,
     const std::vector<std::span<const std::byte>>& comps,
     jp2kEncodeBufferFmt fmt,
+    J2K_Progression progressionOrder,
     bool losslessProcess,
     double compressionRatio,
     std::ostream& output)
@@ -321,7 +322,9 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
             break;
         case jp2kEncodeBufferFmt::htj2k:
             compressParams.cod_format = GRK_FMT_JP2;
-            compressParams.cblk_sty = GRK_CBLKSTY_HT_MIXED;
+            compressParams.cblk_sty = GRK_CBLKSTY_HT_ONLY;
+            compressParams.numgbits = 1;
+            compressParams.rsiz |= GRK_JPH_RSIZ_FLAG;
             break;
     }
 
@@ -329,6 +332,36 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     if (!losslessProcess)
     {
         configure_grok_dicom_quality(compressParams, compressionRatio);
+    }
+    else
+    {
+        // compressParams.layer_rate[0] = 0;
+        // compressParams.numlayers = 1;
+        // compressParams.allocation_by_rate_distortion = false;
+    }
+    // используем только один текущий исполнитель
+    compressParams.num_threads = 1;
+
+    switch (progressionOrder)
+    {
+        case EJ2O_progression_def:
+            compressParams.prog_order = fmt == jp2kEncodeBufferFmt::htj2k ? GRK_RPCL : GRK_LRCP;
+            break;
+        case EJ2O_progression_lrcp:
+            compressParams.prog_order = GRK_LRCP;
+            break;
+        case EJ2O_progression_rlcp:
+            compressParams.prog_order = GRK_RLCP;
+            break;
+        case EJ2O_progression_rpcl:
+            compressParams.prog_order = GRK_RPCL;
+            break;
+        case EJ2O_progression_pcrl:
+            compressParams.prog_order = GRK_PCRL;
+            break;
+        case EJ2O_progression_cprl:
+            compressParams.prog_order = GRK_CPRL;
+            break;
     }
 
     grk_stream_params outputStreamParams = {};
