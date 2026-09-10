@@ -74,6 +74,11 @@ public:
     static OFString getLibraryVersionString();
 
     /**
+     * Define codec
+     */
+    void setCodecType(J2K_CodecType codecType);
+
+    /**
      * Define output data format
      */
     void setOutputFormat(J2K_OutputFormat format);
@@ -135,6 +140,9 @@ public:
     void setProgressionOrder(J2K_Progression order);
 
 private:
+    /// JPEG-2000 codec type (default: EJ2CT_jpeg2000)
+    J2K_CodecType CodecType;
+
     /// JPEG-2000 encoder output data format (default: EJ2O_format_j2c)
     J2K_OutputFormat Format;
 

@@ -42,13 +42,6 @@ void jp2kInitialize();
 // освобождение ресурсов JPEG-2000 кодека
 void jp2kDeInitialize();
 
-enum class jp2kEncodeBufferFmt
-{
-    j2k,
-    jp2,
-    htj2k
-};
-
 enum class DataLayout
 {
     Interleaved,  // RGBRGBRGB...
@@ -57,12 +50,13 @@ enum class DataLayout
 
 OFCondition jp2kEncodeBuffer(unsigned int width,
     unsigned int height,
-    uint8_t prec,
+    uint8_t bitsAllocated,
+    uint8_t bitsStored,
     bool sgnd,
-    uint8_t bytesPerSample,
     EP_Interpretation colorModel,
     const std::vector<std::span<const std::byte>>& comps,
-    jp2kEncodeBufferFmt fmt,
+    size_t compShift,
+    J2K_CodecType codecType,
     J2K_Progression progressionOrder,
     /*
         true - reversible (lossless) wavelet transformation, no quantization or code stream truncation
@@ -77,6 +71,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
        size of the raw Pixel Data element)
     */
     double compressionRatio,
+    J2K_OutputFormat fmt,
     std::ostream& output);
 
 /* декомпрессор

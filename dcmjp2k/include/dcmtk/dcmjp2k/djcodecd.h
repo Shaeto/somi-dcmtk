@@ -223,46 +223,6 @@ private:
 
     static Uint8 scanJpegDataForBitDepth(
         const Uint8* data, const Uint32 fragmentLength, int* width = NULL, int* height = NULL, int* num_components = NULL);
-
-    /** converts an RGB or YBR frame with 8 bits/sample from
-     *  color-by-pixel to color-by-plane planar configuration.
-     *  @param imageFrame pointer to image frame, must contain
-     *    at least 3*columns*rows bytes of pixel data.
-     *  @param columns columns
-     *  @param rows rows
-     *  @return EC_Normal if successful, an error code otherwise
-     */
-    static OFCondition createPlanarConfiguration1Byte(Uint8* imageFrame, Uint16 columns, Uint16 rows);
-
-    /** converts an RGB or YBR frame with 16 bits/sample from
-     *  color-by-pixel to color-by-plane planar configuration.
-     *  @param imageFrame pointer to image frame, must contain
-     *    at least 3*columns*rows words of pixel data.
-     *  @param columns columns
-     *  @param rows rows
-     *  @return EC_Normal if successful, an error code otherwise
-     */
-    static OFCondition createPlanarConfiguration1Word(Uint16* imageFrame, Uint16 columns, Uint16 rows);
-
-    /** converts an RGB or YBR frame with 8 bits/sample from
-     *  color-by-plane to color-by-pixel planar configuration.
-     *  @param imageFrame pointer to image frame, must contain
-     *    at least 3*columns*rows bytes of pixel data.
-     *  @param columns columns
-     *  @param rows rows
-     *  @return EC_Normal if successful, an error code otherwise
-     */
-    static OFCondition createPlanarConfiguration0Byte(Uint8* imageFrame, Uint16 columns, Uint16 rows);
-
-    /** converts an RGB or YBR frame with 16 bits/sample from
-     *  color-by-plane to color-by-pixel planar configuration.
-     *  @param imageFrame pointer to image frame, must contain
-     *    at least 3*columns*rows words of pixel data.
-     *  @param columns columns
-     *  @param rows rows
-     *  @return EC_Normal if successful, an error code otherwise
-     */
-    static OFCondition createPlanarConfiguration0Word(Uint16* imageFrame, Uint16 columns, Uint16 rows);
 };
 
 /** codec class for JPEG-2000 lossless only TS decoding
@@ -278,7 +238,7 @@ class DJ2KLosslessDecoder : public DJ2KDecoderBase
 
 /** codec class for JPEG-2000 lossy and lossless TS decoding
  */
-class DJ2KNearLosslessDecoder : public DJ2KDecoderBase
+class DJ2KDecoder : public DJ2KDecoderBase
 {
     /** returns the transfer syntax that this particular codec
      *  is able to encode
@@ -287,9 +247,10 @@ class DJ2KNearLosslessDecoder : public DJ2KDecoderBase
     E_TransferSyntax supportedTransferSyntax() const override;
 };
 
-/** codec class for JPEG-2000 Multicomponent lossless only TS decoding
+
+/** codec class for HTJ2K Lossless Only Compression TS decoding
  */
-class DJPXLosslessDecoder : public DJ2KDecoderBase
+class DHTJ2KLosslessDecoder : public DJ2KDecoderBase
 {
     /** returns the transfer syntax that this particular codec
      *  is able to encode
@@ -298,9 +259,9 @@ class DJPXLosslessDecoder : public DJ2KDecoderBase
     E_TransferSyntax supportedTransferSyntax() const override;
 };
 
-/** codec class for JPEG-2000 Multicomponent lossy and lossless TS decoding
+/** codec class for HTJ2K Lossless Only Compression RPCL TS decoding
  */
-class DJPXNearLosslessDecoder : public DJ2KDecoderBase
+class DHTJ2KLosslessRPCLDecoder : public DJ2KDecoderBase
 {
     /** returns the transfer syntax that this particular codec
      *  is able to encode
@@ -309,31 +270,9 @@ class DJPXNearLosslessDecoder : public DJ2KDecoderBase
     E_TransferSyntax supportedTransferSyntax() const override;
 };
 
-/** codec class for HTJ2K TS decoding
+/** codec class for HTJ2K lossy and lossless TS decoding
  */
 class DHTJ2KDecoder : public DJ2KDecoderBase
-{
-    /** returns the transfer syntax that this particular codec
-     *  is able to encode
-     *  @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/** codec class for HTJ2K Lossless Compression TS decoding
- */
-class DHTJ2KLosslessCompressionDecoder : public DJ2KDecoderBase
-{
-    /** returns the transfer syntax that this particular codec
-     *  is able to encode
-     *  @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/** codec class for HTJ2K Lossless Only TS decoding
- */
-class DHTJ2KLosslessOnlyDecoder : public DJ2KDecoderBase
 {
     /** returns the transfer syntax that this particular codec
      *  is able to encode

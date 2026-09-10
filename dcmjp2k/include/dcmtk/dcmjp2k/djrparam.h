@@ -25,6 +25,7 @@
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/dcmdata/dcpixel.h" /* for class DcmRepresentationParameter */
 #include "dcmtk/dcmjp2k/d2kdefine.h"
+#include "dcmtk/dcmjp2k/dj2kutil.h" /* for enums */
 
 /** representation parameter for JPEG-2000
  */
@@ -34,8 +35,13 @@ public:
     /** constructor
      *  @param compressionRatio compression ratio (0.0 .. 1.0)
      *  @param losslessProcess true if lossless process is requested
+     *  @param progressionMode defines progression order for layer, resolution, component and position
+     *  @param outputFormat defines container type for output codestream
      */
-    DJ2KRepresentationParameter(double compressionRatio, OFBool losslessProcess);
+    DJ2KRepresentationParameter(double compressionRatio = 1.0,
+        OFBool losslessProcess = OFTrue,
+        J2K_Progression progressionMode = EJ2O_progression_def,
+        J2K_OutputFormat outputFormat = EJ2O_format_j2k);
 
     /// copy constructor
     DJ2KRepresentationParameter(const DJ2KRepresentationParameter& arg);
@@ -52,7 +58,7 @@ public:
     /** returns the class name as string.
      *  can be used in operator== as poor man's RTTI replacement.
      */
-    virtual const char* className() const;
+    virtual const char* className() const override;
 
     /** compares an object to another DcmRepresentationParameter.
      *  Implementation must make sure that classes are comparable.
@@ -61,10 +67,10 @@ public:
      */
     virtual OFBool operator==(const DcmRepresentationParameter& arg) const;
 
-    /** returns the desired NEAR parameter
-     *  @return return desired NEAR-Parameter
+    /** returns the desired compression ratio parameter
+     *  @return return desired compression ratio parameter
      */
-    double getcompressionRatio() const
+    double getCompressionRatio() const
     {
         return compressionRatio_;
     }
@@ -77,15 +83,40 @@ public:
         return losslessProcess_;
     }
 
+    /** returns progression order for layer, resolution, component and position
+     *  @return progression order
+     */
+    J2K_Progression getProgressionMode(E_TransferSyntax oxfer) const
+    {
+        if (progressionMode_ != EJ2O_progression_def)
+            return progressionMode_;
+
+        return oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly ? EJ2O_progression_rpcl : EJ2O_progression_lrcp;
+    }
+
+    /** returns container type for output codestream
+     *  @return container type
+     */
+    J2K_OutputFormat getOutputFormat() const
+    {
+        return outputFormat_;
+    }
+
 private:
     /** desired quality parameter
-     *  Default is 0 (lossless compression).
+     *  Default is 1.0 (maximum quality).
      *  Ignored during lossless compression.
      */
     double compressionRatio_;
 
     /// true if lossless process should be used even in lossy transfer syntax
     OFBool losslessProcess_;
+
+    /// defines progression order for layer, resolution, component and position
+    J2K_Progression progressionMode_;
+
+    /// defines container type for output codestream
+    J2K_OutputFormat outputFormat_;
 };
 
 #endif

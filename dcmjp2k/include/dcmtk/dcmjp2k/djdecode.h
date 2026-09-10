@@ -29,12 +29,10 @@
 
 class DJ2KCodecParameter;
 class DJ2KLosslessDecoder;
-class DJ2KNearLosslessDecoder;
-class DJPXLosslessDecoder;
-class DJPXNearLosslessDecoder;
+class DJ2KDecoder;
+class DHTJ2KLosslessDecoder;
+class DHTJ2KLosslessRPCLDecoder;
 class DHTJ2KDecoder;
-class DHTJ2KLosslessCompressionDecoder;
-class DHTJ2KLosslessOnlyDecoder;
 
 /** singleton class that registers decoders for all supported JPEG-2000 processes.
  */
@@ -72,19 +70,13 @@ private:
     static std::unique_ptr<DJ2KLosslessDecoder> losslessdecoder_;
 
     /// pointer to near-lossless decoder
-    static std::unique_ptr<DJ2KNearLosslessDecoder> nearlosslessdecoder_;
+    static std::unique_ptr<DJ2KDecoder> decoder_;
 
-    /// pointer to decoder for lossless JPEG-2000 Multicomponent
-    static std::unique_ptr<DJPXLosslessDecoder> jpx_losslessdecoder_;
+    static std::unique_ptr<DHTJ2KLosslessDecoder> htj2k_losslessdecoder_;
 
-    /// pointer to decoder for lossy JPEG-2000 Multicomponent
-    static std::unique_ptr<DJPXNearLosslessDecoder> jpx_nearlosslessdecoder_;
+    static std::unique_ptr<DHTJ2KLosslessRPCLDecoder> htj2k_losslessrpcldecoder_;
 
     static std::unique_ptr<DHTJ2KDecoder> htj2k_decoder_;
-
-    static std::unique_ptr<DHTJ2KLosslessCompressionDecoder> htj2k_losslessdecoder_;
-
-    static std::unique_ptr<DHTJ2KLosslessOnlyDecoder> htj2k_losslessonlydecoder_;
 };
 
 #endif

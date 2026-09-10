@@ -37,6 +37,7 @@
 
 DiJPEG2000Plugin::DiJPEG2000Plugin() : DiPluginFormat()
 {
+    CodecType = EJ2CT_jpeg2000;
     Format = EJ2O_format_j2k;
     lossyMode = OFFalse;
     trueLosslessMode = OFFalse;
@@ -58,6 +59,11 @@ DiJPEG2000Plugin::~DiJPEG2000Plugin()
 /*------------------*
  *  implementation  *
  *------------------*/
+
+void DiJPEG2000Plugin::setCodecType(J2K_CodecType codecType)
+{
+    CodecType = codecType;
+}
 
 void DiJPEG2000Plugin::setOutputFormat(J2K_OutputFormat format)
 {
@@ -114,9 +120,7 @@ void DiJPEG2000Plugin::setProgressionOrder(J2K_Progression order)
  * with all grayscale transformations, rotation, scaling etc. applied.
  */
 
-int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
-    STD_NAMESPACE ostream& stream,
-    const unsigned long frame) const
+int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const
 {
     int result = 0;
     if (dimage == nullptr || stream.bad())
@@ -124,17 +128,24 @@ int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
 
     /* determine image parameters */
     int depth = dimage->getBits();
-    int out_depth = (depth > 8) ? 16 : 8;
     if (force8BitMode)
-        out_depth = 8;
+        depth = 8;
+    if ((depth < 1) || (depth > 16))
+    {
+        DCMJP2K_WARN("cannot compress image with " << depth << " bits/sample");
+        return 0;
+    }
+
+    const DiPixel* dinter = dimage->getInterData();
+    if (dinter == NULL)
+        return 0;
+
+    int samplesPerPixel = dinter->getPlanes();
     EP_Interpretation colorModel = dimage->getInternalColorModel();
-    int samplesPerPixel = 3;
-    if ((colorModel == EPI_Monochrome1) || (colorModel == EPI_Monochrome2))
-        samplesPerPixel = 1;
 
     /* create bitmap with 8 or 16 bits per sample */
-    size_t data_size = dimage->getOutputDataSize(out_depth);
-    const void* data = dimage->getOutputData(frame, out_depth, 1 /*planar*/);
+    size_t data_size = dimage->getOutputDataSize(depth);
+    const void* data = dimage->getOutputData(frame, depth, 1 /*planar*/);
     if (data == NULL)
     {
         DCMJP2K_WARN("cannot access pixel data, JPEG-2000 export failed.");
@@ -142,41 +153,38 @@ int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
     }
     if (data != nullptr)
     {
-        EP_Representation representation = dimage->getInterData()->getRepresentation();
-        bool out_sgnd = representation == EPR_Sint8 || representation == EPR_Sint16 || representation == EPR_Sint32;
+        uint8_t bytesPerSample;
+        if (depth <= 8)
+            bytesPerSample = 1;
+        else if (depth <= 16)
+            bytesPerSample = 2;
+        else
+            bytesPerSample = 4;
+
+        // getOutputData всегд выдает беззнаковые числа
+        bool sgnd = false;
 
         std::vector<std::span<const std::byte>> planes;
         uint64_t plane_size = data_size / samplesPerPixel;
+        unsigned int planeShift = 1;
         for (auto p = 0; p < samplesPerPixel; ++p)
         {
             planes.emplace_back(reinterpret_cast<const std::byte*>(dimage->getOutputPlane(p)), plane_size);
         }
 
-        somi::jp2kEncodeBufferFmt fmt = somi::jp2kEncodeBufferFmt::jp2;
-        switch (Format)
-        {
-            case EJ2O_format_j2k:
-                fmt = somi::jp2kEncodeBufferFmt::j2k;
-                break;
-            case EJ2O_format_jp2:
-                fmt = somi::jp2kEncodeBufferFmt::jp2;
-                break;
-            case EJ2O_format_htj2k:
-                fmt = somi::jp2kEncodeBufferFmt::htj2k;
-                break;
-        }
-
         if (somi::jp2kEncodeBuffer(dimage->getColumns(),
                 dimage->getRows(),
-                out_depth,
-                out_sgnd,
-                out_depth > 8 ? 2 : 1,
+                bytesPerSample * 8,
+                depth,
+                sgnd,
                 colorModel,
                 planes,
-                fmt,
+                planeShift,
+                CodecType,
                 progressionOrder,
                 !lossyMode,
                 compressionRatio,
+                Format,
                 stream)
                 .good())
         {
@@ -190,10 +198,114 @@ int DiJPEG2000Plugin::compressJPEG2000Rendered(DiImage* dimage,
     return result;
 }
 
-int DiJPEG2000Plugin::compressJPEG2000Lossless(
-    DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const
+/* This function creates a JPEG-2000 file with the original DICOM pixel data,
+ * without applying any grayscale transformation. This is the same algorithm
+ * that is also applied by DCMTK's JPEG-2000 encoder.
+ */
+int DiJPEG2000Plugin::compressJPEG2000Lossless(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const
 {
-    return 0;
+    if (dimage == NULL)
+        return 0;
+
+    // access essential image parameters
+    int width = dimage->getColumns();
+    int height = dimage->getRows();
+    int depth = dimage->getBits();
+    if ((depth < 1) || (depth > 16))
+    {
+        DCMJP2K_WARN("cannot compress image with " << depth << " bits/sample");
+        return 0;
+    }
+
+    const DiPixel* dinter = dimage->getInterData();
+    if (dinter == nullptr)
+        return 0;
+
+    int samplesPerPixel = dinter->getPlanes();
+    EP_Interpretation colorModel = dimage->getInternalColorModel();
+
+    // get pointer to internal raw representation of image data
+    const void* draw = dinter->getData();
+    if (draw == nullptr)
+        return 0;
+
+    EP_Representation representation = dinter->getRepresentation();
+    uint8_t bytesPerSample;
+    bool sgnd;
+    switch (representation)
+    {
+        case EPR_Sint8:
+            bytesPerSample = 1;
+            sgnd = true;
+            break;
+        case EPR_Sint16:
+            bytesPerSample = 2;
+            sgnd = true;
+            break;
+        case EPR_Uint8:
+            bytesPerSample = 1;
+            sgnd = false;
+            break;
+        case EPR_Uint16:
+            bytesPerSample = 2;
+            sgnd = false;
+            break;
+        case EPR_Sint32:
+            bytesPerSample = 4;
+            sgnd = true;
+            break;
+        case EPR_Uint32:
+            bytesPerSample = 4;
+            sgnd = false;
+            break;
+    }
+
+    std::vector<std::span<const std::byte>> planes;
+    uint64_t plane_size = width * height * bytesPerSample;
+    unsigned int planeShift = 1;
+
+    if (samplesPerPixel > 1)
+    {
+        // for multi-component images, dinter->getData() returns a pointer to an array
+        // of pointers pointing to the real plane data
+        const void* const* draw_array = OFstatic_cast(const void* const*, draw);
+
+        for (auto p = 0; p < samplesPerPixel; ++p)
+        {
+            planes.emplace_back(reinterpret_cast<const std::byte*>(draw_array[p]) + frame * plane_size, plane_size);
+        }
+    }
+    else
+    {
+        planes.emplace_back(reinterpret_cast<const std::byte*>(draw) + frame * plane_size, plane_size);
+    }
+
+    int result = 0;
+
+    if (somi::jp2kEncodeBuffer(width,
+            height,
+            bytesPerSample * 8,
+            depth,
+            sgnd,
+            colorModel,
+            planes,
+            planeShift,
+            CodecType,
+            progressionOrder,
+            !lossyMode,
+            compressionRatio,
+            Format,
+            stream)
+            .good())
+    {
+        /* All done. */
+        result = 1;
+    }
+
+    /* delete pixel data */
+    dimage->deleteOutputData();
+
+    return result;
 }
 
 int DiJPEG2000Plugin::write(DiImage* dimage, STD_NAMESPACE ostream& stream, const unsigned long frame) const

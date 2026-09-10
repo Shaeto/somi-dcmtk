@@ -23,10 +23,12 @@
 #include "dcmtk/dcmjp2k/djrparam.h"
 #include "dcmtk/ofstd/ofstd.h"
 
-DJ2KRepresentationParameter::DJ2KRepresentationParameter(double compressRate, OFBool losslessProcess)
+DJ2KRepresentationParameter::DJ2KRepresentationParameter(double compressRate, OFBool losslessProcess, J2K_Progression progressionMode, J2K_OutputFormat outputFormat)
 : DcmRepresentationParameter()
 , compressionRatio_(compressRate)
 , losslessProcess_(losslessProcess)
+, progressionMode_(progressionMode)
+, outputFormat_(outputFormat)
 {
 }
 
@@ -34,6 +36,8 @@ DJ2KRepresentationParameter::DJ2KRepresentationParameter(const DJ2KRepresentatio
 : DcmRepresentationParameter(arg)
 , compressionRatio_(arg.compressionRatio_)
 , losslessProcess_(arg.losslessProcess_)
+, progressionMode_(arg.progressionMode_)
+, outputFormat_(arg.outputFormat_)
 {
 }
 

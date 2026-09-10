@@ -38,15 +38,13 @@ public:
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
      *  @param planarConfiguration       flag describing how planar configuration of decompressed color images should be handled
      *  @param ignoreOffsetTable         flag indicating whether to ignore the offset table when decompressing multiframe images
-     *  @param progressionMode           flag describing progression order for layer, resolution, component and position
      */
     DJ2KCodecParameter(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
         OFBool convertToSC = OFFalse,
         J2K_PlanarConfiguration planarConfiguration = EJ2KPC_restore,
-        OFBool ignoreOffsetTable = OFFalse,
-        J2K_Progression progressionMode = EJ2O_progression_def);
+        OFBool ignoreOffsetTable = OFFalse);
 
     /** constructor, for use with decoders. Initializes all encoder options to defaults.
      *  @param uidCreation               mode for SOP Instance UID creation (used both for encoding and decoding)
@@ -72,7 +70,7 @@ public:
     /** returns the class name as string.
      *  can be used as poor man's RTTI replacement.
      */
-    virtual const char* className() const;
+    virtual const char* className() const override;
 
     /** returns secondary capture conversion flag
      *  @return secondary capture conversion flag

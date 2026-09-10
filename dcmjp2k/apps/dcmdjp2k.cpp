@@ -212,10 +212,7 @@ int main(int argc, char* argv[])
         if (cmd.findOption("--read-dataset"))
         {
             opt_readMode = ERM_dataset;
-
-            // This transfer syntax works as long as the content of encapsulated pixel
-            // sequences is some kind of JPEG-2000 bitstream. hmm?
-            opt_ixfer = EXS_JPEGLSLossless;
+            opt_ixfer = EXS_JPEG2000;
         }
         cmd.endOptionBlock();
 

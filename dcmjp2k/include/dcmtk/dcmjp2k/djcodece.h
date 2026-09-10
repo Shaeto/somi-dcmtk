@@ -189,7 +189,7 @@ private:
      */
     virtual E_TransferSyntax supportedTransferSyntax() const = 0;
 
-    /** lossless encoder that moves Overlays to (60xx,3000) and only
+    /** JPEG-2000 encoder that moves Overlays to (60xx,3000) and only
      *  compresses the stored bits of the pixel cell.
      *  @param pixelData pointer to the uncompressed image data in OW format
      *    and local byte order
@@ -198,11 +198,11 @@ private:
      *  @param djrp representation parameter
      *  @param pixSeq pixel sequence to write to
      *  @param djcp codec parameter
+     *  @param losslessProcess use reversible mathematical transformations (lossless)
      *  @param compressionRatio compression ratio returned upon success
-     *  @param nearLosslessDeviation maximum deviation for near-lossless encoding
      *  @return EC_Normal if successful, an error code otherwise.
      */
-    OFCondition waveletEncode(const Uint16* pixelData,
+    OFCondition jpeg2000Encode(const Uint16* pixelData,
         const Uint32 length,
         DcmItem* dataset,
         const DJ2KRepresentationParameter* djrp,
@@ -237,7 +237,7 @@ private:
      */
     OFCondition updateDerivationDescription(DcmItem* dataset, const DJ2KRepresentationParameter* djrp, double ratio) const;
 
-    /** perform the lossless cooked compression of a single frame
+    /** perform the JPEG-2000 compression of a single frame
      *  @param pixelSequence object in which the compressed frame is stored
      *  @param dimage DicomImage instance used to process frame
      *  @param photometricInterpretation photometric interpretation of the DICOM dataset
@@ -245,20 +245,20 @@ private:
      *  @param compressedSize size of compressed frame returned in this parameter
      *  @param djcp parameters for the codec
      *  @param frame frame index
-     *  @param nearLosslessDeviation maximum deviation for near-lossless encoding
+     *  @param losslessProcess use reversible mathematical transformations (lossless)
+     *  @param compressionRatio compression ratio (0.0 .. 1.0) for lossy process
      *  @return EC_Normal if successful, an error code otherwise
      */
     OFCondition compressFrame(DcmPixelSequence* pixelSequence,
         DicomImage* dimage,
-        Uint16 imagePlanarConfiguration,
         DcmOffsetList& offsetList,
         unsigned long& compressedSize,
         const DJ2KCodecParameter* djcp,
+        const DJ2KRepresentationParameter* djrp,
         Uint32 frame,
         OFBool losslessProcess,
         double compressionRatio) const;
 };
-
 
 /** codec class for JPEG-2000 lossless only TS encoding
  */
@@ -273,29 +273,7 @@ class DJ2KLosslessEncoder : public DJ2KEncoderBase
 
 /** codec class for JPEG-2000 lossy and lossless TS encoding
  */
-class DJ2KNearLosslessEncoder : public DJ2KEncoderBase
-{
-    /** returns the transfer syntax that this particular codec
-     *  is able to encode
-     *  @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/** codec class for JPEG-2000 Multicomponent lossy and lossless TS encoding
- */
-class DJPXNearLosslessEncoder : public DJ2KEncoderBase
-{
-    /** returns the transfer syntax that this particular codec
-     *  is able to encode
-     *  @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/** codec class for JPEG-2000 Multicomponent lossless only TS encoding
- */
-class DJPXLosslessEncoder : public DJ2KEncoderBase
+class DJ2KEncoder : public DJ2KEncoderBase
 {
     /** returns the transfer syntax that this particular codec
      *  is able to encode
@@ -305,35 +283,35 @@ class DJPXLosslessEncoder : public DJ2KEncoderBase
 };
 
 /**
- * codec class for HTJ2K TS encoding
+ * codec class for HTJ2K Lossless Only Compression TS encoding
+ */
+class DHTJ2KLosslessEncoder : public DJ2KEncoderBase
+{
+    /**
+     * returns the transfer syntax that this particular codec
+     * is able to encode
+     * @return supported transfer syntax
+     */
+    E_TransferSyntax supportedTransferSyntax() const override;
+};
+
+/**
+ * codec class for HTJ2K Lossless Only Compression RPCL TS encoding
+ */
+class DHTJ2KLosslessRPCLEncoder : public DJ2KEncoderBase
+{
+    /**
+     * returns the transfer syntax that this particular codec
+     * is able to encode
+     * @return supported transfer syntax
+     */
+    E_TransferSyntax supportedTransferSyntax() const override;
+};
+
+/**
+ * codec class for HTJ2K Lossless and Lossy Compression TS encoding
  */
 class DHTJ2KEncoder : public DJ2KEncoderBase
-{
-    /**
-     * returns the transfer syntax that this particular codec
-     * is able to encode
-     * @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/**
- * codec class for HTJ2K Lossless Only TS encoding
- */
-class DHTJ2KLosslessOnlyEncoder : public DJ2KEncoderBase
-{
-    /**
-     * returns the transfer syntax that this particular codec
-     * is able to encode
-     * @return supported transfer syntax
-     */
-    E_TransferSyntax supportedTransferSyntax() const override;
-};
-
-/**
- * codec class for HTJ2K Lossless Compression TS encoding
- */
-class DHTJ2KLosslessCompressionEncoder : public DJ2KEncoderBase
 {
     /**
      * returns the transfer syntax that this particular codec

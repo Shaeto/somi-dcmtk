@@ -40,39 +40,30 @@
 #include "dcpixistream.h"
 #include "jp2kengine.h"
 
+
 E_TransferSyntax DJ2KLosslessDecoder::supportedTransferSyntax() const
 {
     return EXS_JPEG2000LosslessOnly;
 }
 
-E_TransferSyntax DJ2KNearLosslessDecoder::supportedTransferSyntax() const
+E_TransferSyntax DJ2KDecoder::supportedTransferSyntax() const
 {
     return EXS_JPEG2000;
 }
 
-E_TransferSyntax DJPXLosslessDecoder::supportedTransferSyntax() const
+E_TransferSyntax DHTJ2KLosslessDecoder::supportedTransferSyntax() const
 {
-    return EXS_JPEG2000MulticomponentLosslessOnly;
+    return EXS_HighThroughputJPEG2000LosslessOnly;
 }
 
-E_TransferSyntax DJPXNearLosslessDecoder::supportedTransferSyntax() const
+E_TransferSyntax DHTJ2KLosslessRPCLDecoder::supportedTransferSyntax() const
 {
-    return EXS_JPEG2000Multicomponent;
+    return EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly;
 }
 
 E_TransferSyntax DHTJ2KDecoder::supportedTransferSyntax() const
 {
     return EXS_HighThroughputJPEG2000;
-}
-
-E_TransferSyntax DHTJ2KLosslessCompressionDecoder::supportedTransferSyntax() const
-{
-    return EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly;
-}
-
-E_TransferSyntax DHTJ2KLosslessOnlyDecoder::supportedTransferSyntax() const
-{
-    return EXS_HighThroughputJPEG2000LosslessOnly;
 }
 
 // --------------------------------------------------------------------------
@@ -93,7 +84,6 @@ OFBool DJ2KDecoderBase::canChangeCoding(const E_TransferSyntax oldRepType, const
     DcmXfer newRep(newRepType);
     if (newRep.usesNativeFormat()
         && ((oldRepType == EXS_JPEG2000LosslessOnly) || (oldRepType == EXS_JPEG2000)
-            || (oldRepType == EXS_JPEG2000MulticomponentLosslessOnly) || (oldRepType == EXS_JPEG2000Multicomponent)
             || (oldRepType == EXS_HighThroughputJPEG2000)
             || (oldRepType == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly)
             || (oldRepType == EXS_HighThroughputJPEG2000LosslessOnly)))
@@ -432,7 +422,7 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
         }
 
         // decompression is complete, finally adjust byte order if necessary
-        if (bytesPerSample == 2)  // we're writing bytes into words
+        if (bytesPerSample == 1)  // we're writing bytes into words
         {
             result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, pixeldata, totalSize, sizeof(Uint16));
             if (result.bad())
@@ -463,9 +453,12 @@ OFCondition DJ2KDecoderBase::decode(const DcmRepresentationParameter* fromRepPar
     result = ((DcmItem*) dataset)->putAndInsertOFStringArray(DCM_PhotometricInterpretation, imagePhotometricInterpretation);
     if (result.bad())
         return result;
-    result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
-    if (result.bad())
-        return result;
+    if (imageSamplesPerPixel > 1)
+    {
+        result = ((DcmItem*) dataset)->putAndInsertUint16(DCM_PlanarConfiguration, imagePlanarConfiguration);
+        if (result.bad())
+            return result;
+    }
 
     // Number of Frames might have changed in case the previous value was wrong
     if (numberOfFramesPresent || (imageFrames > 1))
@@ -908,125 +901,4 @@ Uint8 DJ2KDecoderBase::scanJpegDataForBitDepth(
         }
     }  // while
     return 0;  // no SIZ marker found
-}
-
-OFCondition DJ2KDecoderBase::createPlanarConfiguration1Byte(Uint8* imageFrame, Uint16 columns, Uint16 rows)
-{
-    if (imageFrame == NULL)
-        return EC_IllegalCall;
-
-    unsigned long numPixels = columns * rows;
-    if (numPixels == 0)
-        return EC_IllegalCall;
-
-    Uint8* buf = new Uint8[3 * numPixels + 3];
-    if (buf)
-    {
-        memcpy(buf, imageFrame, (size_t) (3 * numPixels));
-        Uint8* s = buf;                           // source
-        Uint8* r = imageFrame;                    // red plane
-        Uint8* g = imageFrame + numPixels;        // green plane
-        Uint8* b = imageFrame + (2 * numPixels);  // blue plane
-        for (unsigned long i = numPixels; i; i--)
-        {
-            *r++ = *s++;
-            *g++ = *s++;
-            *b++ = *s++;
-        }
-        delete[] buf;
-    }
-    else
-        return EC_MemoryExhausted;
-    return EC_Normal;
-}
-
-
-OFCondition DJ2KDecoderBase::createPlanarConfiguration1Word(Uint16* imageFrame, Uint16 columns, Uint16 rows)
-{
-    if (imageFrame == NULL)
-        return EC_IllegalCall;
-
-    unsigned long numPixels = columns * rows;
-    if (numPixels == 0)
-        return EC_IllegalCall;
-
-    Uint16* buf = new Uint16[3 * numPixels + 3];
-    if (buf)
-    {
-        memcpy(buf, imageFrame, (size_t) (3 * numPixels * sizeof(Uint16)));
-        Uint16* s = buf;                           // source
-        Uint16* r = imageFrame;                    // red plane
-        Uint16* g = imageFrame + numPixels;        // green plane
-        Uint16* b = imageFrame + (2 * numPixels);  // blue plane
-        for (unsigned long i = numPixels; i; i--)
-        {
-            *r++ = *s++;
-            *g++ = *s++;
-            *b++ = *s++;
-        }
-        delete[] buf;
-    }
-    else
-        return EC_MemoryExhausted;
-    return EC_Normal;
-}
-
-OFCondition DJ2KDecoderBase::createPlanarConfiguration0Byte(Uint8* imageFrame, Uint16 columns, Uint16 rows)
-{
-    if (imageFrame == NULL)
-        return EC_IllegalCall;
-
-    unsigned long numPixels = columns * rows;
-    if (numPixels == 0)
-        return EC_IllegalCall;
-
-    Uint8* buf = new Uint8[3 * numPixels + 3];
-    if (buf)
-    {
-        memcpy(buf, imageFrame, (size_t) (3 * numPixels));
-        Uint8* t = imageFrame;             // target
-        Uint8* r = buf;                    // red plane
-        Uint8* g = buf + numPixels;        // green plane
-        Uint8* b = buf + (2 * numPixels);  // blue plane
-        for (unsigned long i = numPixels; i; i--)
-        {
-            *t++ = *r++;
-            *t++ = *g++;
-            *t++ = *b++;
-        }
-        delete[] buf;
-    }
-    else
-        return EC_MemoryExhausted;
-    return EC_Normal;
-}
-
-OFCondition DJ2KDecoderBase::createPlanarConfiguration0Word(Uint16* imageFrame, Uint16 columns, Uint16 rows)
-{
-    if (imageFrame == NULL)
-        return EC_IllegalCall;
-
-    unsigned long numPixels = columns * rows;
-    if (numPixels == 0)
-        return EC_IllegalCall;
-
-    Uint16* buf = new Uint16[3 * numPixels + 3];
-    if (buf)
-    {
-        memcpy(buf, imageFrame, (size_t) (3 * numPixels * sizeof(Uint16)));
-        Uint16* t = imageFrame;             // target
-        Uint16* r = buf;                    // red plane
-        Uint16* g = buf + numPixels;        // green plane
-        Uint16* b = buf + (2 * numPixels);  // blue plane
-        for (unsigned long i = numPixels; i; i--)
-        {
-            *t++ = *r++;
-            *t++ = *g++;
-            *t++ = *b++;
-        }
-        delete[] buf;
-    }
-    else
-        return EC_MemoryExhausted;
-    return EC_Normal;
 }

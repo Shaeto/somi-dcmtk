@@ -101,6 +101,17 @@ enum J2K_CompressionBitDepth
     EJ2KBD_force
 };
 
+/** describes JPEG 2000 codec type
+ */
+enum J2K_CodecType
+{
+    // JPEG 2000 (Part 1)
+    EJ2CT_jpeg2000,
+
+    /// HTJ2K, Part 15
+    EJ2CT_htj2k
+};
+
 /** describes how the encoder build
  * progression order for layer, resolution, component and position
  */
@@ -135,9 +146,6 @@ enum J2K_OutputFormat
 
     /// JP2
     EJ2O_format_jp2,
-
-    /// HTJ2K
-    EJ2O_format_htj2k
 };
 
 // CONDITION CONSTANTS

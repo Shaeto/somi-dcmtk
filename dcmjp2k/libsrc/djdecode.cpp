@@ -32,12 +32,10 @@
 OFBool DJ2KDecoderRegistration::registered_ = OFFalse;
 std::unique_ptr<DJ2KCodecParameter> DJ2KDecoderRegistration::cp_;
 std::unique_ptr<DJ2KLosslessDecoder> DJ2KDecoderRegistration::losslessdecoder_;
-std::unique_ptr<DJ2KNearLosslessDecoder> DJ2KDecoderRegistration::nearlosslessdecoder_;
-std::unique_ptr<DJPXLosslessDecoder> DJ2KDecoderRegistration::jpx_losslessdecoder_;
-std::unique_ptr<DJPXNearLosslessDecoder> DJ2KDecoderRegistration::jpx_nearlosslessdecoder_;
+std::unique_ptr<DJ2KDecoder> DJ2KDecoderRegistration::decoder_;
+std::unique_ptr<DHTJ2KLosslessDecoder> DJ2KDecoderRegistration::htj2k_losslessdecoder_;
+std::unique_ptr<DHTJ2KLosslessRPCLDecoder> DJ2KDecoderRegistration::htj2k_losslessrpcldecoder_;
 std::unique_ptr<DHTJ2KDecoder> DJ2KDecoderRegistration::htj2k_decoder_;
-std::unique_ptr<DHTJ2KLosslessCompressionDecoder> DJ2KDecoderRegistration::htj2k_losslessdecoder_;
-std::unique_ptr<DHTJ2KLosslessOnlyDecoder> DJ2KDecoderRegistration::htj2k_losslessonlydecoder_;
 
 void DJ2KDecoderRegistration::registerCodecs(
     J2K_UIDCreation uidcreation, J2K_PlanarConfiguration planarconfig, OFBool ignoreOffsetTable)
@@ -55,23 +53,17 @@ void DJ2KDecoderRegistration::registerCodecs(
             losslessdecoder_ = std::make_unique<DJ2KLosslessDecoder>();
             DcmCodecList::registerCodec(losslessdecoder_.get(), NULL, cp_.get());
 
-            nearlosslessdecoder_ = std::make_unique<DJ2KNearLosslessDecoder>();
-            DcmCodecList::registerCodec(nearlosslessdecoder_.get(), NULL, cp_.get());
-
-            jpx_losslessdecoder_ = std::make_unique<DJPXLosslessDecoder>();
-            DcmCodecList::registerCodec(jpx_losslessdecoder_.get(), NULL, cp_.get());
-
-            jpx_nearlosslessdecoder_ = std::make_unique<DJPXNearLosslessDecoder>();
-            DcmCodecList::registerCodec(jpx_nearlosslessdecoder_.get(), NULL, cp_.get());
+            decoder_ = std::make_unique<DJ2KDecoder>();
+            DcmCodecList::registerCodec(decoder_.get(), NULL, cp_.get());
 
             htj2k_decoder_ = std::make_unique<DHTJ2KDecoder>();
             DcmCodecList::registerCodec(htj2k_decoder_.get(), NULL, cp_.get());
 
-            htj2k_losslessdecoder_ = std::make_unique<DHTJ2KLosslessCompressionDecoder>();
+            htj2k_losslessdecoder_ = std::make_unique<DHTJ2KLosslessDecoder>();
             DcmCodecList::registerCodec(htj2k_losslessdecoder_.get(), NULL, cp_.get());
 
-            htj2k_losslessonlydecoder_ = std::make_unique<DHTJ2KLosslessOnlyDecoder>();
-            DcmCodecList::registerCodec(htj2k_losslessonlydecoder_.get(), NULL, cp_.get());
+            htj2k_losslessrpcldecoder_ = std::make_unique<DHTJ2KLosslessRPCLDecoder>();
+            DcmCodecList::registerCodec(htj2k_losslessrpcldecoder_.get(), NULL, cp_.get());
 
             registered_ = OFTrue;
         }
@@ -86,20 +78,16 @@ void DJ2KDecoderRegistration::cleanup()
     if (registered_)
     {
         DcmCodecList::deregisterCodec(losslessdecoder_.get());
-        DcmCodecList::deregisterCodec(nearlosslessdecoder_.get());
-        DcmCodecList::deregisterCodec(jpx_losslessdecoder_.get());
-        DcmCodecList::deregisterCodec(jpx_nearlosslessdecoder_.get());
+        DcmCodecList::deregisterCodec(decoder_.get());
         DcmCodecList::deregisterCodec(htj2k_decoder_.get());
         DcmCodecList::deregisterCodec(htj2k_losslessdecoder_.get());
-        DcmCodecList::deregisterCodec(htj2k_losslessonlydecoder_.get());
+        DcmCodecList::deregisterCodec(htj2k_losslessrpcldecoder_.get());
 
         losslessdecoder_.reset();
-        nearlosslessdecoder_.reset();
-        jpx_losslessdecoder_.reset();
-        jpx_nearlosslessdecoder_.reset();
-        htj2k_decoder_.reset();
+        decoder_.reset();
         htj2k_losslessdecoder_.reset();
-        htj2k_losslessonlydecoder_.reset();
+        htj2k_losslessrpcldecoder_.reset();
+        htj2k_decoder_.reset();
         cp_.reset();
         somi::jp2kDeInitialize();
         registered_ = OFFalse;

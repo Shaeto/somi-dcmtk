@@ -152,10 +152,10 @@ template<typename T>
 concept ValidIntegerOutput = std::integral<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4);
 
 /**
- * @brief объединения компонентов gtk_image в результирующий буфер
+ * @brief заполнение компонента gtk_image из входного буфера
  */
 template<typename I, ValidIntegerOutput O>
-void fill_grk_component(grk_image_comp& comp, std::span<const I> inpData)
+void fill_grk_component(grk_image_comp& comp, std::span<const I> inpData, size_t inpStride)
 {
     if (comp.data == nullptr)
     {
@@ -176,12 +176,13 @@ void fill_grk_component(grk_image_comp& comp, std::span<const I> inpData)
 
     for (size_t y = 0; y < height; ++y)
     {
-        const I* rowSrc = inpData.data() + y * width;
+        const I* rowSrc = inpData.data() + y * width * inpStride;
         O* rowDst = dstBase + static_cast<size_t>(y) * stride;
 
         for (size_t x = 0; x < width; ++x)
         {
-            rowDst[x] = static_cast<O>(rowSrc[x]);
+            rowDst[x] = static_cast<O>(*rowSrc);
+            rowSrc += inpStride;
         }
     }
 }
@@ -221,18 +222,21 @@ void configure_grok_dicom_quality(grk_cparameters& parameters, double quality)
 // компрессия данных картинки в JPEG-2000
 OFCondition jp2kEncodeBuffer(unsigned int width,
     unsigned int height,
-    uint8_t prec,
+    uint8_t bitsAllocated,
+    uint8_t bitsStored,
     bool sgnd,
-    uint8_t bytesPerSample,
     EP_Interpretation colorModel,
     const std::vector<std::span<const std::byte>>& comps,
-    jp2kEncodeBufferFmt fmt,
+    size_t compShift,
+    J2K_CodecType codecType,
     J2K_Progression progressionOrder,
     bool losslessProcess,
     double compressionRatio,
+    J2K_OutputFormat fmt,
     std::ostream& output)
 {
-    if (bytesPerSample < 1 || bytesPerSample > 2 || comps.empty())
+    uint8_t bytesPerSample = bitsAllocated / 8;
+    if ((bytesPerSample != 1 && bytesPerSample != 2 && bytesPerSample != 4) || comps.empty())
         return EC_J2KUnsupportedBitDepth;
 
     // поддерживаем RGB, YBR_FULL, MONOCHROME1/2 и PALETTE_COLOR (только lossless)
@@ -254,7 +258,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
         c->h = height;
         c->dx = 1;
         c->dy = 1;
-        c->prec = prec;
+        c->prec = bitsStored;
         c->sgnd = sgnd;
         c->data_type = input_data_type;
     }
@@ -286,20 +290,35 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
             if (bytesPerSample == 1)
             {
                 if (sgnd)
-                    fill_grk_component<int8_t, int32_t>(
-                        comp, std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()));
+                    fill_grk_component<int8_t, int32_t>(comp,
+                        std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()),
+                        compShift);
                 else
-                    fill_grk_component<uint8_t, int32_t>(
-                        comp, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()));
+                    fill_grk_component<uint8_t, int32_t>(comp,
+                        std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()),
+                        compShift);
+            }
+            else if (bytesPerSample == 2)
+            {
+                if (sgnd)
+                    fill_grk_component<int16_t, int32_t>(comp,
+                        std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2),
+                        compShift);
+                else
+                    fill_grk_component<uint16_t, int32_t>(comp,
+                        std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2),
+                        compShift);
             }
             else
             {
                 if (sgnd)
-                    fill_grk_component<int16_t, int32_t>(
-                        comp, std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2));
+                    fill_grk_component<int32_t, int32_t>(comp,
+                        std::span<const int32_t>(reinterpret_cast<const int32_t*>(comps[c].data()), comps[c].size() / 4),
+                        compShift);
                 else
-                    fill_grk_component<uint16_t, int32_t>(comp,
-                        std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2));
+                    fill_grk_component<uint32_t, int32_t>(comp,
+                        std::span<const uint32_t>(reinterpret_cast<const uint32_t*>(comps[c].data()), comps[c].size() / 4),
+                        compShift);
             }
         }
     }
@@ -312,20 +331,27 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     grk_cparameters compressParams;
     grk_compress_set_default_params(&compressParams);
 
+    // используем MTC для всех типов много-компонентных кроме YCC и монохромных
+    if (numComps >= 3 && colourSpace != GRK_CLRSPC_GRAY && colourSpace != GRK_CLRSPC_SYCC)
+    {
+        compressParams.mct = 1;
+    }
+
     switch (fmt)
     {
-        case jp2kEncodeBufferFmt::j2k:
+        case EJ2O_format_j2k:
             compressParams.cod_format = GRK_FMT_J2K;
             break;
-        case jp2kEncodeBufferFmt::jp2:
+        case EJ2O_format_jp2:
             compressParams.cod_format = GRK_FMT_JP2;
             break;
-        case jp2kEncodeBufferFmt::htj2k:
-            compressParams.cod_format = GRK_FMT_JP2;
-            compressParams.cblk_sty = GRK_CBLKSTY_HT_ONLY;
-            compressParams.numgbits = 1;
-            compressParams.rsiz |= GRK_JPH_RSIZ_FLAG;
-            break;
+    }
+
+    if (codecType == EJ2CT_htj2k)
+    {
+        compressParams.cblk_sty = GRK_CBLKSTY_HT_ONLY;
+        compressParams.numgbits = 1;
+        compressParams.rsiz |= GRK_JPH_RSIZ_FLAG;
     }
 
     // Enable irreversible (lossy) or reversible (lossless) compression
@@ -345,7 +371,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     switch (progressionOrder)
     {
         case EJ2O_progression_def:
-            compressParams.prog_order = fmt == jp2kEncodeBufferFmt::htj2k ? GRK_RPCL : GRK_LRCP;
+            compressParams.prog_order = GRK_LRCP;
             break;
         case EJ2O_progression_lrcp:
             compressParams.prog_order = GRK_LRCP;
@@ -555,7 +581,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         case EPI_Monochrome2:
             // это модели должны содержать только 1 канал
             if (numComps != 1)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = colorModel;
             break;
         case EPI_PaletteColor:
@@ -569,49 +595,49 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
                 outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
             }
             else
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             break;
         case EPI_RGB:
             // проверять headerInfo.mct ?
             if (numComps != 3)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = EPI_RGB;
             break;
         case EPI_ARGB:
             if (numComps != 4)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = EPI_ARGB;
             break;
         case EPI_CMYK:
             if (numComps != 4)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = EPI_CMYK;
             break;
         case EPI_YBR_Full:
         case EPI_YBR_RCT:
             // поток irreversible качества а исходная модель указывает на reversible
             if (headerInfo.irreversible)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             if (numComps != 3)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
             break;
         case EPI_YBR_ICT:
             if (numComps != 3)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
             break;
         case EPI_YBR_Full_422:
         case EPI_YBR_Partial_422:
             // скорее всего ошибка предыдущего кодировщика
             if (numComps != 3)
-                return EC_J2KImageDataMismatch;
+                return EC_J2KUnsupportedImageType;
             // надо бы еще проверить dx/dy второй и третьей компоненты ?
             outpColorModel = headerInfo.mct ? EPI_RGB : EPI_YBR_Full;
             break;
         default:
             // пока считаем это ошибкой, в теории можно привести к RGB/Monochrome
-            return EC_J2KImageDataMismatch;
+            return EC_J2KUnsupportedImageType;
     }
 
     std::span<std::byte> outBuffer;

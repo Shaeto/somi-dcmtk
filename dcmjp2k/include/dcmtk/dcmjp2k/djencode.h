@@ -31,12 +31,10 @@
 
 class DJ2KCodecParameter;
 class DJ2KLosslessEncoder;
-class DJ2KNearLosslessEncoder;
-class DJPXLosslessEncoder;
-class DJPXNearLosslessEncoder;
+class DJ2KEncoder;
+class DHTJ2KLosslessEncoder;
+class DHTJ2KLosslessRPCLEncoder;
 class DHTJ2KEncoder;
-class DHTJ2KLosslessCompressionEncoder;
-class DHTJ2KLosslessOnlyEncoder;
 
 /** singleton class that registers encoders for all supported JPEG-2000 processes.
  */
@@ -55,8 +53,7 @@ public:
     static void registerCodecs(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
-        OFBool convertToSC = OFFalse,
-        J2K_Progression progressionMode = EJ2O_progression_def);
+        OFBool convertToSC = OFFalse);
 
     /** deregisters encoders.
      *  Attention: Must not be called while other threads might still use
@@ -75,20 +72,14 @@ private:
     /// pointer to encoder for lossless JPEG-2000
     static std::unique_ptr<DJ2KLosslessEncoder> jp2_losslessencoder_;
 
-    /// pointer to encoder for lossy JPEG-2000
-    static std::unique_ptr<DJ2KNearLosslessEncoder> jp2_nearlosslessencoder_;
+    /// pointer to encoder for lossless/lossy JPEG-2000
+    static std::unique_ptr<DJ2KEncoder> jp2_encoder_;
 
-    /// pointer to encoder for lossless JPEG-2000 Multicomponent
-    static std::unique_ptr<DJPXLosslessEncoder> jpx_losslessencoder_;
+    static std::unique_ptr<DHTJ2KLosslessEncoder> htj2k_losslessencoder_;
 
-    /// pointer to encoder for lossy JPEG-2000 Multicomponent
-    static std::unique_ptr<DJPXNearLosslessEncoder> jpx_nearlosslessencoder_;
+    static std::unique_ptr<DHTJ2KLosslessRPCLEncoder> htj2k_losslessrpclencoder_;
 
     static std::unique_ptr<DHTJ2KEncoder> htj2k_encoder_;
-
-    static std::unique_ptr<DHTJ2KLosslessOnlyEncoder> htj2k_losslessonlyencoder_;
-
-    static std::unique_ptr<DHTJ2KLosslessCompressionEncoder> htj2k_nearlosslessencoder_;
 };
 
 #endif

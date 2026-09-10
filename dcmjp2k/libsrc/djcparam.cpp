@@ -28,14 +28,12 @@ DJ2KCodecParameter::DJ2KCodecParameter(Uint32 fragmentSize,
     J2K_UIDCreation uidCreation,
     OFBool convertToSC,
     J2K_PlanarConfiguration planarConfiguration,
-    OFBool ignoreOffsetTable,
-    J2K_Progression progressionMode)
+    OFBool ignoreOffsetTable)
 : DcmCodecParameter()
 , fragmentSize_(fragmentSize)
 , createOffsetTable_(createOffsetTable)
 , uidCreation_(uidCreation)
 , convertToSC_(convertToSC)
-, progressionMode_(progressionMode)
 , planarConfiguration_(planarConfiguration)
 , ignoreOffsetTable_(ignoreOffsetTable)
 {
@@ -57,7 +55,6 @@ DJ2KCodecParameter::DJ2KCodecParameter(
 
 DJ2KCodecParameter::DJ2KCodecParameter(const DJ2KCodecParameter& arg)
 : DcmCodecParameter(arg)
-
 , fragmentSize_(arg.fragmentSize_)
 , createOffsetTable_(arg.createOffsetTable_)
 , uidCreation_(arg.uidCreation_)

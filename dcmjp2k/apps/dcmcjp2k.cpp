@@ -45,10 +45,6 @@
 #include <zlib.h> /* for zlibVersion() */
 #endif
 
-#ifdef USE_LICENSE_FILE
-#include "oflice.h"
-#endif
-
 #ifndef OFFIS_CONSOLE_APPLICATION
 #define OFFIS_CONSOLE_APPLICATION "dcmcjp2k"
 #endif
@@ -76,10 +72,12 @@ int main(int argc, char* argv[])
 
     // JPEG-2000 encoding options
     E_TransferSyntax opt_oxfer = EXS_JPEG2000LosslessOnly;
-    OFBool opt_useLosslessProcess = OFTrue;
 
-    // JPEG-2000 options
-    OFCmdFloat opt_compression_ratio = 15;
+    // JPEG-2000 codestream bitrate options
+    OFCmdFloat opt_compression_ratio = 0.2;
+
+    // JPEG-2000 encoder output format
+    J2K_OutputFormat opt_output_fmt = EJ2O_format_j2k;
 
     // encapsulated pixel data encoding options
     OFCmdUnsignedInt opt_fragmentSize = 0;  // 0=unlimited
@@ -94,10 +92,6 @@ int main(int argc, char* argv[])
     OFCmdUnsignedInt opt_filepad = 0;
     OFCmdUnsignedInt opt_itempad = 0;
 
-#ifdef USE_LICENSE_FILE
-    LICENSE_FILE_DECLARATIONS
-#endif
-
     OFConsoleApplication app(OFFIS_CONSOLE_APPLICATION, "Encode DICOM file to JPEG-2000 transfer syntax", rcsid);
     OFCommandLine cmd;
     cmd.setOptionColumns(LONGCOL, SHORTCOL);
@@ -110,10 +104,6 @@ int main(int argc, char* argv[])
     cmd.addOption("--help", "-h", "print this help text and exit", OFCommandLine::AF_Exclusive);
     cmd.addOption("--version", "print version information and exit", OFCommandLine::AF_Exclusive);
     OFLog::addOptions(cmd);
-
-#ifdef USE_LICENSE_FILE
-    LICENSE_FILE_DECLARE_COMMAND_LINE_OPTIONS
-#endif
 
     cmd.addGroup("input options:");
     cmd.addSubGroup("input file format:");
@@ -130,14 +120,16 @@ int main(int argc, char* argv[])
     cmd.addGroup("JPEG-2000 encoding options:");
     cmd.addSubGroup("JPEG-2000 process:");
     cmd.addOption("--encode-lossless", "+el", "encode JPEG-2000 lossless (default)");
-    cmd.addOption("--encode-nearlossless", "+en", "encode JPEG-2000 TS near-lossless (ratio: 1:15)");
-    cmd.addOption("--htj2k", "+ht", "use high throughput JPEG 2000 (HTJ2K) compression");
-    cmd.addSubGroup("JPEG-2000 bit rate (near-lossless only):");
+    cmd.addOption("--encode-htj2k-lossless", "+e2l", "High Throughput JPEG 2000 (HTJ2K) lossless");
+    cmd.addOption("--encode-htj2k-lossless-pcrl", "+e2lp", "High Throughput JPEG 2000 (HTJ2K) lossless RPCL");
+    cmd.addOption("--encode-lossy", "+ey", "encode JPEG-2000 lossy");
+    cmd.addOption("--encode-htj2k-lossy", "+e2y", "High Throughput JPEG 2000 (HTJ2K) lossy");
+    cmd.addSubGroup("JPEG-2000 compression ratio (lossy only):");
     cmd.addOption(
-        "--compression-ratio", "+cr", 1, "[r]ation: integer (default: 15)", "defines compression ration for encoded pixels");
-    cmd.addSubGroup("lossless compression:");
-    cmd.addOption("--prefer-raw", "+pr", "prefer raw encoder mode (default)");
-    cmd.addOption("--prefer-cooked", "+pc", "prefer cooked encoder mode ");
+        "--compression-ratio", "+cr", 1, "[r]atio: real (default: 0.2)", "defines compression ratio for encoded pixels");
+    cmd.addSubGroup("JPEG-2000 encoder output:");
+    cmd.addOption("--j2k", "+ok", "JPEG 2000 Codestream (J2K/J2C) (default)");
+    cmd.addOption("--jp2", "+o2", "JPEG 2000 File Format (JP2)");
 
     cmd.addGroup("encapsulated pixel data encoding options:");
     cmd.addSubGroup("pixel data fragmentation:");
@@ -200,10 +192,6 @@ int main(int argc, char* argv[])
         // general options
         OFLog::configureFromCommandLine(cmd, app);
 
-#ifdef USE_LICENSE_FILE
-        LICENSE_FILE_EVALUATE_COMMAND_LINE_OPTIONS
-#endif
-
         // input options
         // input file format
         cmd.beginOptionBlock();
@@ -244,27 +232,46 @@ int main(int argc, char* argv[])
         if (cmd.findOption("--encode-lossless"))
         {
             opt_oxfer = EXS_JPEG2000LosslessOnly;
-            opt_useLosslessProcess = OFTrue;
         }
-        if (cmd.findOption("--encode-nearlossless"))
+        if (cmd.findOption("--encode-htj2k-lossless"))
+        {
+            opt_oxfer = EXS_HighThroughputJPEG2000;
+        }
+        if (cmd.findOption("--encode-htj2k-lossless-pcrl"))
+        {
+            opt_oxfer = EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly;
+        }
+        if (cmd.findOption("--encode-lossy"))
         {
             opt_oxfer = EXS_JPEG2000;
-            opt_useLosslessProcess = OFFalse;
-            opt_compression_ratio = 15.0;
         }
-        if (cmd.findOption("--htj2k"))
+        if (cmd.findOption("--encode-htj2k-lossy"))
         {
-            opt_oxfer = EXS_HighThroughputJPEG2000LosslessOnly;
-            opt_useLosslessProcess = OFTrue;
+            opt_oxfer = EXS_HighThroughputJPEG2000;
         }
         cmd.endOptionBlock();
 
         // JPEG-2000 bit rate options
         if (cmd.findOption("--compression-ratio"))
         {
-            app.checkConflict("--compression-ratio", "--encode-lossless", opt_oxfer == EXS_JPEG2000LosslessOnly);
-            app.checkValue(cmd.getValueAndCheckMin(opt_compression_ratio, 1.0, OFFalse));
+            app.checkConflict("--compression-ratio",
+                "--encode-lossless",
+                opt_oxfer == EXS_JPEG2000LosslessOnly || opt_oxfer == EXS_HighThroughputJPEG2000LosslessOnly
+                    || opt_oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly);
+            app.checkValue(cmd.getValueAndCheckMinMax(opt_compression_ratio, 0.0, 1.0));
         }
+
+        // JPEG-2000 encoder output format
+        cmd.beginOptionBlock();
+        if (cmd.findOption("--j2k"))
+        {
+            opt_output_fmt = EJ2O_format_j2k;
+        }
+        if (cmd.findOption("--jp2"))
+        {
+            opt_output_fmt = EJ2O_format_jp2;
+        }
+        cmd.endOptionBlock();
 
         // encapsulated pixel data encoding options
         // pixel data fragmentation options
@@ -367,8 +374,7 @@ int main(int argc, char* argv[])
     DcmRLEDecoderRegistration::registerCodecs();
 
     // register global compression codecs
-    DJ2KEncoderRegistration::registerCodecs(
-        opt_fragmentSize, opt_createOffsetTable, opt_uidcreation, opt_secondarycapture);
+    DJ2KEncoderRegistration::registerCodecs(opt_fragmentSize, opt_createOffsetTable, opt_uidcreation, opt_secondarycapture);
 
     // create an object for automatic codec deregistration
     somi::scope_guard codecs_cleanup_guard(
@@ -431,7 +437,9 @@ int main(int argc, char* argv[])
     OFLOG_INFO(dcmcjp2kLogger, "Convert DICOM file to compressed transfer syntax");
 
     // create representation parameter
-    DJ2KRepresentationParameter rp(OFstatic_cast(double, opt_compression_ratio), opt_useLosslessProcess);
+    DJ2KRepresentationParameter rp(OFstatic_cast(double, opt_compression_ratio),
+        opt_oxfer == EXS_JPEG2000LosslessOnly || opt_oxfer == EXS_HighThroughputJPEG2000LosslessOnly
+            || opt_oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly, EJ2O_progression_def, opt_output_fmt);
     DcmXfer opt_oxferSyn(opt_oxfer);
 
     // perform decoding process
