@@ -61,6 +61,23 @@ enum J2K_UIDCreation
     EJ2KUC_never
 };
 
+/** determines the compressor's behavior regarding PALETTE COLOR images.
+ */
+enum J2K_PaletteColorTransform
+{
+    /** compresses palette indices as a single-component image
+     * containing grayscale gradients (only for lossless process, compliant with the standard).
+     */
+    EJ2PC_compress_indexes,
+
+    /// converts pixels to RGB
+    EJ2PC_convert_rgb,
+
+    /// selects EJ2PC_compress_indexes for lossless process and EJ2PC_convert_rgb for lossy.
+    EJ2PC_auto
+};
+
+
 /** describes how the decoder should handle planar configuration of
  *  decompressed color images.
  */
@@ -79,26 +96,6 @@ enum J2K_PlanarConfiguration
 
     /// always create color-by-plane planar configuration
     EJ2KPC_colorByPlane
-};
-
-/** describes how the encoder handles the image bit depth
- *  upon lossy compression.
- */
-enum J2K_CompressionBitDepth
-{
-    /// keep original bit depth
-    EJ2KBD_original,
-
-    /** limit bit depth to a certain value, i.e. scale down
-     *  if the original image bit depth is larger
-     */
-    EJ2KBD_limit,
-
-    /** force bit depth to a certain value, i.e. scale up
-     *  or scale down the original image to match the given
-     *  bit depth.
-     */
-    EJ2KBD_force
 };
 
 /** describes JPEG 2000 codec type

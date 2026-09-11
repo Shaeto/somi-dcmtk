@@ -50,6 +50,7 @@
 
 // dcmimgle includes
 #include "dcmtk/dcmimgle/dcmimage.h" /* for class DicomImage */
+#include "dcmtk/dcmjp2k/invocable.h" /* for somi::scope_guard */
 
 #include "jp2kengine.h"
 
@@ -499,9 +500,12 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
         return EC_J2KUnsupportedPhotometricInterpretation;
     }
 
-    if (!losslessProcess && photometricInterpretation == EPI_PaletteColor)
+    E_TransferSyntax xfer_ = supportedTransferSyntax();
+    J2K_PaletteColorTransform paletteColorTransform = djcp->getPaletteColorTransform();
+    if (photometricInterpretation == EPI_PaletteColor && paletteColorTransform == EJ2PC_compress_indexes
+        && xfer_ != EXS_JPEG2000LosslessOnly)
     {
-        // "PALETTE COLOR" мы можем сжать только без потери качества
+        // выбранный режим обработки "PALETTE COLOR" не совместим со сжатием с потерей качества
         return EC_J2KUnsupportedPhotometricInterpretation;
     }
 
@@ -523,13 +527,197 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
         return EC_J2KUnsupportedBitDepth;
     }
 
-    DcmPixelSequence* pixelSequence = NULL;
-    DcmPixelItem* offsetTable = NULL;
-
     unsigned long compressedSize = 0;
-    double uncompressedSize = 0.0;
+    unsigned long uncompressedSize = 0;
 
-    if (photometricInterpretation == EPI_PaletteColor) {}
+    if (photometricInterpretation == EPI_PaletteColor
+        && (paletteColorTransform == EJ2PC_compress_indexes
+            || (paletteColorTransform == EJ2PC_auto && xfer_ == EXS_JPEG2000LosslessOnly)))
+    {
+        // отдельная ветка для обработки PALETTE COLOR картинок
+        // если условия и конфигурация позволяет то мы сжимаем пиксели (индексы в таблицах палитры) как монохромное изображение
+        // смотри DICOM PS3.5, Section 8.2.4 (JPEG 2000 Image Compression)
+        Uint16 bitsAllocated = 0;
+        Uint16 bitsStored = 0;
+        Uint16 imageHighBit = 0;
+        Uint16 bytesAllocated = 0;
+        Uint16 samplesPerPixel = 0;
+        Uint16 columns = 0;
+        Uint16 rows = 0;
+        Sint32 numberOfFrames = 1;
+        OFBool byteSwapped = OFFalse;  // true if we have byte-swapped the original pixel data
+
+        result = dataset->findAndGetUint16(DCM_BitsAllocated, bitsAllocated);
+        if (result.bad())
+            return result;
+        result = dataset->findAndGetUint16(DCM_BitsStored, bitsStored);
+        if (result.bad())
+            return result;
+        result = dataset->findAndGetUint16(DCM_HighBit, imageHighBit);
+        if (result.bad())
+            return result;
+        result = dataset->findAndGetUint16(DCM_SamplesPerPixel, samplesPerPixel);
+        if (result.bad())
+            return result;
+        result = dataset->findAndGetUint16(DCM_Columns, columns);
+        if (result.bad())
+            return result;
+        result = dataset->findAndGetUint16(DCM_Rows, rows);
+        if (result.bad())
+            return result;
+
+        result = dataset->findAndGetSint32(DCM_NumberOfFrames, numberOfFrames);
+        if (result.bad() || numberOfFrames < 1)
+            numberOfFrames = 1;
+
+        if (samplesPerPixel != 1)
+            return EC_J2KCodecUnsupportedImageType;
+
+        if (bitsAllocated <= 8)
+        {
+            bytesAllocated = 1;
+        }
+        else if (bitsAllocated <= 16)
+        {
+            bytesAllocated = 2;
+        }
+        else if (bitsAllocated <= 32)
+        {
+            bytesAllocated = 4;
+        }
+        else
+            return EC_J2KUnsupportedBitDepthForTransform;
+
+        if (bitsStored < 1 || bitsStored > bitsAllocated || (bitsStored % 8 != 0))
+            return EC_J2KCodecUnsupportedImageType;
+
+        if (imageHighBit != (bitsStored - 1))
+            return EC_J2KCodecUnsupportedImageType;
+
+        // create initial pixel sequence
+        DcmPixelSequence* pixelSequence = new DcmPixelSequence(DCM_PixelSequenceTag);
+        if (pixelSequence == NULL)
+            return EC_MemoryExhausted;
+
+        somi::scope_guard pxlseq_guard(
+            [&pixelSequence]()
+            {
+                delete pixelSequence;
+            });
+
+        // create empty offset table
+        DcmPixelItem* offsetTable = new DcmPixelItem(DCM_PixelItemTag);
+        if (offsetTable == NULL)
+            return EC_MemoryExhausted;
+
+        pixelSequence->insert(offsetTable);
+
+        DcmOffsetList offsetList;
+        unsigned long compressedFrameSize = 0;
+
+        // byte swap pixel data to little endian if bits allocate is 8
+        if ((gLocalByteOrder == EBO_BigEndian) && (bitsAllocated == 8))
+        {
+            swapIfNecessary(EBO_LittleEndian,
+                gLocalByteOrder,
+                OFstatic_cast(void*, OFconst_cast(Uint16*, pixelData)),
+                length,
+                sizeof(Uint16));
+            byteSwapped = OFTrue;
+        }
+
+        // создаём охранника который на выходе вернёт входные данные в исходное состояние
+        somi::scope_guard swap_guard(
+            [byteSwapped, pixelData, length]()
+            {
+                // byte swap pixel data back to local endian if necessary
+                if (byteSwapped)
+                {
+                    swapIfNecessary(gLocalByteOrder,
+                        EBO_LittleEndian,
+                        OFstatic_cast(void*, OFconst_cast(Uint16*, pixelData)),
+                        length,
+                        sizeof(Uint16));
+                }
+            });
+
+        unsigned long frameCount = OFstatic_cast(unsigned long, numberOfFrames);
+        unsigned long frameSize = columns * rows * samplesPerPixel * bytesAllocated;
+        const std::byte* framePointer = reinterpret_cast<const std::byte*>(pixelData);
+
+        // compute original image size in bytes, ignoring any padding bits.
+        uncompressedSize = frameSize * frameCount;
+
+        // параметр length данной функции - в байтах!
+        if (uncompressedSize > length)
+        {
+            // нехватает исходных данных
+            return EC_J2KUncompressedBufferTooSmall;
+        }
+
+        // начальный размер буфера для скомпрессированных данных
+        uint64_t frame_compressed_initial_buf_size
+            = calcInitialCodestreamBufSize(frameSize, bitsStored, samplesPerPixel, losslessProcess);
+
+        Uint32 fragmentSize = djcp->getFragmentSize();
+
+        // инициализируем потоковый буфер памяти, мы будем использовать его для каждого окна
+        // используем дельту 4МБ если не хватит размера буфера
+        OFMemoryBufferOutputStream stream(frame_compressed_initial_buf_size, 4 * 1024 * 1024);
+
+        for (unsigned long i = 0; i < frameCount; ++i)
+        {
+            // compress frame
+            DCMJP2K_DEBUG("JPEG-LS encoder processes frame " << (i + 1) << " of " << frameCount);
+
+            J2K_CodecType codecType = EJ2CT_jpeg2000;
+            J2K_Progression progressionOrder = EJ2O_progression_lrcp;
+            J2K_OutputFormat fmt = EJ2O_format_j2k;
+
+            Uint32 planeShift = 1;
+            std::vector<std::span<const std::byte>> planes = { { framePointer, frameSize / bytesAllocated } };
+
+            result = somi::jp2kEncodeBuffer(columns,
+                rows,
+                bitsAllocated,
+                bitsStored,
+                false,
+                photometricInterpretation,
+                planes,
+                planeShift,
+                codecType,
+                progressionOrder,
+                losslessProcess,
+                compressionRatio,
+                fmt,
+                stream);
+
+            if (result.bad())
+                return result;
+
+            compressedFrameSize = stream.size();
+            result = pixelSequence->storeCompressedFrame(
+                offsetList, reinterpret_cast<Uint8*>(const_cast<char*>(stream.data())), stream.size(), fragmentSize);
+
+            if (result.bad())
+                return result;
+
+            compressedSize += compressedFrameSize;
+            framePointer += frameSize;
+
+            // сбрасываем состояние потока на начальные
+            // reset не вызывает повторное распределение буфера памяти потока!
+            stream.reset();
+        }
+
+        // это не нужно для Samples per Pixel = 1
+        delete dataset->remove(DCM_PlanarConfiguration);
+
+        // отдаём указатель вызывающему
+        pixSeq = pixelSequence;
+        // предотвращаем удаление
+        pxlseq_guard.dismiss();
+    }
     else
     {
         // ignore modality transformation (rescale slope/intercept or LUT) stored in the dataset
@@ -544,50 +732,57 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
         DicomImage* dimage = new DicomImage(dataset, EXS_LittleEndianImplicit, flags);  // read all frames
         if (dimage == NULL)
             return EC_MemoryExhausted;
+
+        somi::scope_guard dimage_guard(
+            [dimage]()
+            {
+                delete dimage;
+            });
+
         if (dimage->getStatus() != EIS_Normal)
-        {
-            delete dimage;
             return EC_IllegalCall;
-        }
 
         // create overlay data for embedded overlays
         result = adjustOverlays(dataset, *dimage);
+        if (result.bad())
+            return result;
+
+        Uint16 samplesPerPixel = 0;
+        if ((dataset->findAndGetUint16(DCM_SamplesPerPixel, samplesPerPixel)).bad())
+            samplesPerPixel = 1;
 
         // determine number of bits per sample
         int bitsPerSample = dimage->getDepth();
 
         // create initial pixel sequence
-        if (result.good())
-        {
-            pixelSequence = new DcmPixelSequence(DCM_PixelSequenceTag);
-            if (pixelSequence == NULL)
-                result = EC_MemoryExhausted;
-            else
+        DcmPixelSequence* pixelSequence = new DcmPixelSequence(DCM_PixelSequenceTag);
+        if (pixelSequence == NULL)
+            return EC_MemoryExhausted;
+
+        somi::scope_guard pxlseq_guard(
+            [&pixelSequence]()
             {
-                // create empty offset table
-                offsetTable = new DcmPixelItem(DCM_PixelItemTag);
-                if (offsetTable == NULL)
-                    result = EC_MemoryExhausted;
-                else
-                    pixelSequence->insert(offsetTable);
-            }
-        }
+                delete pixelSequence;
+            });
+
+        // create empty offset table
+        DcmPixelItem* offsetTable = new DcmPixelItem(DCM_PixelItemTag);
+        if (offsetTable == NULL)
+            return EC_MemoryExhausted;
+
+        pixelSequence->insert(offsetTable);
 
         DcmOffsetList offsetList;
         unsigned long compressedFrameSize = 0;
 
         // render and compress each frame
-        if (result.good())
         {
             unsigned long frameCount = dimage->getFrameCount();
 
             // compute original image size in bytes, ignoring any padding bits.
-            Uint16 samplesPerPixel = 0;
-            if ((dataset->findAndGetUint16(DCM_SamplesPerPixel, samplesPerPixel)).bad())
-                samplesPerPixel = 1;
-            uncompressedSize = dimage->getWidth() * dimage->getHeight() * bitsPerSample * frameCount * samplesPerPixel / 8.0;
+            uncompressedSize = dimage->getWidth() * dimage->getHeight() * bitsPerSample * frameCount * samplesPerPixel / 8;
 
-            for (unsigned long i = 0; (i < frameCount) && (result.good()); ++i)
+            for (unsigned long i = 0; i < frameCount; ++i)
             {
                 // compress frame
                 DCMJP2K_DEBUG("JPEG-2000 encoder processes frame " << (i + 1) << " of " << frameCount);
@@ -601,58 +796,74 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
                     losslessProcess,
                     djrp->getCompressionRatio());
 
+                if (result.bad())
+                    return result;
+
                 compressedSize += compressedFrameSize;
             }
         }
 
-        // store pixel sequence if everything went well.
-        if (result.good())
-            pixSeq = pixelSequence;
-        else
-        {
-            delete pixelSequence;
-            pixSeq = NULL;
-        }
-
         // create offset table
-        if ((result.good()) && (djcp->getCreateOffsetTable()))
+        if (djcp->getCreateOffsetTable())
         {
             result = offsetTable->createOffsetTable(offsetList);
+            if (result.bad())
+                return result;
         }
 
         // adapt attributes in image pixel module
-        if (result.good())
         {
             // adjustments needed for both color and monochrome
             if (bitsPerSample > 8)
                 result = dataset->putAndInsertUint16(DCM_BitsAllocated, 16);
             else
                 result = dataset->putAndInsertUint16(DCM_BitsAllocated, 8);
-            if (result.good())
-                result = dataset->putAndInsertUint16(DCM_BitsStored, OFstatic_cast(Uint16, bitsPerSample));
-            if (result.good())
-                result = dataset->putAndInsertUint16(DCM_HighBit, OFstatic_cast(Uint16, (bitsPerSample - 1)));
-            if (result.good())
+            if (result.bad())
+                return result;
+            result = dataset->putAndInsertUint16(DCM_BitsStored, OFstatic_cast(Uint16, bitsPerSample));
+            if (result.bad())
+                return result;
+            result = dataset->putAndInsertUint16(DCM_HighBit, OFstatic_cast(Uint16, (bitsPerSample - 1)));
+            if (result.bad())
+                return result;
+            if (samplesPerPixel > 1)
             {
-                if (photometricInterpretation == EPI_RGB || photometricInterpretation == EPI_YBR_Full)
-                {
-                    // CP 1843 requires a planar configuration value of 0 for these color models
-                    result = dataset->putAndInsertUint16(DCM_PlanarConfiguration, 0);
-                }
-                else
-                {
-                    // this is monochrome since we have ruled out all other photometric interpretations
-                    // at the start of this method
-                    delete dataset->remove(DCM_PlanarConfiguration);
-                }
+                result = dataset->putAndInsertUint16(DCM_PlanarConfiguration, 0);
+                if (result.bad())
+                    return result;
+                result = dataset->putAndInsertString(DCM_PhotometricInterpretation, losslessProcess ? "YBR_RCT" : "YBR_ICT");
+                if (result.bad())
+                    return result;
+            }
+            else
+            {
+                // this is monochrome
+                delete dataset->remove(DCM_PlanarConfiguration);
+            }
+
+            if (photometricInterpretation == EPI_PaletteColor)
+            {
+                // RGB данные были получены из палитрованной картинки, таблицы уже не нужны
+                delete dataset->remove(DCM_AlphaPaletteColorLookupTableDescriptor);
+                delete dataset->remove(DCM_AlphaPaletteColorLookupTableData);
+                delete dataset->remove(DCM_RedPaletteColorLookupTableDescriptor);
+                delete dataset->remove(DCM_RedPaletteColorLookupTableData);
+                delete dataset->remove(DCM_GreenPaletteColorLookupTableDescriptor);
+                delete dataset->remove(DCM_GreenPaletteColorLookupTableData);
+                delete dataset->remove(DCM_BluePaletteColorLookupTableDescriptor);
+                delete dataset->remove(DCM_BluePaletteColorLookupTableData);
             }
         }
-        delete dimage;
+        // отдаём указатель вызывающему
+        pixSeq = pixelSequence;
+        // предотвращаем удаление
+        pxlseq_guard.dismiss();
     }
 
     if (compressedSize > 0)
-        compressionRatio = uncompressedSize / compressedSize;
-    return result;
+        compressionRatio = static_cast<double>(uncompressedSize) / compressedSize;
+
+    return EC_Normal;
 }
 
 OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
@@ -748,12 +959,12 @@ OFCondition DJ2KEncoderBase::compressFrame(DcmPixelSequence* pixelSequence,
         fmt,
         stream);
 
-    if (result.good())
-    {
-        compressedSize = stream.size();
-        result = pixelSequence->storeCompressedFrame(
-            offsetList, reinterpret_cast<Uint8*>(const_cast<char*>(stream.data())), stream.size(), fragmentSize);
-    }
+    if (result.bad())
+        return result;
+
+    compressedSize = stream.size();
+    result = pixelSequence->storeCompressedFrame(
+        offsetList, reinterpret_cast<Uint8*>(const_cast<char*>(stream.data())), stream.size(), fragmentSize);
 
     return result;
 }

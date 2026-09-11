@@ -27,6 +27,7 @@ DJ2KCodecParameter::DJ2KCodecParameter(Uint32 fragmentSize,
     OFBool createOffsetTable,
     J2K_UIDCreation uidCreation,
     OFBool convertToSC,
+    J2K_PaletteColorTransform paletteColorTransform,
     J2K_PlanarConfiguration planarConfiguration,
     OFBool ignoreOffsetTable)
 : DcmCodecParameter()
@@ -34,6 +35,7 @@ DJ2KCodecParameter::DJ2KCodecParameter(Uint32 fragmentSize,
 , createOffsetTable_(createOffsetTable)
 , uidCreation_(uidCreation)
 , convertToSC_(convertToSC)
+, paletteColorTransform_(paletteColorTransform)
 , planarConfiguration_(planarConfiguration)
 , ignoreOffsetTable_(ignoreOffsetTable)
 {
@@ -47,7 +49,7 @@ DJ2KCodecParameter::DJ2KCodecParameter(
 , createOffsetTable_(OFTrue)
 , uidCreation_(uidCreation)
 , convertToSC_(OFFalse)
-, progressionMode_(EJ2O_progression_def)
+, paletteColorTransform_(EJ2PC_auto)
 , planarConfiguration_(planarConfiguration)
 , ignoreOffsetTable_(ignoreOffsetTable)
 {
@@ -59,7 +61,7 @@ DJ2KCodecParameter::DJ2KCodecParameter(const DJ2KCodecParameter& arg)
 , createOffsetTable_(arg.createOffsetTable_)
 , uidCreation_(arg.uidCreation_)
 , convertToSC_(arg.convertToSC_)
-, progressionMode_(arg.progressionMode_)
+, paletteColorTransform_(arg.paletteColorTransform_)
 , planarConfiguration_(arg.planarConfiguration_)
 , ignoreOffsetTable_(arg.ignoreOffsetTable_)
 {

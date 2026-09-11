@@ -48,12 +48,13 @@ public:
      *  @param createOffsetTable         create offset table during image compression
      *  @param uidCreation               mode for SOP Instance UID creation
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
-     *  @param progressionMode           flag describing progression order for layer, resolution, component and position
+     *  @param paletteColorTransform     mode for PALETTE COLOR pixels processing
      */
     static void registerCodecs(Uint32 fragmentSize = 0,
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
-        OFBool convertToSC = OFFalse);
+        OFBool convertToSC = OFFalse,
+        J2K_PaletteColorTransform paletteColorTransform = EJ2PC_auto);
 
     /** deregisters encoders.
      *  Attention: Must not be called while other threads might still use

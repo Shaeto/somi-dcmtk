@@ -36,6 +36,7 @@ public:
      *  @param createOffsetTable         create offset table during image compression
      *  @param uidCreation               mode for SOP Instance UID creation
      *  @param convertToSC               flag indicating whether image should be converted to Secondary Capture upon compression
+     *  @param paletteColorTransform     mode for PALETTE COLOR pixels processing
      *  @param planarConfiguration       flag describing how planar configuration of decompressed color images should be handled
      *  @param ignoreOffsetTable         flag indicating whether to ignore the offset table when decompressing multiframe images
      */
@@ -43,6 +44,7 @@ public:
         OFBool createOffsetTable = OFTrue,
         J2K_UIDCreation uidCreation = EJ2KUC_default,
         OFBool convertToSC = OFFalse,
+        J2K_PaletteColorTransform paletteColorTransform = EJ2PC_auto,
         J2K_PlanarConfiguration planarConfiguration = EJ2KPC_restore,
         OFBool ignoreOffsetTable = OFFalse);
 
@@ -96,6 +98,14 @@ public:
         return uidCreation_;
     }
 
+    /** returns PALETTE COLOR pixels processing mode
+     *  @return PALETTE COLOR pixels processing mode
+     */
+    J2K_PaletteColorTransform getPaletteColorTransform() const
+    {
+        return paletteColorTransform_;
+    }
+
     /** returns mode for handling planar configuration
      *  @return mode for handling planar configuration
      */
@@ -120,14 +130,6 @@ public:
         return ignoreOffsetTable_;
     }
 
-    /** returns the progression mode which the encoder should use
-     *  @return the progression mode which the encoder should use
-     */
-    J2K_Progression getProgressionMode() const
-    {
-        return progressionMode_;
-    }
-
 private:
     /// private undefined copy assignment operator
     DJ2KCodecParameter& operator=(const DJ2KCodecParameter&);
@@ -147,8 +149,8 @@ private:
     /// flag indicating whether image should be converted to Secondary Capture upon compression
     OFBool convertToSC_;
 
-    /// Flag describing the interleave mode which the encoder will use
-    J2K_Progression progressionMode_;
+    /// PALETTE COLOR pixels processing mode
+    J2K_PaletteColorTransform paletteColorTransform_;
 
     // ****************************************************
     // **** Parameters describing the decoding process ****

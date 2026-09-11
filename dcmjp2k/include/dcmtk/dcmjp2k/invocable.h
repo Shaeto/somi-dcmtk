@@ -53,6 +53,15 @@ public:
         }
     }
 
+    // Освобождаем защитника от обязанности вызывать код
+    void dismiss() noexcept
+    {
+        if (cleanup)
+        {
+            cleanup.reset();
+        }
+    }
+
     scope_guard(const scope_guard&) = delete;
     scope_guard& operator=(const scope_guard&) = delete;
     scope_guard(scope_guard&&) = default;

@@ -2032,13 +2032,16 @@ int main(int argc, char *argv[])
                     switch (opt_fileType)
                     {
                     case EFT_JP2K_CS:
+                        plugin.setCodecType(EJ2CT_jpeg2000);
                         plugin.setOutputFormat(EJ2O_format_j2k);
                         break;
                     case EFT_JP2K_FILE:
+                        plugin.setCodecType(EJ2CT_jpeg2000);
                         plugin.setOutputFormat(EJ2O_format_jp2);
                         break;
                     case EFT_HTJ2K_FILE:
-                        plugin.setOutputFormat(EJ2O_format_htj2k);
+                        plugin.setCodecType(EJ2CT_htj2k);
+                        plugin.setOutputFormat(EJ2O_format_jp2);
                         break;
                     default:
                         break;

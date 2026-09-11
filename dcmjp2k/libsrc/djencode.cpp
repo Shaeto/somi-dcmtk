@@ -37,8 +37,11 @@ std::unique_ptr<DHTJ2KLosslessEncoder> DJ2KEncoderRegistration::htj2k_losslessen
 std::unique_ptr<DHTJ2KLosslessRPCLEncoder> DJ2KEncoderRegistration::htj2k_losslessrpclencoder_;
 std::unique_ptr<DHTJ2KEncoder> DJ2KEncoderRegistration::htj2k_encoder_;
 
-void DJ2KEncoderRegistration::registerCodecs(
-    Uint32 fragmentSize, OFBool createOffsetTable, J2K_UIDCreation uidCreation, OFBool convertToSC)
+void DJ2KEncoderRegistration::registerCodecs(Uint32 fragmentSize,
+    OFBool createOffsetTable,
+    J2K_UIDCreation uidCreation,
+    OFBool convertToSC,
+    J2K_PaletteColorTransform paletteColorTransform)
 {
     DCMJ2KInitLogMessaging();
 
@@ -49,7 +52,7 @@ void DJ2KEncoderRegistration::registerCodecs(
             somi::jp2kInitialize();
 
             cp_ = std::make_unique<DJ2KCodecParameter>(
-                fragmentSize, createOffsetTable, uidCreation, convertToSC, EJ2KPC_restore, OFFalse);
+                fragmentSize, createOffsetTable, uidCreation, convertToSC, paletteColorTransform, EJ2KPC_restore, OFFalse);
 
             jp2_losslessencoder_ = std::make_unique<DJ2KLosslessEncoder>();
             DcmCodecList::registerCodec(jp2_losslessencoder_.get(), NULL, cp_.get());
