@@ -93,6 +93,22 @@ char* OFMemoryBufferStreamBuf::detach(size_t& length)
 }
 
 
+void OFMemoryBufferStreamBuf::reset()
+{
+    pos_ = 0;
+    size_ = 0;
+    detached_ = OFFalse;
+    if (buffer_ == OFnullptr)
+    {
+        // the buffer was detached (ownership transferred) and cannot be recovered;
+        // the stream stays empty and unusable for writes
+        setp(OFnullptr, OFnullptr);
+        return;
+    }
+    setPutArea();
+}
+
+
 OFMemoryBufferStreamBuf::int_type OFMemoryBufferStreamBuf::overflow(int_type c)
 {
     if (detached_)
@@ -277,7 +293,16 @@ const char* OFMemoryBufferOutputStream::data() const
 
 char* OFMemoryBufferOutputStream::detach(size_t& length)
 {
-    return bufferBuf_.detach(length);
+   return bufferBuf_.detach(length);
+}
+
+
+void OFMemoryBufferOutputStream::reset()
+{
+   // reset the underlying buffer (keep its memory allocation) and clear any
+   // stream error flags so that the stream can be written to again
+   bufferBuf_.reset();
+   clear();
 }
 
 

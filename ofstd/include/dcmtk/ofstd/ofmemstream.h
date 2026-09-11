@@ -77,6 +77,17 @@ public:
      */
     char* detach(size_t& length);
 
+    /** reset the stream to its initial state while keeping the already allocated
+     *  memory buffer. The current capacity is preserved (no reallocation is
+     *  performed) and the previous contents are left untouched; the write
+     *  position and the number of written bytes are reset to zero and new data
+     *  overwrites the buffer from the beginning. The detached flag is cleared so
+     *  that the stream becomes writable again; however, if the buffer was
+     *  detached (ownership transferred away), it cannot be recovered and the
+     *  stream stays empty.
+     */
+    void reset();
+
 protected:
     /** implements the streambuf overflow handler (called when the put area is full) */
     virtual int_type overflow(int_type c);
@@ -161,6 +172,13 @@ public:
      *          if nothing has been written or the buffer was already detached.
      */
     char* detach(size_t& length);
+
+    /** reset the stream to its initial state while keeping the already allocated
+     *  memory buffer (see OFMemoryBufferStreamBuf::reset()). The stream error
+     *  flags (failbit/badbit/eofbit) are cleared so that the stream can be
+     *  written to again.
+     */
+    void reset();
 
     /** access the underlying streambuf, e.g. to call data() directly */
     OFMemoryBufferStreamBuf* rdbuf() const;
