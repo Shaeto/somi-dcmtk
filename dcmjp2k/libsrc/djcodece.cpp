@@ -270,7 +270,9 @@ OFCondition DJ2KEncoderBase::encode(const Uint16* pixelData,
         if (result.good())
         {
             if (supportedTransferSyntax() == EXS_JPEG2000LosslessOnly
-                || supportedTransferSyntax() == EXS_HighThroughputJPEG2000LosslessOnly || djrp->useLosslessProcess())
+                || supportedTransferSyntax() == EXS_HighThroughputJPEG2000LosslessOnly
+                || supportedTransferSyntax() == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly
+                || djrp->useLosslessProcess())
             {
                 // lossless process - create new UID if mode is EUC_always or if we're converting to Secondary Capture
                 if (djcp->getConvertToSC() || (djcp->getUIDCreation() == EJ2KUC_always))
@@ -668,7 +670,7 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
         for (unsigned long i = 0; i < frameCount; ++i)
         {
             // compress frame
-            DCMJP2K_DEBUG("JPEG-LS encoder processes frame " << (i + 1) << " of " << frameCount);
+            DCMJP2K_DEBUG("JPEG-2000 encoder processes frame " << (i + 1) << " of " << frameCount);
 
             J2K_CodecType codecType = EJ2CT_jpeg2000;
             J2K_Progression progressionOrder = EJ2O_progression_lrcp;
@@ -828,12 +830,17 @@ OFCondition DJ2KEncoderBase::jpeg2000Encode(const Uint16* pixelData,
                 return result;
             if (samplesPerPixel > 1)
             {
-                result = dataset->putAndInsertUint16(DCM_PlanarConfiguration, 0);
-                if (result.bad())
-                    return result;
-                result = dataset->putAndInsertString(DCM_PhotometricInterpretation, losslessProcess ? "YBR_RCT" : "YBR_ICT");
-                if (result.bad())
-                    return result;
+                // для YBR_FULL оставляем всё как есть
+                if (photometricInterpretation != EPI_YBR_Full)
+                {
+                    result = dataset->putAndInsertUint16(DCM_PlanarConfiguration, 0);
+                    if (result.bad())
+                        return result;
+                    result
+                        = dataset->putAndInsertString(DCM_PhotometricInterpretation, losslessProcess ? "YBR_RCT" : "YBR_ICT");
+                    if (result.bad())
+                        return result;
+                }
             }
             else
             {

@@ -265,10 +265,14 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
 
     // выбираем параметры цветового пространства
     GRK_COLOR_SPACE colourSpace = GRK_CLRSPC_GRAY;
-    if (colorModel == EPI_RGB)
-        colourSpace = GRK_CLRSPC_SRGB;
-    else if (colorModel == EPI_YBR_Full)
+    if (colorModel == EPI_YBR_Full)
+    {
         colourSpace = GRK_CLRSPC_SYCC;
+    }
+    else if (numComps >= 3)
+    {
+        colourSpace = GRK_CLRSPC_SRGB;
+    }
 
     auto encInputImage = grk_image_new(numComps, components.get(), colourSpace, true);
     if (!encInputImage)
@@ -614,6 +618,10 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
             outpColorModel = EPI_CMYK;
             break;
         case EPI_YBR_Full:
+            if (numComps != 3)
+                return EC_J2KUnsupportedImageType;
+            outpColorModel = EPI_YBR_Full;
+            break;
         case EPI_YBR_RCT:
             // поток irreversible качества а исходная модель указывает на reversible
             if (headerInfo.irreversible)
