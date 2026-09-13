@@ -48,7 +48,7 @@ DiJPEG2000Plugin::DiJPEG2000Plugin() : DiPluginFormat()
     tileSizeX = 0;
     tileSizeY = 0;
     numLevels = 6;
-    progressionOrder = EJ2O_progression_def;
+    progressionOrder = EJ2O_progression_auto;
 }
 
 

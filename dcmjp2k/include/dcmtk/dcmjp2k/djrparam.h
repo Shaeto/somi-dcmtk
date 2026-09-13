@@ -41,7 +41,7 @@ public:
      */
     DJ2KRepresentationParameter(double compressionRatio = 1.0,
         OFBool losslessProcess = OFTrue,
-        J2K_Progression progressionMode = EJ2O_progression_def,
+        J2K_Progression progressionMode = EJ2O_progression_auto,
         J2K_OutputFormat outputFormat = EJ2O_format_j2k);
 
     /// copy constructor
@@ -89,7 +89,7 @@ public:
      */
     J2K_Progression getProgressionMode(E_TransferSyntax oxfer) const
     {
-        if (progressionMode_ != EJ2O_progression_def)
+        if (progressionMode_ != EJ2O_progression_auto)
             return progressionMode_;
 
         return oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly ? EJ2O_progression_rpcl : EJ2O_progression_lrcp;

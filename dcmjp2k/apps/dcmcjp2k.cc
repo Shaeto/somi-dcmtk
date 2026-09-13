@@ -440,7 +440,7 @@ int main(int argc, char* argv[])
     // create representation parameter
     DJ2KRepresentationParameter rp(OFstatic_cast(double, opt_compression_ratio),
         opt_oxfer == EXS_JPEG2000LosslessOnly || opt_oxfer == EXS_HighThroughputJPEG2000LosslessOnly
-            || opt_oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly, EJ2O_progression_def, opt_output_fmt);
+            || opt_oxfer == EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly, EJ2O_progression_auto, opt_output_fmt);
     DcmXfer opt_oxferSyn(opt_oxfer);
 
     // perform decoding process

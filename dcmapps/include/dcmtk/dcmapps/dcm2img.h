@@ -756,7 +756,7 @@ int main(int argc, char *argv[])
     OFCmdUnsignedInt opt_tile_size_x = 0;
     OFCmdUnsignedInt opt_tile_size_y = 0;
     OFCmdUnsignedInt opt_levels = 6;
-    J2K_Progression opt_progression = EJ2O_progression_def;
+    J2K_Progression opt_progression = EJ2O_progression_auto;
 #ifdef WITH_LIBGROK
     OFBool opt_use_grok = OFTrue;
 #endif /* WITH_LIBGROK */

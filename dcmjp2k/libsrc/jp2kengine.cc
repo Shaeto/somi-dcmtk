@@ -375,7 +375,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
 
     switch (progressionOrder)
     {
-        case EJ2O_progression_def:
+        case EJ2O_progression_auto:
             compressParams.prog_order = GRK_LRCP;
             break;
         case EJ2O_progression_lrcp:

@@ -668,7 +668,7 @@ OFCondition DJ2KDecoderBase::decodeFrame(const DcmRepresentationParameter* /* fr
     }
 
     // decompression is complete, finally adjust byte order if necessary
-    if (bytesPerSample == 2)  // we're writing bytes into words
+    if (bytesPerSample == 1)  // we're writing bytes into words
     {
         result = swapIfNecessary(gLocalByteOrder, EBO_LittleEndian, buffer, frameSize, sizeof(Uint16));
         if (result.bad())

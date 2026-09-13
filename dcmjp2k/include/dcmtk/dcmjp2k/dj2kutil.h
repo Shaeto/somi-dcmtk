@@ -117,7 +117,7 @@ enum J2K_Progression
 {
     /// порядок по умолчанию, определяется синтаксисом
     /// для HTJ2K - RPCL, остальные - LRCP
-    EJ2O_progression_def,
+    EJ2O_progression_auto,
 
     /// LRCP
     EJ2O_progression_lrcp,
