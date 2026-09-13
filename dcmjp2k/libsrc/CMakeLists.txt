@@ -7,16 +7,16 @@ endif()
 
 # create library from source files
 DCMTK_ADD_LIBRARY(dcmjp2k
-  dcpixistream.cpp
-  dipjp2.cpp
-  djcodecd.cpp
-  djcodece.cpp
-  djcparam.cpp
-  djdecode.cpp
-  djencode.cpp
-  djrparam.cpp
-  djutils.cpp
-  jp2kengine.cpp
+  dcpixistream.cc
+  dipjp2.cc
+  djcodecd.cc
+  djcodece.cc
+  djcparam.cc
+  djdecode.cc
+  djencode.cc
+  djrparam.cc
+  djutils.cc
+  jp2kengine.cc
   ${DCMJP2K_OPT}
 )
 DCMTK_TARGET_LINK_MODULES(dcmjp2k ofstd oflog dcmdata dcmimgle dcmimage)

@@ -3,7 +3,7 @@ include_directories("${dcmjp2k_SOURCE_DIR}/include" "${ofstd_SOURCE_DIR}/include
 
 # declare executables
 foreach(PROGRAM dcmcjp2k dcmdjp2k)
-  DCMTK_ADD_EXECUTABLE(${PROGRAM} ${PROGRAM}.cpp)
+  DCMTK_ADD_EXECUTABLE(${PROGRAM} ${PROGRAM}.cc)
 endforeach()
 
 # make sure executables are linked to the corresponding libraries

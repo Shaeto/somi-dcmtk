@@ -15,9 +15,6 @@
  *
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://gnu.org>.
- * ---
- * This file is based on source code from DCMTK (DICOM Toolkit),
- * Copyright (C) 1994-2026, OFFIS e.V. All rights reserved.
  */
 
 #ifndef NSSOMI_INVOCABLE_H
