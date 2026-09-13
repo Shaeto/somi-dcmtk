@@ -5,6 +5,6 @@ project(dcmjp2k)
 include_directories(${LIBGROK_INCLUDE_DIRS})
 
 # recurse into subdirectories
-foreach(SUBDIR libsrc include apps)
+foreach(SUBDIR libsrc include apps tests)
   add_subdirectory(${SUBDIR})
 endforeach()
