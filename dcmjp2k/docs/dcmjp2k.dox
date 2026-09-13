@@ -32,9 +32,9 @@ DcmFileFormat fileformat;
 if (fileformat.loadFile("test.dcm").good())
 {
   DcmDataset *dataset = fileformat.getDataset();
-  DcmItem *metaInfo = fileformat.getMetaInfo();
+  DcmMetaInfo *metaInfo = fileformat.getMetaInfo();
   // parameters for lossless, LRCP progression order, raw J2K/J2C Codestream
-  DJ2KRepresentationParameter rp(0, OFTrue, EJ2O_progression_lrcp, EJ2O_format_j2k);
+  DJ2KRepresentationParameter params(0, OFTrue, EJ2O_progression_lrcp, EJ2O_format_j2k);
 
   // this causes the lossless JPEG-2000 version of the dataset to be created
   dataset->chooseRepresentation(EXS_JPEG2000LosslessOnly, &params);

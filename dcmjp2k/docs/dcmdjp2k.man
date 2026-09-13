@@ -199,15 +199,15 @@ data set trailing padding (not with --write-dataset):
 (\e dcmfile-in):
 
 \verbatim
-LittleEndianImplicitTransferSyntax                                    1.2.840.10008.1.2
-LittleEndianExplicitTransferSyntax                                    1.2.840.10008.1.2.1
-DeflatedExplicitVRLittleEndianTransferSyntax                          1.2.840.10008.1.2.1.99 (*)
-BigEndianExplicitTransferSyntax                                       1.2.840.10008.1.2.2
-JPEG2000LosslessOnlyTransferSyntax                                    1.2.840.10008.1.2.4.90
-JPEG2000TransferSyntax                                                1.2.840.10008.1.2.4.91
-HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax      1.2.840.10008.1.2.4.201
-HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax  1.2.840.10008.1.2.4.202
-HighThroughputJPEG2000ImageCompressionTransferSyntax                  1.2.840.10008.1.2.4.203
+LittleEndianImplicitTransferSyntax                    1.2.840.10008.1.2
+LittleEndianExplicitTransferSyntax                    1.2.840.10008.1.2.1
+DeflatedExplicitVRLittleEndianTransferSyntax          1.2.840.10008.1.2.1.99 (*)
+BigEndianExplicitTransferSyntax                       1.2.840.10008.1.2.2
+JPEG2000LosslessOnlyTransferSyntax                    1.2.840.10008.1.2.4.90
+JPEG2000TransferSyntax                                1.2.840.10008.1.2.4.91
+HighThroughputJPEG2000LosslessOnlyTransferSyntax      1.2.840.10008.1.2.4.201
+HighThroughputJPEG2000RPCLLosslessOnlyTransferSyntax  1.2.840.10008.1.2.4.202
+HighThroughputJPEG2000TransferSyntax                  1.2.840.10008.1.2.4.203
 \endverbatim
 
 (*) if compiled with zlib support enabled
