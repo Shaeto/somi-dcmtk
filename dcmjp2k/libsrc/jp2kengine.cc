@@ -248,21 +248,7 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     if (colorModel == EPI_PaletteColor && !losslessProcess)
         return EC_J2KUnsupportedColorTransform;
 
-    // create image that will be passed to encoder
     size_t numComps = comps.size();
-    const grk_data_type input_data_type = GRK_INT_32;
-    const auto components = std::make_unique<grk_image_comp[]>(numComps);
-    for (uint32_t i = 0; i < numComps; ++i)
-    {
-        auto c = &components[i];
-        c->w = width;
-        c->h = height;
-        c->dx = 1;
-        c->dy = 1;
-        c->prec = bitsStored;
-        c->sgnd = sgnd;
-        c->data_type = input_data_type;
-    }
 
     // выбираем параметры цветового пространства
     GRK_COLOR_SPACE colourSpace = GRK_CLRSPC_GRAY;
@@ -273,63 +259,6 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
     else if (numComps >= 3)
     {
         colourSpace = GRK_CLRSPC_SRGB;
-    }
-
-    auto encInputImage = grk_image_new(numComps, components.get(), colourSpace, true);
-    if (!encInputImage)
-        return EC_J2KCodecInvalidParameters;
-
-    somi::scope_guard encInputImage_guard(
-        [&encInputImage]()
-        {
-            if (encInputImage != nullptr)
-                grk_object_unref(&encInputImage->obj);
-        });
-
-    // fill in component data
-    try
-    {
-        for (uint16_t c = 0; c < numComps; ++c)
-        {
-            auto& comp = encInputImage->comps[c];
-            if (bytesPerSample == 1)
-            {
-                if (sgnd)
-                    fill_grk_component<int8_t, int32_t>(comp,
-                        std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()),
-                        compShift);
-                else
-                    fill_grk_component<uint8_t, int32_t>(comp,
-                        std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()),
-                        compShift);
-            }
-            else if (bytesPerSample == 2)
-            {
-                if (sgnd)
-                    fill_grk_component<int16_t, int32_t>(comp,
-                        std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2),
-                        compShift);
-                else
-                    fill_grk_component<uint16_t, int32_t>(comp,
-                        std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2),
-                        compShift);
-            }
-            else
-            {
-                if (sgnd)
-                    fill_grk_component<int32_t, int32_t>(comp,
-                        std::span<const int32_t>(reinterpret_cast<const int32_t*>(comps[c].data()), comps[c].size() / 4),
-                        compShift);
-                else
-                    fill_grk_component<uint32_t, int32_t>(comp,
-                        std::span<const uint32_t>(reinterpret_cast<const uint32_t*>(comps[c].data()), comps[c].size() / 4),
-                        compShift);
-            }
-        }
-    }
-    catch (const std::exception&)
-    {
-        return EC_J2KCodecUnsupportedValue;
     }
 
     // initialize compress parameters
@@ -394,6 +323,109 @@ OFCondition jp2kEncodeBuffer(unsigned int width,
             compressParams.prog_order = GRK_CPRL;
             break;
     }
+
+    const grk_data_type input_data_type
+        = grk_compress_get_recommended_data_type(&compressParams, bitsStored, compressParams.mct);
+
+    // create image that will be passed to encoder
+    const auto components = std::make_unique<grk_image_comp[]>(numComps);
+    for (uint32_t i = 0; i < numComps; ++i)
+    {
+        auto c = &components[i];
+        c->w = width;
+        c->h = height;
+        c->dx = 1;
+        c->dy = 1;
+        c->prec = bitsStored;
+        c->sgnd = sgnd;
+        c->data_type = input_data_type;
+    }
+
+    auto encInputImage = grk_image_new(numComps, components.get(), colourSpace, true);
+    if (!encInputImage)
+        return EC_J2KCodecInvalidParameters;
+
+    somi::scope_guard encInputImage_guard(
+        [&encInputImage]()
+        {
+            if (encInputImage != nullptr)
+                grk_object_unref(&encInputImage->obj);
+        });
+
+    // fill in component data
+    try
+    {
+        for (uint16_t c = 0; c < numComps; ++c)
+        {
+            auto& comp = encInputImage->comps[c];
+            if (input_data_type == GRK_INT_32)
+            {
+                if (bytesPerSample == 1)
+                {
+                    if (sgnd)
+                        fill_grk_component<int8_t, int32_t>(comp,
+                            std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()),
+                            compShift);
+                    else
+                        fill_grk_component<uint8_t, int32_t>(comp,
+                            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()),
+                            compShift);
+                }
+                else if (bytesPerSample == 2)
+                {
+                    if (sgnd)
+                        fill_grk_component<int16_t, int32_t>(comp,
+                            std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2),
+                            compShift);
+                    else
+                        fill_grk_component<uint16_t, int32_t>(comp,
+                            std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2),
+                            compShift);
+                }
+                else
+                {
+                    if (sgnd)
+                        fill_grk_component<int32_t, int32_t>(comp,
+                            std::span<const int32_t>(reinterpret_cast<const int32_t*>(comps[c].data()), comps[c].size() / 4),
+                            compShift);
+                    else
+                        fill_grk_component<uint32_t, int32_t>(comp,
+                            std::span<const uint32_t>(reinterpret_cast<const uint32_t*>(comps[c].data()), comps[c].size() / 4),
+                            compShift);
+                }
+            }
+            else
+            {
+                if (bytesPerSample == 1)
+                {
+                    if (sgnd)
+                        fill_grk_component<int8_t, int16_t>(comp,
+                            std::span<const int8_t>(reinterpret_cast<const int8_t*>(comps[c].data()), comps[c].size()),
+                            compShift);
+                    else
+                        fill_grk_component<uint8_t, int16_t>(comp,
+                            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(comps[c].data()), comps[c].size()),
+                            compShift);
+                }
+                else if (bytesPerSample == 2)
+                {
+                    if (sgnd)
+                        fill_grk_component<int16_t, int16_t>(comp,
+                            std::span<const int16_t>(reinterpret_cast<const int16_t*>(comps[c].data()), comps[c].size() / 2),
+                            compShift);
+                    else
+                        fill_grk_component<uint16_t, int16_t>(comp,
+                            std::span<const uint16_t>(reinterpret_cast<const uint16_t*>(comps[c].data()), comps[c].size() / 2),
+                            compShift);
+                }
+            }
+        }
+    }
+    catch (const std::exception&)
+    {
+        return EC_J2KCodecUnsupportedValue;
+    }
+
 
     grk_stream_params outputStreamParams = {};
 
