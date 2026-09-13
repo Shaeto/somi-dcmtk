@@ -1,0 +1,73 @@
+/*!
+
+\page mod_dcmjp2k dcmjp2k: a compression/decompression library and utility apps
+
+This module contains classes that convert between uncompressed and
+JPEG-2000 compressed representations (transfer syntaxes) of a DICOM
+image object. Both lossless (reversible) and lossy (irreversible)
+JPEG-2000 processes are supported.
+This module implements a family of codecs that are derived
+from class DcmCodec and can be registered in the codec list maintained
+in module dcmdata.
+
+The main interface classes are:
+\li \b DJ2KEncoderRegistration
+\li \b DJ2KDecoderRegistration
+\li \b DJ2KEncoderBase
+\li \b DJ2KDecoderBase
+
+\section Tools
+
+This module contains the following command line tools:
+\li \ref dcmcjp2k
+\li \ref dcmdjp2k
+
+\section Examples
+
+The following example shows how to compress a DICOM image file with lossless JPEG-2000:
+
+\code
+DJ2KEncoderRegistration::registerCodecs(); // register JPEG-2000 codecs
+DcmFileFormat fileformat;
+if (fileformat.loadFile("test.dcm").good())
+{
+  DcmDataset *dataset = fileformat.getDataset();
+  DcmItem *metaInfo = fileformat.getMetaInfo();
+  // parameters for lossless, LRCP progression order, raw J2K/J2C Codestream
+  DJ2KRepresentationParameter rp(0, OFTrue, EJ2O_progression_lrcp, EJ2O_format_j2k);
+
+  // this causes the lossless JPEG-2000 version of the dataset to be created
+  dataset->chooseRepresentation(EXS_JPEG2000LosslessOnly, &params);
+
+  // check if everything went well
+  if (dataset->canWriteXfer(EXS_JPEG2000LosslessOnly))
+  {
+    // store in lossless JPEG-2000 format
+    fileformat.saveFile("test_jp2k.dcm", EXS_JPEG2000LosslessOnly);
+  }
+}
+DJ2KEncoderRegistration::cleanup(); // deregister JPEG-2000 codecs
+\endcode
+
+The following example shows how to decompress a JPEG-2000 compressed DICOM image file:
+
+\code
+DJ2KDecoderRegistration::registerCodecs(); // register JPEG-2000 codecs
+DcmFileFormat fileformat;
+if (fileformat.loadFile("test_jp2k.dcm").good())
+{
+  DcmDataset *dataset = fileformat.getDataset();
+
+  // decompress data set if compressed
+  dataset->chooseRepresentation(EXS_LittleEndianExplicit, NULL);
+
+  // check if everything went well
+  if (dataset->canWriteXfer(EXS_LittleEndianExplicit))
+  {
+    fileformat.saveFile("test_decompressed.dcm", EXS_LittleEndianExplicit);
+  }
+}
+DJ2KDecoderRegistration::cleanup(); // deregister JPEG-2000 codecs
+\endcode
+
+*/
