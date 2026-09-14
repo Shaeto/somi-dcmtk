@@ -26,6 +26,11 @@
 #include "dcmtk/dcmdata/dcitem.h"   /* for class DcmItem */
 #include "dcmtk/dcmjp2k/dj2kutil.h"
 
+#include "jp2kengine.h"
+
+#include <istream>
+#include <span>
+
 OFLogger DCM_dcmjp2kGetLogger()
 {
     // We don't just use a global variable, because constructors of globals are
@@ -106,4 +111,80 @@ EP_Interpretation DcmJp2kHelper::getPhotometricInterpretation(DcmItem* item)
             return getPhotometricInterpretation(photometric);
     }
     return EPI_Unknown;
+}
+
+namespace
+{
+// обертка, которая превращает внешний буфер памяти в std::streambuf
+// следует заменить на std::ispanstream в c++23
+struct memory_buffer : std::streambuf
+{
+    memory_buffer(std::span<char> s)
+    {
+        setg(s.data(), s.data(), s.data() + s.size());
+    }
+
+protected:
+    // Перемещение по относительному смещению (например, seekg(5, std::ios::cur))
+    pos_type seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which = std::ios_base::in) override
+    {
+        if (!(which & std::ios_base::in))
+            return pos_type(off_type(-1));
+
+        char* target = nullptr;
+        if (dir == std::ios_base::beg)
+        {
+            target = eback() + off;  // От начала буфера
+        }
+        else if (dir == std::ios_base::cur)
+        {
+            target = gptr() + off;  // От текущей позиции
+        }
+        else if (dir == std::ios_base::end)
+        {
+            target = egptr() + off;  // От конца буфера
+        }
+
+        // Проверяем границы: нельзя выйти за пределы [eback, egptr]
+        if (!target || target < eback() || target > egptr())
+        {
+            return pos_type(off_type(-1));
+        }
+
+        // Сдвигаем текущий указатель чтения (gptr) на новую позицию
+        setg(eback(), target, egptr());
+        return pos_type(target - eback());  // Возвращаем абсолютную позицию от начала
+    }
+
+    // Перемещение по абсолютной позиции (например, seekg(10))
+    pos_type seekpos(pos_type pos, std::ios_base::openmode which = std::ios_base::in) override
+    {
+        return seekoff(off_type(pos), std::ios_base::beg, which);
+    }
+};
+
+// Единый класс для удобства
+struct memory_stream : private memory_buffer, public std::istream
+{
+    memory_stream(std::span<char> s) : memory_buffer(s), std::istream(static_cast<std::streambuf*>(this))
+    {
+    }
+};
+}
+
+unsigned int DcmJp2kHelper::guessStreamBitness(
+    const void* data, unsigned int len, unsigned int& width, unsigned int& height, unsigned int& num_components, bool& sgnd)
+{
+    if (!data || !len)
+        return 0;
+
+    memory_stream stream(std::span<char>{ reinterpret_cast<char*>(const_cast<void*>(data)), len });
+
+    unsigned int prec;
+
+    OFCondition cond = somi::jp2kHeaderInfo(stream, width, height, num_components, prec, sgnd);
+    if (cond.bad())
+        return 0;
+
+    return prec;
 }

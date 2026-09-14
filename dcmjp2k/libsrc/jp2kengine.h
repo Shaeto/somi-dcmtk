@@ -100,6 +100,15 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
         bool out_sgnd,
         std::span<std::byte>& outBuffer)>& fnOutput);
 
+/* чтение данных из заголовка кодового потока JPEG-2000
+ */
+OFCondition jp2kHeaderInfo(std::istream& code_stream,
+    unsigned int& width,
+    unsigned int& height,
+    unsigned int& num_components,
+    unsigned int& prec,
+    bool& sgnd);
+
 }  // namespace somi
 
 #endif  // SOMI_DCMTK_JP2KENGINE_H

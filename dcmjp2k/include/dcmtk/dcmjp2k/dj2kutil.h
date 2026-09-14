@@ -203,6 +203,23 @@ public:
      */
     static EP_Interpretation getPhotometricInterpretation(DcmItem* item);
     static EP_Interpretation getPhotometricInterpretation(OFString photometric);
+
+    /** helper function that validates input jpeg-2000 stream and is trying to detect stream bitness and
+     *  optionally imae width/height and number of components
+     *  @param data the pointer to memory containing jp2k stream data
+     *  @param len is a number of bytes in jp2k stream
+     *  @param width receive image width
+     *  @param height receive image height
+     *  @param num_components receive image number of color components
+     *  @param sgnd receive data signedness
+     *  @return bitness of a data type or 0 if it is not valid
+     */
+    static unsigned int guessStreamBitness(const void* data,
+        unsigned int len,
+        unsigned int& width,
+        unsigned int& height,
+        unsigned int& num_components,
+        bool& sgnd);
 };
 
 #endif

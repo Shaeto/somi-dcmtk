@@ -566,6 +566,7 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     code_stream.seekg(0, std::ios::end);
     auto end_pos = code_stream.tellg();
     decCompressedStream.stream_len = end_pos;
+    code_stream.seekg(0, std::ios::beg);
 
     grk_decompress_parameters decompressParams = {};
 
@@ -743,6 +744,54 @@ OFCondition jp2kDecodeBuffer(std::istream& code_stream,
     {
         return EC_J2KCodecUnsupportedValue;
     }
+
+    return EC_Normal;
+}
+
+OFCondition jp2kHeaderInfo(std::istream& code_stream,
+    unsigned int& width,
+    unsigned int& height,
+    unsigned int& num_components,
+    unsigned int& prec,
+    bool& sgnd)
+{
+    // compressed image header info
+    grk_header_info headerInfo = {};
+
+    grk_stream_params decCompressedStream = {};
+    decCompressedStream.read_fn = code_istream_read;
+    decCompressedStream.seek_fn = code_istream_seek;
+    decCompressedStream.user_data = static_cast<void*>(&code_stream);
+    code_stream.seekg(0, std::ios::end);
+    auto end_pos = code_stream.tellg();
+    decCompressedStream.stream_len = end_pos;
+    code_stream.seekg(0, std::ios::beg);
+
+    grk_decompress_parameters decompressParams = {};
+
+    grk_object* codec = grk_decompress_init(&decCompressedStream, &decompressParams);
+    if (!codec)
+    {
+        return EC_J2KInvalidCompressedData;
+    }
+
+    somi::scope_guard codec_guard(
+        [&codec]()
+        {
+            if (codec != nullptr)
+                grk_object_unref(codec);
+        });
+
+    if (!grk_decompress_read_header(codec, &headerInfo))
+    {
+        return EC_J2KInvalidCompressedData;
+    }
+
+    num_components = headerInfo.header_image.numcomps;
+    width = headerInfo.header_image.comps[0].w;
+    height = headerInfo.header_image.comps[0].h;
+    prec = headerInfo.header_image.comps[0].prec;
+    sgnd = headerInfo.header_image.comps[0].sgnd;
 
     return EC_Normal;
 }

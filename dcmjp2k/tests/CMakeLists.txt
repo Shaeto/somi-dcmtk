@@ -2,6 +2,7 @@
 DCMTK_ADD_TEST_EXECUTABLE(dcmjp2k_tests
   test_data.cc
   tjp2k.cc
+  thdr.cc
   tests.cc
 )
 

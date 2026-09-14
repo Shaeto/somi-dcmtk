@@ -25,5 +25,6 @@
 #include "dcmtk/ofstd/oftest.h"
 
 OFTEST_REGISTER(dcmjp2k_codec);
+OFTEST_REGISTER(dcmjp2k_read_hdr);
 
 OFTEST_MAIN("dcmjp2k")
