@@ -332,10 +332,10 @@ DCMTK_DCMDATA_EXPORT unsigned long dcmGuessModalityBytes(const char *sopClassUID
  */
 
 /// implementation version name for this version of the toolkit
-#define OFFIS_DTK_IMPLEMENTATION_VERSION_NAME   "NS_SOMI_" PACKAGE_VERSION_NUMBER_TO_STRING(PACKAGE_VERSION_NUMBER)
+#define OFFIS_DTK_IMPLEMENTATION_VERSION_NAME   "SOMI_4_5_0"
 
 /// implementation version name for this version of the toolkit, used for files received in "bit preserving" mode
-#define OFFIS_DTK_IMPLEMENTATION_VERSION_NAME2  "NS_SOMIBP_" PACKAGE_VERSION_NUMBER_TO_STRING(PACKAGE_VERSION_NUMBER)
+#define OFFIS_DTK_IMPLEMENTATION_VERSION_NAME2  "SOMIBP_4_5_0"
 
 /// release date of current toolkit release
 #ifdef DCMTK_BUILD_DATE
@@ -345,7 +345,7 @@ DCMTK_DCMDATA_EXPORT unsigned long dcmGuessModalityBytes(const char *sopClassUID
 #endif
 
 /// UID root for NS-SOMI, registered for OOO NovoScript with DIN in Russian Federation
-#define OFFIS_UID_ROOT                          "1.2.643.2.133.3"
+#define OFFIS_UID_ROOT                          "1.2.643.2.133.1"
 
 /// DCMTK version number for this release
 #define OFFIS_DCMTK_VERSION_NUMBER              PACKAGE_VERSION_NUMBER
@@ -360,7 +360,7 @@ DCMTK_DCMDATA_EXPORT unsigned long dcmGuessModalityBytes(const char *sopClassUID
 #define OFFIS_DCMTK_VERSION                     OFFIS_DCMTK_VERSION_STRING OFFIS_DCMTK_VERSION_SUFFIX
 
 /// Implementation class UID for this release of the toolkit
-#define OFFIS_IMPLEMENTATION_CLASS_UID          OFFIS_UID_ROOT ".0." OFFIS_DCMTK_VERSION_STRING
+#define OFFIS_IMPLEMENTATION_CLASS_UID          OFFIS_UID_ROOT ".0." "4.5.0"
 
 /// Instance creator UID for this release of the toolkit
 #define OFFIS_INSTANCE_CREATOR_UID              OFFIS_IMPLEMENTATION_CLASS_UID
