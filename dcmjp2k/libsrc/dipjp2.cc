@@ -30,8 +30,6 @@
 #include "dcmtk/dcmjp2k/djcparam.h"
 #include "jp2kengine.h"
 
-#include <grok.h>
-
 /*----------------*
  *  constructors  *
  *----------------*/
@@ -320,5 +318,5 @@ int DiJPEG2000Plugin::write(DiImage* dimage, STD_NAMESPACE ostream& stream, cons
 OFString DiJPEG2000Plugin::getLibraryVersionString()
 {
     /* create version information */
-    return (OFString) "JPEG-2000 Grok version " + grk_version();
+    return somi::jp2kLibraryVersionString();
 }

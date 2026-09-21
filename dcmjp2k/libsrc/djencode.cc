@@ -98,3 +98,9 @@ void DJ2KEncoderRegistration::cleanup()
         registered_ = OFFalse;
     }
 }
+
+OFString DJ2KEncoderRegistration::getLibraryVersionString()
+{
+    /* create version information */
+    return somi::jp2kLibraryVersionString();
+}
