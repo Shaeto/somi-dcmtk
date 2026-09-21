@@ -33,6 +33,7 @@
 
 #include "dcmtk/dcmjpeg/djdecode.h"  /* for JPEG decoders */
 #include "dcmtk/dcmjpls/djdecode.h"  /* for JPEG-LS decoders */
+#include "dcmtk/dcmjp2k/djdecode.h"  /* for JPEG-2000 decoders */
 #include "dcmtk/dcmdata/dcrledrg.h"  /* for RLE decoder */
 #include "dcmtk/dcmjpeg/dipijpeg.h"  /* for dcmimage JPEG plugin */
 
@@ -90,6 +91,8 @@ static void cleanup()
     DJDecoderRegistration::cleanup();
     // deregister JPEG-LS decoder
     DJLSDecoderRegistration::cleanup();
+    // deregister JPEG-2000 decoder
+    DJ2KDecoderRegistration::cleanup();
     // deregister RLE decoder
     DcmRLEDecoderRegistration::cleanup();
 #ifdef DEBUG
@@ -238,6 +241,7 @@ int main(int argc, char *argv[])
 #endif
                 COUT << "- " << DiJPEGPlugin::getLibraryVersionString() << OFendl;
                 COUT << "- " << DJLSDecoderRegistration::getLibraryVersionString() << OFendl;
+                COUT << "- " << DJ2KDecoderRegistration::getLibraryVersionString() << OFendl;
                 return EXITCODE_NO_ERROR;
             }
             if (cmd.findOption("--list-decoders"))
@@ -259,6 +263,11 @@ int main(int argc, char *argv[])
                 COUT << "- " << DcmXfer(EXS_JPEGProcess14SV1).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_JPEGLSLossless).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_JPEGLSLossy).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_JPEG2000LosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_JPEG2000).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000LosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_RLELossless).getXferName() << OFendl;
                 return EXITCODE_NO_ERROR;
             }
@@ -378,6 +387,8 @@ int main(int argc, char *argv[])
     DJDecoderRegistration::registerCodecs();
     // register JPEG-LS decoder
     DJLSDecoderRegistration::registerCodecs();
+    // register JPEG-2000 decoder
+    DJ2KDecoderRegistration::registerCodecs();
     // register RLE decoder
     DcmRLEDecoderRegistration::registerCodecs();
 
