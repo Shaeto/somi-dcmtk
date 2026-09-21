@@ -301,6 +301,11 @@ Transfer Syntaxes supported by decoders:
 - JPEG Lossless, Non-hierarchical, 1st Order Prediction
 - JPEG-LS Lossless
 - JPEG-LS Lossy (Near-lossless)
+- JPEG 2000 Image Compression (Lossless Only)
+- JPEG 2000 Image Compression (Lossless or Lossy)
+- High-Throughput JPEG 2000 Image Compression (Lossless Only)
+- High-Throughput JPEG 2000 with RPCL Options Image Compression (Lossless Only)
+- High-Throughput JPEG 2000 Image Compression
 - RLE Lossless
 \endverbatim
 
