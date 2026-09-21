@@ -64,6 +64,11 @@ public:
      */
     static void cleanup();
 
+  /** get version information of the JPEG-2000 library.
+   *  @return name and version number of the JPEG-2000 library
+   */
+  static OFString getLibraryVersionString();
+
 private:
     /// flag indicating whether the encoders are already registered.
     static OFBool registered_;

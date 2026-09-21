@@ -109,6 +109,10 @@ OFCondition jp2kHeaderInfo(std::istream& code_stream,
     unsigned int& prec,
     bool& sgnd);
 
+/* получение информации о версии библиотеки
+ */
+std::string jp2kLibraryVersionString();
+
 }  // namespace somi
 
 #endif  // SOMI_DCMTK_JP2KENGINE_H

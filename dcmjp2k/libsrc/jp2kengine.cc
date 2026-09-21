@@ -796,4 +796,9 @@ OFCondition jp2kHeaderInfo(std::istream& code_stream,
     return EC_Normal;
 }
 
+std::string jp2kLibraryVersionString()
+{
+    return (std::string) "JPEG-2000 Grok version " + grk_version();
+}
+
 }  // namespace somi
