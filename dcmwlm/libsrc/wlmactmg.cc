@@ -147,13 +147,9 @@ WlmActivityManager::WlmActivityManager(
     processTable( )
 {
   // initialize supported abstract transfer syntaxes.
-  supportedAbstractSyntaxes = new char*[2];
-  size_t buflen = strlen( UID_VerificationSOPClass ) + 1;
-  supportedAbstractSyntaxes[0] = new char[buflen];
-  OFStandard::strlcpy( supportedAbstractSyntaxes[0], UID_VerificationSOPClass, buflen );
-  buflen = strlen( UID_FINDModalityWorklistInformationModel ) + 1;
-  supportedAbstractSyntaxes[1] = new char[buflen];
-  OFStandard::strlcpy( supportedAbstractSyntaxes[1], UID_FINDModalityWorklistInformationModel, buflen );
+  supportedAbstractSyntaxes = new OFStringView[2];
+  supportedAbstractSyntaxes[0] = UID_VerificationSOPClass;
+  supportedAbstractSyntaxes[1] = UID_FINDModalityWorklistInformationModel;
   numberOfSupportedAbstractSyntaxes = 2;
 
   // make sure not to let dcmdata remove trailing blank padding or perform other
@@ -175,8 +171,6 @@ WlmActivityManager::~WlmActivityManager()
 // Return Value : none.
 {
   // free memory
-  delete[] supportedAbstractSyntaxes[0];
-  delete[] supportedAbstractSyntaxes[1];
   delete[] supportedAbstractSyntaxes;
 
   OFStandard::shutdownNetwork();
@@ -590,7 +584,7 @@ OFCondition WlmActivityManager::NegotiateAssociation( T_ASC_Association *assoc )
 // Parameters   : assoc - [in] The association (network connection to another DICOM application).
 // Return Value : OFCondition value denoting success or error.
 {
-  const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+  OFStringView transferSyntaxes[4];
   int numTransferSyntaxes = 0;
 
   switch( opt_networkTransferSyntax )
@@ -644,7 +638,7 @@ OFCondition WlmActivityManager::NegotiateAssociation( T_ASC_Association *assoc )
   }
 
   // accept any of the supported abstract syntaxes
-  OFCondition cond = ASC_acceptContextsWithPreferredTransferSyntaxes( assoc->params, (const char**)supportedAbstractSyntaxes, numberOfSupportedAbstractSyntaxes, (const char**)transferSyntaxes, numTransferSyntaxes);
+  OFCondition cond = ASC_acceptContextsWithPreferredTransferSyntaxes( assoc->params, supportedAbstractSyntaxes, numberOfSupportedAbstractSyntaxes, transferSyntaxes, numTransferSyntaxes);
 
   return cond;
 }

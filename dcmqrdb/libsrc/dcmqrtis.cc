@@ -557,7 +557,7 @@ OFCondition DcmQueryRetrieveTelnetInitiator::addPresentationContexts(T_ASC_Param
     */
 
     unsigned int numTransferSyntaxes = 0;
-    const char* transferSyntaxes[] = { NULL, NULL, NULL };
+    OFStringView transferSyntaxes[3];
 
     if (networkTransferSyntax == EXS_LittleEndianImplicit)
     {

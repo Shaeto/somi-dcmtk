@@ -26,6 +26,7 @@
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 
 #include "dcmtk/ofstd/ofthread.h"
+#include "dcmtk/ofstd/ofstrview.h"
 #include "dcmtk/dcmdata/dchashdi.h"
 
 /// maximum length of a line in the loadable DICOM dictionary
@@ -126,7 +127,7 @@ public:
      *  @param key tag key to search for
      *  @param privCreator private creator identifier, may be NULL
      */
-    const DcmDictEntry* findEntry(const DcmTagKey& key, const char *privCreator) const;
+    const DcmDictEntry* findEntry(const DcmTagKey& key, OFNullableStringView privCreator) const;
 
     /** dictionary lookup and remove entry for the given tag key and private creator name.
      *  First the normal tag dictionary is searched.  If not found
@@ -134,7 +135,7 @@ public:
      *  @param key tag key
      *  @param privCreator private creator name, may be NULL
      */
-    void removeEntry(const DcmTagKey& key, const char *privCreator);
+    void removeEntry(const DcmTagKey& key, OFNullableStringView privCreator);
 
     /** dictionary lookup for the given attribute name.
      *  First, the normal tags data dictionary is searched.  If not found, the
@@ -143,7 +144,7 @@ public:
      *  searched, but without their associated private creator identifier.
      *  @param name attribute name to search for
      */
-    const DcmDictEntry* findEntry(const char *name) const;
+    const DcmDictEntry* findEntry(OFNullableStringView name) const;
 
     /// deletes all dictionary entries
     void clear();

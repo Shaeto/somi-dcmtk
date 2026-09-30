@@ -715,7 +715,7 @@ DcmDataDictionary::deleteEntry(const DcmDictEntry& entry)
 }
 
 void
-DcmDataDictionary::removeEntry(const DcmTagKey& key, const char *privCreator)
+DcmDataDictionary::removeEntry(const DcmTagKey& key, OFNullableStringView privCreator)
 {
     DcmDictEntry* e = NULL;
     e = OFconst_cast(DcmDictEntry *, findEntry(key, privCreator));
@@ -752,7 +752,7 @@ DcmDataDictionary::findEntry(const DcmDictEntry& entry) const
 }
 
 const DcmDictEntry*
-DcmDataDictionary::findEntry(const DcmTagKey& key, const char *privCreator) const
+DcmDataDictionary::findEntry(const DcmTagKey& key, OFNullableStringView privCreator) const
 {
     /* first, search in the normal tags data dictionary (including private tags)
      */
@@ -775,7 +775,7 @@ DcmDataDictionary::findEntry(const DcmTagKey& key, const char *privCreator) cons
 }
 
 const DcmDictEntry*
-DcmDataDictionary::findEntry(const char *name) const
+DcmDataDictionary::findEntry(OFNullableStringView name) const
 {
     const DcmDictEntry* e = NULL;
     const DcmDictEntry* ePrivate = NULL;

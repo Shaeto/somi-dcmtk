@@ -28,16 +28,30 @@
 ** DcmDictEntry member functions
 */
 
-static
-char* strdup_new(const char* str)
+namespace {
+
+OFStringView strdup_new(OFStringView str)
 {
-    char* s = NULL;
-    if (str != NULL) {
-        size_t len = strlen(str)+1;
-        s = new char[len];
-        OFStandard::strlcpy(s, str, len);
-    }
-    return s;
+    // do not allocate space for empty strings
+    if (str.empty())
+        return OFStringView();
+
+    char *s = new char[str.size() + 1];
+    memcpy(s, str.data(), str.size());
+    s[str.size()] = '\0';
+
+    return OFStringView(s, str.size());
+}
+
+void strfree_new(OFStringView str)
+{
+    // do not free empty string
+    if (str.empty())
+        return;
+
+    delete[] OFconst_cast(char *, str.data());
+}
+
 }
 
 DcmDictEntry::DcmDictEntry(Uint16 g, Uint16 e, DcmVR vr, 
@@ -47,21 +61,21 @@ DcmDictEntry::DcmDictEntry(Uint16 g, Uint16 e, DcmVR vr,
   : DcmTagKey(g,e),
     upperKey(),
     valueRepresentation(EVR_UNKNOWN),
-    tagName(nam),
+    tagName(nam ? nam : OFStringView()),
     valueMultiplicityMin(vmMin),
     valueMultiplicityMax(vmMax),
-    standardVersion(vers),
+    standardVersion(vers ? vers : OFStringView()),
     stringsAreCopies(doCopyStrings),
     groupRangeRestriction(DcmDictRange_Unspecified),
     elementRangeRestriction(DcmDictRange_Unspecified),
-    privateCreator(pcreator)
+    privateCreator(pcreator ? pcreator : OFStringView())
 {
     upperKey.set(g,e);  /* default: make upper key same as normal key */
     valueRepresentation.setVR(vr);
     if (doCopyStrings) {
-        tagName = strdup_new(nam);
-        standardVersion = strdup_new(vers);
-        privateCreator = strdup_new(pcreator);
+        tagName = strdup_new(tagName);
+        standardVersion = strdup_new(standardVersion);
+        privateCreator = strdup_new(privateCreator);
     }
 }
 
@@ -72,21 +86,21 @@ DcmDictEntry::DcmDictEntry(Uint16 g, Uint16 e, Uint16 ug, Uint16 ue, DcmVR vr,
   : DcmTagKey(g,e),
     upperKey(),
     valueRepresentation(EVR_UNKNOWN),
-    tagName(nam),
+    tagName(nam ? nam : OFStringView()),
     valueMultiplicityMin(vmMin),
     valueMultiplicityMax(vmMax),
-    standardVersion(vers),
+    standardVersion(vers ? vers : OFStringView()),
     stringsAreCopies(doCopyStrings),
     groupRangeRestriction(DcmDictRange_Unspecified),
     elementRangeRestriction(DcmDictRange_Unspecified),
-    privateCreator(pcreator)
+    privateCreator(pcreator ? pcreator : OFStringView())
 {
     upperKey.set(ug, ue);
     valueRepresentation.setVR(vr);
     if (doCopyStrings) {
-        tagName = strdup_new(nam);
-        standardVersion = strdup_new(vers);
-        privateCreator = strdup_new(pcreator);
+        tagName = strdup_new(tagName);
+        standardVersion = strdup_new(standardVersion);
+        privateCreator = strdup_new(privateCreator);
     }
 }
 
@@ -116,9 +130,9 @@ DcmDictEntry::~DcmDictEntry()
 {
     if (stringsAreCopies) {
         /* we have allocated them so it is ok to deallocate them */
-        delete[] OFconst_cast(char *, tagName);
-        delete[] OFconst_cast(char *, standardVersion);
-        delete[] OFconst_cast(char *, privateCreator);
+        strfree_new(tagName);
+        strfree_new(standardVersion);
+        strfree_new(privateCreator);
     }
 }
 

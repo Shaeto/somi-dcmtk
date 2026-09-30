@@ -119,8 +119,8 @@ OFCondition DSRCompositeReferenceValue::print(STD_NAMESPACE ostream &stream,
     if (!(flags & DSRTypes::PF_printSOPClassUID))
     {
         /* look up name of known SOP classes */
-        const char *className = dcmFindNameOfUID(SOPClassUID.c_str());
-        if (className != NULL)
+        OFStringView className = dcmFindNameOfUID(SOPClassUID);
+        if (!className.empty())
             sopClassString = className;
     }
     /* and then, print it */
@@ -158,7 +158,7 @@ OFCondition DSRCompositeReferenceValue::writeXML(STD_NAMESPACE ostream &stream,
     {
         stream << "<sopclass uid=\"" << SOPClassUID << "\">";
         /* retrieve name of SOP class (if known) */
-        stream << dcmFindNameOfUID(SOPClassUID.c_str(), "" /* empty value as default */);
+        stream << dcmFindNameOfUID(SOPClassUID, "" /* empty value as default */);
         stream << "</sopclass>" << OFendl;
         stream << "<instance uid=\"" << SOPInstanceUID << "\"/>" << OFendl;
     }
@@ -251,7 +251,7 @@ OFCondition DSRCompositeReferenceValue::renderHTML(STD_NAMESPACE ostream &docStr
     docStream << "<a href=\"" << (urlPrefix == NULL ? DEFAULT_HTML_HYPERLINK_PREFIX_FOR_COMPOSITE_OBJECTS : urlPrefix);
     docStream << "?composite=" << SOPClassUID << "+" << SOPInstanceUID << "\">";
     /* retrieve name of SOP class (if known) */
-    docStream << dcmFindNameOfUID(SOPClassUID.c_str(), "unknown composite object");
+    docStream << dcmFindNameOfUID(SOPClassUID, "unknown composite object");
     docStream << "</a>";
     return EC_Normal;
 }
@@ -260,7 +260,7 @@ OFCondition DSRCompositeReferenceValue::renderHTML(STD_NAMESPACE ostream &docStr
 const OFString DSRCompositeReferenceValue::getSOPClassName(const OFString &defaultName) const
 {
     /* lookup name associated with the SOP class UID */
-    return SOPClassUID.empty() ? "" : dcmFindNameOfUID(SOPClassUID.c_str(), defaultName.c_str());
+    return SOPClassUID.empty() ? "" : OFString(dcmFindNameOfUID(SOPClassUID, defaultName));
 }
 
 

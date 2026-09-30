@@ -533,11 +533,11 @@ void DiImage::convertPixelData()
     DcmPixelData *pixel = Document->getPixelData();
     const DcmEVR evr = pixel->getVR();
     const OFBool compressed = Document->isCompressed();
-    const char *xferUID = DcmXfer(Document->getTransferSyntax()).getXferID();
-    const char *xferName = dcmFindNameOfUID(xferUID);
+    OFStringView xferUID = DcmXfer(Document->getTransferSyntax()).getXferID();
+    OFStringView xferName = dcmFindNameOfUID(xferUID);
     // output some useful information, e.g. for tracing purposes
     DCMIMGLE_TRACE("Pixel Data VR: " << DcmVR(evr).getVRName() << ", " << (compressed ? "Compressed" : "Uncompressed")
-        << " (" << ((xferName != NULL) ? xferName : xferUID) << ")");
+        << " (" << ((!xferName.empty()) ? xferName : xferUID) << ")");
     DCMIMGLE_TRACE("First frame: " << FirstFrame << ", Number of frames: " << NumberOfFrames
         << ", Total number of frames: " << TotalNumberOfFrames);
     DCMIMGLE_TRACE("Columns: " << Columns << ", Rows: " << Rows << ", Samples per Pixel: " << SamplesPerPixel

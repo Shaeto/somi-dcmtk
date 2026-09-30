@@ -297,7 +297,7 @@ OFBool IODRule::setVM(const OFString& val)
 OFCondition IODRule::check(DcmItem& item, const OFBool quiet)
 {
     OFCondition result;
-    const OFString tagName = DcmTag(m_Key).getTagName();
+    OFStringView tagName = DcmTag(m_Key).getTagName();
     DcmElement* elem       = NULL;
     OFCondition searchCond = item.findAndGetElement(m_Key, elem, OFFalse /* only this level */);
     /* NB: type 1C and 2C cannot be checked, assuming to be optional */

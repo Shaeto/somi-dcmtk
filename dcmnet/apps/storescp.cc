@@ -98,7 +98,7 @@ static void cleanChildren(pid_t pid, OFBool synch);
 static void sanitizeAETitle(OFString& aet);
 static OFCondition acceptUnknownContextsWithPreferredTransferSyntaxes(
          T_ASC_Parameters * params,
-         const char* transferSyntaxes[],
+         OFStringView transferSyntaxes[],
          int transferSyntaxCount,
          T_ASC_SC_ROLE acceptedRole = ASC_SC_ROLE_DEFAULT);
 
@@ -1108,15 +1108,12 @@ static OFCondition acceptAssociation(T_ASC_Network *net, DcmAssociationConfigura
   PRIVATE_STORESCP_VARIABLES
 #endif
 
-  const char* knownAbstractSyntaxes[] =
+  OFStringView knownAbstractSyntaxes[] =
   {
     UID_VerificationSOPClass
   };
 
-  const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 10
-                                     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 20
-                                     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 30
-                                     NULL, NULL, NULL, NULL, NULL, NULL };                         // +6
+  OFStringView transferSyntaxes[36];
   int numTransferSyntaxes = 0;
 
   // try to receive an association. Here we either want to use blocking or
@@ -2738,7 +2735,7 @@ findPresentationContextID(LST_HEAD * head,
  */
 static OFCondition acceptUnknownContextsWithTransferSyntax(
   T_ASC_Parameters * params,
-  const char* transferSyntax,
+  OFNullableStringView transferSyntax,
   T_ASC_SC_ROLE acceptedRole)
 {
   OFCondition cond = EC_Normal;
@@ -2763,7 +2760,7 @@ static OFCondition acceptUnknownContextsWithTransferSyntax(
       /* check the transfer syntax */
       for (k = 0; (k < OFstatic_cast(int, pc.transferSyntaxCount)) && !accepted; k++)
       {
-        if (strcmp(pc.proposedTransferSyntaxes[k], transferSyntax) == 0)
+        if (OFStringView(pc.proposedTransferSyntaxes[k]) == transferSyntax)
         {
           accepted = OFTrue;
         }
@@ -2816,7 +2813,7 @@ static OFCondition acceptUnknownContextsWithTransferSyntax(
  */
 static OFCondition acceptUnknownContextsWithPreferredTransferSyntaxes(
   T_ASC_Parameters * params,
-  const char* transferSyntaxes[], int transferSyntaxCount,
+  OFStringView transferSyntaxes[], int transferSyntaxCount,
   T_ASC_SC_ROLE acceptedRole)
 {
   OFCondition cond = EC_Normal;

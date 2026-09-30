@@ -222,7 +222,7 @@ OFCondition DcmSCU::initNetwork()
     while ((contIt != endOfContList) && (nextFreePresID <= 255))
     {
         const Uint16 numTransferSyntaxes = OFstatic_cast(Uint16, (*contIt).transferSyntaxes.size());
-        const char** transferSyntaxes    = new const char*[numTransferSyntaxes];
+        OFStringView* transferSyntaxes    = new OFStringView[numTransferSyntaxes]{};
 
         // Iterate over transfer syntaxes within one presentation context
         OFListIterator(OFString) syntaxIt        = (*contIt).transferSyntaxes.begin();
@@ -231,7 +231,7 @@ OFCondition DcmSCU::initNetwork()
         // copy all transfer syntaxes to array
         while (syntaxIt != endOfSyntaxList)
         {
-            transferSyntaxes[sNum] = (*syntaxIt).c_str();
+            transferSyntaxes[sNum] = (*syntaxIt);
             ++syntaxIt;
             ++sNum;
         }
@@ -318,7 +318,7 @@ OFCondition DcmSCU::negotiateAssociation()
     return EC_Normal;
 }
 
-OFCondition DcmSCU::addPresentationContext(const OFString& abstractSyntax,
+OFCondition DcmSCU::addPresentationContext(OFStringView abstractSyntax,
                                            const OFList<OFString>& xferSyntaxes,
                                            const T_ASC_SC_ROLE role)
 
@@ -357,8 +357,8 @@ void DcmSCU::clearPresentationContexts()
 
 // Returns usable presentation context ID for a given abstract syntax UID and
 // transfer syntax UID. 0 if none matches.
-T_ASC_PresentationContextID DcmSCU::findPresentationContextID(const OFString& abstractSyntax,
-                                                              const OFString& transferSyntax,
+T_ASC_PresentationContextID DcmSCU::findPresentationContextID(OFStringView abstractSyntax,
+                                                              OFStringView transferSyntax,
                                                               const T_ASC_SC_ROLE requestorRole)
 {
     if (!isConnected())
@@ -379,10 +379,10 @@ T_ASC_PresentationContextID DcmSCU::findPresentationContextID(const OFString& ab
     (void)LST_Position(l, (LST_NODE*)pc);
     while (pc && !found)
     {
-        found = (strcmp(pc->abstractSyntax, abstractSyntax.c_str()) == 0);
+        found = OFStringView(pc->abstractSyntax) == abstractSyntax;
         found &= (pc->result == ASC_P_ACCEPTANCE);
         if (!transferSyntax.empty()) // ignore transfer syntax if not specified
-            found &= (strcmp(pc->acceptedTransferSyntax, transferSyntax.c_str()) == 0);
+            found &= OFStringView(pc->acceptedTransferSyntax) == transferSyntax;
         if (found)
             found &= pc->acceptedSCRole == ascRole2dulRole(requestorRole);
         if (!found)
@@ -813,8 +813,8 @@ OFCondition DcmSCU::sendSTORERequest(const T_ASC_PresentationContextID presID,
     /* No appropriate presentation context for sending */
     if (pcid == 0)
     {
-        OFString sopClassName = dcmFindNameOfUID(sopClassUID.c_str(), sopClassUID.c_str());
-        OFString xferName     = xfer.getXferName();
+        OFStringView sopClassName = dcmFindNameOfUID(sopClassUID, sopClassUID);
+        OFStringView xferName     = xfer.getXferName();
         DCMNET_ERROR("No presentation context found for sending C-STORE with SOP Class / Transfer Syntax: "
                      << sopClassName << " / " << xferName);
         delete fileformat;
@@ -1425,7 +1425,7 @@ OFString DcmSCU::createStorageFilename(DcmDataset* dataset)
     // Create unique filename
     if (sopClassUID.empty() || sopInstanceUID.empty())
         return "";
-    OFString name = dcmSOPClassUIDToModality(sopClassUID.c_str(), "UNKNOWN");
+    OFString name(dcmSOPClassUIDToModality(sopClassUID, "UNKNOWN"));
     name += ".";
     name += sopInstanceUID;
     OFStandard::sanitizeFilename(name);

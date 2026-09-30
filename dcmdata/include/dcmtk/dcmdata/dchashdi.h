@@ -25,6 +25,7 @@
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 #include "dcmtk/ofstd/oflist.h"
 #include "dcmtk/ofstd/ofstream.h"
+#include "dcmtk/ofstd/ofstrview.h"
 #include "dcmtk/dcmdata/dcdefine.h"
 
 class DcmDictEntry;
@@ -95,7 +96,7 @@ public:
      *  @param privCreator private creator identifier, may be NULL
      *  @return pointer to entry (if found), otherwise NULL
      */
-    DcmDictEntry *find(const DcmTagKey& key, const char *privCreator);
+    DcmDictEntry *find(const DcmTagKey& key, OFStringView privCreator);
 
 private:
 
@@ -224,16 +225,16 @@ public:
 
     /** hash table lookup for the given tag key and private creator name
      *  @param key tag key of the entry to be searched for
-     *  @param privCreator private creator identifier, may be NULL
+     *  @param privCreator private creator identifier, may be empty
      *  @return pointer to entry (if found), otherwise NULL
      */
-    const DcmDictEntry* get(const DcmTagKey& key, const char *privCreator) const;
+    const DcmDictEntry* get(const DcmTagKey& key, OFStringView privCreator) const;
 
     /** deletes the entry for the given tag and private creator identifier
      *  @param key tag key of the entry to be deleted
      *  @param privCreator private creator identifier, may be NULL
      */
-    void del(const DcmTagKey& key, const char *privCreator);
+    void del(const DcmTagKey& key, OFStringView privCreator);
 
     // iterator over the contents of the hash table
     friend class DcmHashDictIterator;
@@ -267,7 +268,7 @@ private:
      *  @param privCreator private creator identifier, may be NULL
      *  @return hash value
      */
-    int hash(const DcmTagKey* key, const char *privCreator) const;
+    int hash(const DcmTagKey* key, OFStringView privCreator) const;
 
     /** inserts new entry into given list
      *  @param lst list to add to
@@ -282,7 +283,7 @@ private:
      *  @param privCreator private creator identifier, may be NULL
      *  @return pointer to removed element, if any
      */
-    DcmDictEntry* removeInList(DcmDictEntryList& lst, const DcmTagKey& key, const char *privCreator);
+    DcmDictEntry* removeInList(DcmDictEntryList& lst, const DcmTagKey& key, OFStringView privCreator);
 
     /** searches entry for the given tag and private creator identifier
      *  @param lst list to search in
@@ -290,7 +291,7 @@ private:
      *  @param privCreator private creator identifier, may be NULL
      *  @return pointer to found element, NULL if not found
      */
-    DcmDictEntry* findInList(DcmDictEntryList& lst, const DcmTagKey& key, const char *privCreator) const;
+    DcmDictEntry* findInList(DcmDictEntryList& lst, const DcmTagKey& key, OFStringView privCreator) const;
 
     /** array of (hash table size) pointers to DcmDictEntryList elements
      *  implementing the different buckets of the hash table

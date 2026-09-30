@@ -609,7 +609,8 @@ OFCondition DcmSignature::createSignature(
         if (elemXferUID)
         {
           DcmXfer xid(xfer);
-          result = elemXferUID->putString(xid.getXferID());
+          OFStringView sv_ = xid.getXferID();
+          result = elemXferUID->putString(sv_.data(), sv_.size());
           if (result.good()) result = macItem->insert(elemXferUID, OFTrue);
           if (result.bad())
           {

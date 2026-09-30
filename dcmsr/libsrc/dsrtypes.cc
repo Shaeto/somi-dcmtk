@@ -968,7 +968,7 @@ OFCondition DSRTypes::addElementToDataset(OFCondition &result,
                                           DcmElement *delem,
                                           const OFString &vm,
                                           const OFString &type,
-                                          const char *moduleName)
+                                          OFStringView moduleName)
 {
     if (delem != NULL)
     {
@@ -1109,12 +1109,12 @@ OFBool DSRTypes::checkElementValue(DcmElement *delem,
                                    const OFString &vm,
                                    const OFString &type,
                                    const OFCondition &searchCond,
-                                   const char *moduleName,
+                                   OFStringView moduleName,
                                    const OFBool acceptViolation)
 {
     OFBool result = OFTrue;
-    const OFString tagName = DcmTag(tagKey).getTagName();
-    const OFString module = (moduleName == NULL) ? "SR document" : moduleName;
+    const OFString tagName(DcmTag(tagKey).getTagName());
+    const OFString module(moduleName.empty() ? "SR document" : moduleName);
     /* NB: type 1C and 2C cannot be checked, assuming to be optional */
     if (((type == "1") || (type == "2")) && searchCond.bad())
     {
@@ -1165,7 +1165,7 @@ OFBool DSRTypes::checkElementValue(DcmElement &delem,
                                    const OFString &vm,
                                    const OFString &type,
                                    const OFCondition &searchCond,
-                                   const char *moduleName,
+                                   OFStringView moduleName,
                                    const OFBool acceptViolation)
 {
     /* call the real function */
@@ -1177,7 +1177,7 @@ OFCondition DSRTypes::getAndCheckElementFromDataset(DcmItem &dataset,
                                                     DcmElement &delem,
                                                     const OFString &vm,
                                                     const OFString &type,
-                                                    const char *moduleName,
+                                                    OFStringView moduleName,
                                                     const OFBool acceptViolation)
 {
     DcmStack stack;
@@ -1207,7 +1207,7 @@ OFCondition DSRTypes::getAndCheckStringValueFromDataset(DcmItem &dataset,
                                                         OFString &stringValue,
                                                         const OFString &vm,
                                                         const OFString &type,
-                                                        const char *moduleName,
+                                                        OFStringView moduleName,
                                                         const OFBool acceptViolation)
 {
     DcmStack stack;
@@ -1226,8 +1226,8 @@ OFCondition DSRTypes::getAndCheckStringValueFromDataset(DcmItem &dataset,
     } else {
         if ((type == "1") || (type == "2"))
         {
-            const OFString tagName = DcmTag(tagKey).getTagName();
-            const OFString module = (moduleName == NULL) ? "SR document" : moduleName;
+            const OFString tagName(DcmTag(tagKey).getTagName());
+            const OFString module(moduleName.empty() ? "SR document" : moduleName);
             DCMSR_WARN(tagName << " " << tagKey << " absent in " << module << " (type " << type << ")");
         }
     }

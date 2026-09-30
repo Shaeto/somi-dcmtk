@@ -1472,8 +1472,8 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
             /* output the creator of this private tag (but not for the creator tag itself) */
             if (!tag.isPrivateReservation())
             {
-                const char *creator = tag.getPrivateCreator();
-                if (creator != NULL)
+                OFStringView creator = tag.getPrivateCreator();
+                if (!creator.empty())
                 {
                     out << " privateCreator=\"";
                     out << creator << "\"";
@@ -1486,7 +1486,7 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
             }
         } else {
             /* write attribute keyword if known (and the official name is used in the data dictionary) */
-            const OFString tagName = getTagName();
+            const OFString tagName = OFString(getTagName());
             if ((tagName != DcmTag_ERROR_TagName) &&
                 /* check for DCMTK-specific name prefixes used for old ACR NEMA and retired tags */
                 (tagName.substr(0, 8) != "RETIRED_") && (tagName.substr(0, 9) != "ACR_NEMA_"))
@@ -1503,7 +1503,7 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
         out << " len=\"" << getLengthField() << "\"";
         /* tag name (if known and not suppressed) */
         if (!(flags & DCMTypes::XF_omitDataElementName))
-            out << " name=\"" << OFStandard::convertToMarkupString(getTagName(), xmlString) << "\"";
+            out << " name=\"" << OFStandard::convertToMarkupString(OFString(getTagName()), xmlString) << "\"";
         /* value loaded = no (or absent)*/
         if (!valueLoaded())
             out << " loaded=\"no\"";

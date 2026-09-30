@@ -271,7 +271,7 @@ OFBool DVPSStoredPrint::isImageStorageSOPClass(OFString& sopclassuid)
 {
   for (int i=0; i<numberOfDcmImageSOPClassUIDs; i++)
   {
-    if (dcmImageSOPClassUIDs[i] && (sopclassuid == dcmImageSOPClassUIDs[i])) return OFTrue;
+    if (sopclassuid == dcmImageSOPClassUIDs[i]) return OFTrue;
   }
   return OFFalse;
 }

@@ -287,7 +287,7 @@ OFCondition DSRSOPInstanceReferenceList::SeriesStruct::writeXML(STD_NAMESPACE os
             stream << "<value>" << OFendl;
             stream << "<sopclass uid=\"" << instance->SOPClassUID << "\">";
             /* retrieve name of SOP class (if known) */
-            stream << dcmFindNameOfUID(instance->SOPClassUID.c_str(), "" /* empty value as default */);
+            stream << dcmFindNameOfUID(instance->SOPClassUID, "" /* empty value as default */);
             stream << "</sopclass>" << OFendl;
             stream << "<instance uid=\"" << instance->InstanceUID << "\"/>" << OFendl;
             /* purpose of reference (optional) */
@@ -837,7 +837,7 @@ OFCondition DSRSOPInstanceReferenceList::read(DcmItem &dataset,
     checkElementValue(sequence, SequenceTag, "1-n", "1C", result);
     if (result.good())
     {
-        OFString sequenceName = DcmTag(SequenceTag).getTagName();
+        OFString sequenceName(DcmTag(SequenceTag).getTagName());
         /* iterate over all sequence items */
         DcmObject *object = NULL;
         while ((object = sequence->nextInContainer(object)) != NULL)
@@ -1345,7 +1345,7 @@ const OFString &DSRSOPInstanceReferenceList::getSOPClassName(OFString &stringVal
     if (!getSOPClassUID(sopClassUID).empty())
     {
         /* lookup name associated with the SOP class UID */
-        stringValue = dcmFindNameOfUID(sopClassUID.c_str(), defaultName.c_str());
+        stringValue = dcmFindNameOfUID(sopClassUID, defaultName);
     } else
         stringValue.clear();
     return stringValue;

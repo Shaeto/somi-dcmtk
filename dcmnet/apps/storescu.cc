@@ -973,9 +973,9 @@ addPresentationContext(T_ASC_Parameters *params,
   const OFString &transferSyntax,
   T_ASC_SC_ROLE proposedRole = ASC_SC_ROLE_DEFAULT)
 {
-  const char *c_p = transferSyntax.c_str();
+  OFStringView transferSyntaxes[1] = { transferSyntax };
   OFCondition cond = ASC_addPresentationContext(params, OFstatic_cast(T_ASC_PresentationContextID, presentationContextId),
-    abstractSyntax.c_str(), &c_p, 1, proposedRole);
+    abstractSyntax, transferSyntaxes, 1, proposedRole);
   return cond;
 }
 
@@ -987,12 +987,12 @@ addPresentationContext(T_ASC_Parameters *params,
   T_ASC_SC_ROLE proposedRole = ASC_SC_ROLE_DEFAULT)
 {
   // create an array of supported/possible transfer syntaxes
-  const char **transferSyntaxes = new const char*[transferSyntaxList.size()];
+  OFStringView *transferSyntaxes = new OFStringView[transferSyntaxList.size()]{};
   int transferSyntaxCount = 0;
   OFListConstIterator(OFString) s_cur = transferSyntaxList.begin();
   OFListConstIterator(OFString) s_end = transferSyntaxList.end();
   while (s_cur != s_end) {
-    transferSyntaxes[transferSyntaxCount++] = (*s_cur).c_str();
+    transferSyntaxes[transferSyntaxCount++] = (*s_cur);
     ++s_cur;
   }
 
@@ -1081,7 +1081,7 @@ addStoragePresentationContexts(T_ASC_Parameters *params,
     // add the (short list of) known storage SOP classes to the list
     // the array of Storage SOP Class UIDs comes from dcuid.h
     for (int i = 0; i < numberOfDcmShortSCUStorageSOPClassUIDs; i++)
-      sopClasses.push_back(dcmShortSCUStorageSOPClassUIDs[i]);
+      sopClasses.push_back(OFString(dcmShortSCUStorageSOPClassUIDs[i]));
   }
 
   // thin out the SOP classes to remove any duplicates
@@ -1384,8 +1384,8 @@ storeSCU(T_ASC_Association *assoc, const char *fname)
   {
     if (storescuLogger.isEnabledFor(OFLogger::ERROR_LOG_LEVEL))
     {
-      const char *modalityName = dcmSOPClassUIDToModality(sopClass);
-      if (!modalityName) modalityName = dcmFindNameOfUID(sopClass, "unknown SOP class");
+      OFStringView modalityName = dcmSOPClassUIDToModality(sopClass);
+      if (modalityName.empty()) modalityName = dcmFindNameOfUID(sopClass, "unknown SOP class");
       OFLOG_ERROR(storescuLogger, "No presentation context for: (" << modalityName << ") " << sopClass);
     }
     renameFile(fname, ".bad");
@@ -1429,8 +1429,8 @@ storeSCU(T_ASC_Association *assoc, const char *fname)
   /* the following is needed, because the presentation context ID is not shown otherwise */
   if (storescuLogger.isEnabledFor(OFLogger::DEBUG_LOG_LEVEL))
   {
-    const char *sopClassName = dcmFindKeywordOfUID(sopClass, sopClass /*defaultValue*/);
-    const char *netXferName = dcmFindKeywordOfUID(netTransfer.getXferID(), netTransfer.getXferID() /*defaultValue*/);
+    OFStringView sopClassName = dcmFindKeywordOfUID(sopClass, sopClass /*defaultValue*/);
+    OFStringView netXferName = dcmFindKeywordOfUID(netTransfer.getXferID(), netTransfer.getXferID() /*defaultValue*/);
     OFLOG_DEBUG(storescuLogger, "  using Presentation Context ID " << OFstatic_cast(int, presID)
       << " = " << sopClassName << " with " << netXferName << " transfer syntax");
   }

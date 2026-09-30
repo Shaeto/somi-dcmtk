@@ -276,7 +276,7 @@ void DcmSignatureHelper::printSignatureItemPosition(DcmStack& stack, OFString& s
   DcmObject *elem = NULL;
   DcmSequenceOfItems *sq = NULL;
   unsigned long sqCard=0;
-  const char *tagname = NULL;
+  OFStringView tagname;
   unsigned long m=0;
   char buf[30];
   if (stack.card() > 2)
@@ -305,7 +305,7 @@ void DcmSignatureHelper::printSignatureItemPosition(DcmStack& stack, OFString& s
           sq = OFstatic_cast(DcmSequenceOfItems *, elem);
           DcmTag currentTag(elem->getTag());
           tagname = currentTag.getTagName();
-          if (tagname) str.append(tagname); else
+          if (!tagname.empty()) str.append(tagname); else
           {
             OFStandard::snprintf(buf, sizeof(buf), "(%04x,%04x)", elem->getTag().getGroup(), elem->getTag().getElement());
             str.append(buf);
@@ -787,7 +787,6 @@ void DcmSignatureHelper::printSignatureDetails(DcmSignature& sig, DcmStack& stac
   DcmAttributeTag at(DCM_DataElementsSigned);
   DcmTagKey tagkey;
   DcmTag tag;
-  const char *tagName = NULL;
 
   if (EC_Normal == sig.getCurrentSignatureUID(aString))
     DCMSIGN_WARN("Signature #" << count << " UID=" << aString);
@@ -821,8 +820,8 @@ void DcmSignatureHelper::printSignatureDetails(DcmSignature& sig, DcmStack& stac
         if (EC_Normal == at.getTagVal(tagkey, n))
         {
           tag = tagkey;
-          tagName = tag.getTagName();
-          DCMSIGN_INFO("      " << tagkey << " " << (tagName != NULL ? tagName : ""));
+          OFStringView tagName = tag.getTagName();
+          DCMSIGN_INFO("      " << tagkey << " " << tagName);
         }
       }
     }

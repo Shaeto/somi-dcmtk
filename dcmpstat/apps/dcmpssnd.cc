@@ -105,7 +105,7 @@ static OFCondition sendImage(T_ASC_Association *assoc, const char *sopClass, con
       if (messageClient)
       {
         OFString buf("unable to send image: no presentation context for ");
-        const char *sopClassName = dcmFindNameOfUID(sopClass);
+        OFStringView sopClassName = dcmFindNameOfUID(sopClass);
         if (sopClassName == NULL) buf.append(sopClass); else buf.append(sopClassName);
         buf.append("\n");
         messageClient->notifySentDICOMObject(DVPSIPCMessage::statusWarning, buf.c_str());
@@ -151,10 +151,10 @@ static OFCondition sendImage(T_ASC_Association *assoc, const char *sopClass, con
         if (rsp.DimseStatus == STATUS_Success) operationStatus = DVPSIPCMessage::statusOK;
         else operationStatus = DVPSIPCMessage::statusWarning;
       }
-      const char *sopClassName = dcmFindNameOfUID(sopClass);
-      const char *successName = "failed";
+      OFStringView sopClassName = dcmFindNameOfUID(sopClass);
+      OFStringView successName = "failed";
       if (operationStatus == DVPSIPCMessage::statusOK) successName = "successful";
-      if (sopClassName==NULL) sopClassName = sopClass;
+      if (sopClassName.empty()) sopClassName = sopClass;
       unsigned long fileSize = 0;
       struct stat fileStat;
       if (0 == stat(imgFile, &fileStat)) fileSize = fileStat.st_size;
@@ -277,7 +277,7 @@ static OFCondition addAllStoragePresentationContexts(T_ASC_Parameters *params, i
     OFCondition cond = EC_Normal;
     int pid = 1;
 
-    const char* transferSyntaxes[3];
+    OFStringView transferSyntaxes[3];
     int transferSyntaxCount = 0;
 
     if (opt_implicitOnly)

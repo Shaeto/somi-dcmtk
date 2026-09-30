@@ -112,21 +112,21 @@ void DcmUniqueIdentifier::print(STD_NAMESPACE ostream &out,
         getString(stringVal, stringLen);
         if ((stringVal != NULL) && (stringLen > 0))
         {
-            const char *symbol = NULL;
+            OFStringView symbol;
             if (!(flags & DCMTypes::PF_doNotMapUIDsToNames))
             {
                 /* check whether UID number can be mapped to a UID name */
-                symbol = dcmFindNameOfUID(stringVal);
+                symbol = dcmFindNameOfUID(OFreinterpret_cast(const char *, stringVal));
             }
-            if ((symbol != NULL) && (strlen(symbol) > 0))
+            if (!symbol.empty())
             {
-                const size_t bufSize = strlen(symbol) + 1 /* for "=" */ + 1;
+                const size_t bufSize = symbol.size() + 1 /* for "=" */ + 1;
                 char *buffer = new char[bufSize];
                 if (buffer != NULL)
                 {
                     /* concatenate "=" and the UID name */
                     OFStandard::strlcpy(buffer, "=", bufSize);
-                    OFStandard::strlcat(buffer, symbol, bufSize);
+                    OFStandard::strlcat(buffer, symbol.data(), bufSize);
                     printInfoLine(out, flags, level, buffer, NULL /*tag*/, OFFalse /*isInfo*/);
                     /* delete temporary character buffer */
                     delete[] buffer;
@@ -170,24 +170,23 @@ OFCondition DcmUniqueIdentifier::putString(const char *stringVal)
 OFCondition DcmUniqueIdentifier::putString(const char *stringVal,
                                            const Uint32 stringLen)
 {
-    const char *uid = stringVal;
-    Uint32 uidLen = stringLen;
+    OFStringView uid(stringVal, stringLen);
     /* check whether parameter contains a UID name instead of a UID number */
-    if ((stringVal != NULL) && (stringVal[0] == '='))
+    if (!uid.empty() && (uid[0] == '='))
     {
-        uid = dcmFindUIDFromName(stringVal + 1);
+        OFStringView uid1 = dcmFindUIDFromName(uid.substr(1));
         /* check whether UID name could be mapped to a UID number */
-        if (uid == NULL)
+        if (uid1.empty())
         {
             DCMDATA_DEBUG("DcmUniqueIdentifier::putString() cannot map UID name '"
-                << OFSTRING_GUARD(stringVal + 1) << "' to UID value");
+                << uid.substr(1) << "' to UID value");
             /* return with an error */
             return EC_UnknownUIDName;
         } else
-            uidLen = OFstatic_cast(Uint32, strlen(uid));
+            uid = uid1;
     }
     /* call inherited method to set the UID string */
-    return DcmByteString::putString(uid, uidLen);
+    return DcmByteString::putString(uid.data(), uid.size());
 }
 
 

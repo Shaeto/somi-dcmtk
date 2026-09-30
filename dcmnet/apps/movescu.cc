@@ -1003,7 +1003,7 @@ addPresentationContext(T_ASC_Parameters *params,
     ** transmission.
     */
 
-    const char *transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
     switch (opt_out_networkTransferSyntax) {
@@ -1062,13 +1062,11 @@ addPresentationContext(T_ASC_Parameters *params,
 static OFCondition
 acceptSubAssoc(T_ASC_Network *aNet, T_ASC_Association **assoc, OFBool secureConnection)
 {
-    const char *knownAbstractSyntaxes[] = {
+    OFStringView knownAbstractSyntaxes[] = {
         UID_VerificationSOPClass
     };
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 10
-                                       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 20
-                                       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 30
-                                       NULL, NULL, NULL, NULL, NULL, NULL };                         // +6
+    OFStringView transferSyntaxes[36];
+
     int numTransferSyntaxes;
     OFString temp_str;
 

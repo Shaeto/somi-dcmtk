@@ -452,7 +452,7 @@ OFCondition DcmStorageSCP::generateDirAndFilename(OFString &filename,
             // unique pseudo-random filename (also checks for existing files, so we need some special handling)
             case FGM_ShortUniquePseudoRandom:
             {
-                OFString prefix = dcmSOPClassUIDToModality(sopClassUID.c_str(), "XX");
+                OFString prefix(dcmSOPClassUIDToModality(sopClassUID, "XX"));
                 prefix += '_';
                 // TODO: we might want to use a more appropriate seed value
                 unsigned int seed = OFstatic_cast(unsigned int, time(NULL));

@@ -135,8 +135,8 @@ static void dumpImageParameters(
     const char *colorModel;
     const char *SOPClassUID = NULL;
     const char *SOPInstanceUID = NULL;
-    const char *SOPClassText = NULL;
-    const char *XferText = DcmXfer(xfer).getXferName();
+    OFStringView SOPClassText;
+    OFStringView XferText = DcmXfer(xfer).getXferName();
 
     int minmaxValid = di->getMinMaxValues(minVal, maxVal);
     colorModel = di->getString(di->getPhotometricInterpretation());
@@ -152,7 +152,7 @@ static void dumpImageParameters(
         SOPClassText = "not present";
     else
         SOPClassText = dcmFindNameOfUID(SOPClassUID);
-    if (SOPClassText == NULL)
+    if (SOPClassText.empty())
         SOPClassText = SOPClassUID;
 
     char aspectRatio[30];

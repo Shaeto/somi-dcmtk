@@ -534,7 +534,7 @@ OFCondition DcmQueryRetrieveMoveContext::addAllStoragePresentationContexts(T_ASC
     int i;
     int pid = 1;
 
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
 #ifdef DISABLE_COMPRESSION_EXTENSION

@@ -745,7 +745,7 @@ class DCMTK_DCMDATA_EXPORT DcmObject
      *  be looked up in the dictionary and cached. Therefore, method is not const.
      *  @return tag name for this attribute
      */
-    const char *getTagName() { return Tag.getTagName(); }
+    OFStringView getTagName() { return Tag.getTagName(); }
 
     /** set the VR for this attribute
      *  @param vr new VR for this attribute.

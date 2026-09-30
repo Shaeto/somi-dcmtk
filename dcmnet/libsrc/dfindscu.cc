@@ -481,7 +481,7 @@ OFCondition DcmFindSCU::addPresentationContext(
     ** transmission (apart from deflated transfer syntax aka zlib).
     */
 
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
     switch (preferredTransferSyntax) {

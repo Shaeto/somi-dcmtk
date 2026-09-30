@@ -4662,7 +4662,7 @@ OFCondition DcmItem::convertToUTF8()
 DcmElement* DcmItem::newDicomElement(const DcmTagKey& tag,
                                      const char *privateCreator)
 {
-  DcmTag temp(tag, privateCreator);
+  DcmTag temp(tag, privateCreator ? OFStringView(privateCreator) : OFStringView());
   DcmElement* elem = NULL;
   OFBool readAsUN = OFFalse;
   newDicomElement(
@@ -4692,7 +4692,7 @@ OFCondition DcmItem::newDicomElement(DcmElement*& newElement,
                                      const DcmTagKey& tag,
                                      const char *privateCreator)
 {
-    DcmTag temp(tag, privateCreator);
+    DcmTag temp(tag, privateCreator ? OFStringView(privateCreator) : OFStringView());
     newElement = NULL;
     OFBool readAsUN = OFFalse;
     return newDicomElement(

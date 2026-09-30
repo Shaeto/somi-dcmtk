@@ -75,13 +75,14 @@ END_EXTERN_C
 #include "dcmtk/ofstd/ofstd.h"
 #include "dcmtk/ofstd/ofvector.h"
 #include "dcmtk/ofstd/ofsockad.h"
+#include "dcmtk/ofstd/ofstrview.h"
 
 /** struct for mapping UID values to keywords, names and properties
  */
 struct UIDNameMap {
-    const char* uid;
-    const char* keyword;
-    const char* name;
+    OFNullableStringView uid;
+    OFNullableStringView keyword;
+    OFNullableStringView name;
     DcmUIDProperties properties;
 };
 
@@ -160,7 +161,7 @@ static const UIDNameMap uidNameMap[] = {
     { UID_SMPTEST2110_30_PCMDigitalAudioTransferSyntax,                          "SMPTEST211030PCMDigitalAudio",                                       "SMPTEST2110-30:PCMDigitalAudio",                                     { EUS_DICOM, EUV_Standard, EUT_TransferSyntax, EUST_other, EUIT_other, UID_PROP_NONE } },
     { UID_RETIRED_RFC2557MIMEEncapsulationTransferSyntax,                        "RFC2557MIMEEncapsulation",                                           "RETIRED_RFC2557MIMEEncapsulation",                                   { EUS_DICOM, EUV_Retired,  EUT_TransferSyntax, EUST_other, EUIT_other, UID_PROP_NONE } },
     { UID_RETIRED_XMLEncodingTransferSyntax,                                     "XMLEncoding",                                                        "RETIRED_XMLEncoding",                                                { EUS_DICOM, EUV_Retired,  EUT_TransferSyntax, EUST_other, EUIT_other, UID_PROP_NONE } },
-    { UID_PrivateGE_LEI_WithBigEndianPixelDataTransferSyntax,                    NULL /* no official keyword */,                                       "PrivateGELittleEndianImplicitWithBigEndianPixelData",                { EUS_DICOM, EUV_Private,  EUT_TransferSyntax, EUST_other, EUIT_other, UID_PROP_NONE } },
+    { UID_PrivateGE_LEI_WithBigEndianPixelDataTransferSyntax,                    nullptr /* no official keyword */,                                    "PrivateGELittleEndianImplicitWithBigEndianPixelData",                { EUS_DICOM, EUV_Private,  EUT_TransferSyntax, EUST_other, EUIT_other, UID_PROP_NONE } },
 
     // Storage (DICOM)
     { UID_AcquisitionContextSRStorage,                                           "AcquisitionContextSRStorage",                                        "AcquisitionContextSRStorage",                                        { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_StructuredReport,  UID_PROP_NONE } },
@@ -229,7 +230,7 @@ static const UIDNameMap uidNameMap[] = {
     { UID_HemodynamicWaveformStorage,                                            "HemodynamicWaveformStorage",                                         "HemodynamicWaveformStorage",                                         { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_Waveform,          UID_PROP_NONE } },
     { UID_ImplantationPlanSRStorage,                                             "ImplantationPlanSRStorage",                                          "ImplantationPlanSRStorage",                                          { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_StructuredReport,  UID_PROP_NONE } },
     // the following line is needed for reasons of backward compatibility (name of SOP Class changed, see the previous line)
-    { UID_ImplantationPlanSRStorage,                                             NULL /* see above */,                                                 "ImplantationPlanSRDocumentStorage",                                  { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_StructuredReport,  UID_PROP_NONE } },
+    { UID_ImplantationPlanSRStorage,                                             nullptr /* see above */,                                              "ImplantationPlanSRDocumentStorage",                                  { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_StructuredReport,  UID_PROP_NONE } },
     { UID_IntraocularLensCalculationsStorage,                                    "IntraocularLensCalculationsStorage",                                 "IntraocularLensCalculationsStorage",                                 { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_other,             UID_PROP_NONE } },
     { UID_IntravascularOpticalCoherenceTomographyImageStorageForPresentation,    "IntravascularOpticalCoherenceTomographyImageStorageForPresentation", "IntravascularOpticalCoherenceTomographyImageStorageForPresentation", { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_Image,             UID_PROP_ENHANCED_MF } },
     { UID_IntravascularOpticalCoherenceTomographyImageStorageForProcessing,      "IntravascularOpticalCoherenceTomographyImageStorageForProcessing",   "IntravascularOpticalCoherenceTomographyImageStorageForProcessing",   { EUS_DICOM, EUV_Standard, EUT_SOPClass, EUST_Storage, EUIT_Image,             UID_PROP_ENHANCED_MF } },
@@ -660,7 +661,7 @@ static const int uidNameMap_size = OFstatic_cast(int, sizeof(uidNameMap) / sizeo
  *  AND IS (MUCH) LARGER THAN 64 ENTRIES.
  */
 
-const char* dcmAllStorageSOPClassUIDs[] = {
+OFStringView dcmAllStorageSOPClassUIDs[] = {
     UID_AcquisitionContextSRStorage,
     UID_AdvancedBlendingPresentationStateStorage,
     UID_AmbulatoryECGWaveformStorage,
@@ -869,10 +870,10 @@ const char* dcmAllStorageSOPClassUIDs[] = {
     UID_DICONDE_ThermographyImageStorage,
     UID_DICONDE_ThermographyMultiFrameImageStorage,
     UID_DICONDE_UltrasoundWaveformStorage,
-    NULL
+    OFStringView()
 };
 
-const int numberOfDcmAllStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmAllStorageSOPClassUIDs) / sizeof(const char*) - 1);
+const int numberOfDcmAllStorageSOPClassUIDs = OFstatic_cast(int, std::size(dcmAllStorageSOPClassUIDs) - 1);
 
 
 /** an array of const strings containing all known Storage SOP Classes
@@ -880,7 +881,7 @@ const int numberOfDcmAllStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmAllSt
  *  information model. See function dcmIsaStorageSOPClassUID().
  */
 
-const char* dcmNonPatientStorageSOPClassUIDs[] = {
+OFStringView dcmNonPatientStorageSOPClassUIDs[] = {
     UID_ColorPaletteStorage,
     UID_CTDefinedProcedureProtocolStorage,
     UID_GenericImplantTemplateStorage,
@@ -891,7 +892,7 @@ const char* dcmNonPatientStorageSOPClassUIDs[] = {
     UID_ProtocolApprovalStorage,
     UID_XADefinedProcedureProtocolStorage,
     // end marker (important!)
-    NULL
+    OFStringView()
 };
 
 
@@ -902,7 +903,7 @@ const char* dcmNonPatientStorageSOPClassUIDs[] = {
  *  120 entries (currently: 120) to leave enough room for FIND/MOVE
  *  presentation contexts.
  */
-const char* dcmLongSCUStorageSOPClassUIDs[] = {
+OFStringView dcmLongSCUStorageSOPClassUIDs[] = {
     UID_AmbulatoryECGWaveformStorage,
     UID_ArterialPulseWaveformStorage,
     UID_AutorefractionMeasurementsStorage,
@@ -1120,10 +1121,10 @@ const char* dcmLongSCUStorageSOPClassUIDs[] = {
 //  UID_DICONDE_ThermographyImageStorage,
 //  UID_DICONDE_ThermographyMultiFrameImageStorage,
 //  UID_DICONDE_UltrasoundWaveformStorage,
-    NULL
+    OFStringView()
 };
 
-const int numberOfDcmLongSCUStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmLongSCUStorageSOPClassUIDs) / sizeof(const char*) - 1);
+const int numberOfDcmLongSCUStorageSOPClassUIDs = OFstatic_cast(int, std::size(dcmLongSCUStorageSOPClassUIDs) - 1);
 
 
 /** an array of const strings containing all storage SOP classes that
@@ -1131,7 +1132,7 @@ const int numberOfDcmLongSCUStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmL
  *  that always propose TWO presentation context for each SOP class,
  *  e.g. storescu. This list is guaranteed to have at most 64 entries.
  */
-const char* dcmShortSCUStorageSOPClassUIDs[] = {
+OFStringView dcmShortSCUStorageSOPClassUIDs[] = {
     /* This list *must* be limited to 64 SOP classes or less (currently: 64).
      * If we have more than 64 storage transfer syntaxes, tools such as
      * storescu will fail because they attempt to negotiate two presentation
@@ -1206,10 +1207,10 @@ const char* dcmShortSCUStorageSOPClassUIDs[] = {
     UID_XRayAngiographicImageStorage,
     UID_XRayRadiationDoseSRStorage,
     UID_XRayRadiofluoroscopicImageStorage,
-    NULL
+    OFStringView()
 };
 
-const int numberOfDcmShortSCUStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmShortSCUStorageSOPClassUIDs) / sizeof(const char*) - 1);
+const int numberOfDcmShortSCUStorageSOPClassUIDs = OFstatic_cast(int, std::size(dcmShortSCUStorageSOPClassUIDs) - 1);
 
 
 /*
@@ -1225,7 +1226,7 @@ const int numberOfDcmShortSCUStorageSOPClassUIDs = OFstatic_cast(int, sizeof(dcm
 ** The global variable numberOfDcmImageSOPClassUIDs defines the
 ** size of the array.
 */
-const char* dcmImageSOPClassUIDs[] = {
+OFStringView dcmImageSOPClassUIDs[] = {
     UID_BreastProjectionXRayImageStorageForPresentation,
     UID_BreastProjectionXRayImageStorageForProcessing,
     UID_BreastTomosynthesisImageStorage,
@@ -1309,16 +1310,16 @@ const char* dcmImageSOPClassUIDs[] = {
     UID_DICONDE_EddyCurrentMultiframeImageStorage,
     UID_DICONDE_ThermographyImageStorage,
     UID_DICONDE_ThermographyMultiFrameImageStorage,
-    NULL
+    OFStringView()
 };
 
-const int numberOfDcmImageSOPClassUIDs = OFstatic_cast(int, sizeof(dcmImageSOPClassUIDs) / sizeof(const char*) - 1);
+const int numberOfDcmImageSOPClassUIDs = OFstatic_cast(int, std::size(dcmImageSOPClassUIDs) - 1);
 
 
 typedef struct {
-    const char *sopClass;       /* official UID value */
-    const char *modality;       /* short character code */
-    unsigned long averageSize;  /* can be way, way out */
+    OFNullableStringView sopClass; /* official UID value */
+    OFNullableStringView modality;  /* short character code */
+    unsigned long averageSize;     /* can be way, way out */
 } DcmModalityTable;
 
 /*
@@ -1547,36 +1548,36 @@ static const DcmModalityTable modalities[] = {
     { UID_DICONDE_UltrasoundWaveformStorage,                       "UW",   4096 }
 };
 
-static const int numberOfDcmModalityTableEntries = OFstatic_cast(int, sizeof(modalities) / sizeof(DcmModalityTable));
+static const int numberOfDcmModalityTableEntries = OFstatic_cast(int, std::size(modalities));
 
 
 /*
  * Public Function Prototypes
  */
 
-const char *dcmSOPClassUIDToModality(const char *sopClassUID,
-                                     const char *defaultValue)
+OFStringView dcmSOPClassUIDToModality(OFNullableStringView sopClassUID,
+                                     OFNullableStringView defaultValue)
 {
-    if (sopClassUID == NULL) return NULL;
+    if (sopClassUID.empty()) return OFStringView{};
     /* check for known SOP class */
     for (int i = 0; i < numberOfDcmModalityTableEntries; i++)
     {
-      if (strcmp(modalities[i].sopClass, sopClassUID) == 0) return modalities[i].modality;
+      if (modalities[i].sopClass == sopClassUID) return modalities[i].modality;
     }
     /* SOP class not found */
     return defaultValue;
 }
 
-unsigned long dcmGuessModalityBytes(const char *sopClassUID)
+unsigned long dcmGuessModalityBytes(OFNullableStringView sopClassUID)
 {
     unsigned long nbytes = 1048576; /* default: 1 MByte */
 
-    if (sopClassUID == NULL) return nbytes;
+    if (sopClassUID.empty()) return nbytes;
 
     int found=0;
     for (int i = 0; (!found && (i < numberOfDcmModalityTableEntries)); i++)
     {
-      found = (strcmp(modalities[i].sopClass, sopClassUID) == 0);
+      found = modalities[i].sopClass == sopClassUID;
       if (found) nbytes = modalities[i].averageSize;
     }
 
@@ -1590,12 +1591,12 @@ unsigned long dcmGuessModalityBytes(const char *sopClassUID)
 ** Performs a table lookup and returns a pointer to a read-only string.
 ** Returns defaultValue if the UID is not known.
 */
-const char*
-dcmFindNameOfUID(const char* uid, const char* defaultValue)
+OFStringView
+dcmFindNameOfUID(OFNullableStringView uid, OFNullableStringView defaultValue)
 {
-    if (uid == NULL) return defaultValue;
+    if (uid.empty()) return defaultValue;
     for (int i = 0; i < uidNameMap_size; i++) {
-      if (uidNameMap[i].uid != NULL && strcmp(uid, uidNameMap[i].uid) == 0) {
+      if (uid == uidNameMap[i].uid) {
         return uidNameMap[i].name;
       }
     }
@@ -1609,16 +1610,16 @@ dcmFindNameOfUID(const char* uid, const char* defaultValue)
 ** Performs a table lookup and returns a pointer to a read-only string.
 ** Returns NULL if the name is not known.
 */
-const char*
-dcmFindUIDFromName(const char* name)
+OFStringView
+dcmFindUIDFromName(OFNullableStringView name)
 {
-    if (name == NULL) return NULL;
+    if (name.empty()) return OFStringView{};
     for(int i = 0; i < uidNameMap_size; i++)
     {
-      if (uidNameMap[i].name != NULL && strcmp(name, uidNameMap[i].name) == 0)
+      if (name == uidNameMap[i].name)
         return uidNameMap[i].uid;
     }
-    return NULL;
+    return OFStringView{};
 }
 
 
@@ -1628,12 +1629,12 @@ dcmFindUIDFromName(const char* name)
 ** Performs a table lookup and returns a pointer to a read-only string.
 ** Returns defaultValue if the UID is not known.
 */
-const char*
-dcmFindKeywordOfUID(const char* uid, const char* defaultValue)
+OFStringView
+dcmFindKeywordOfUID(OFNullableStringView uid, OFNullableStringView defaultValue)
 {
-    if (uid == NULL) return defaultValue;
+    if (uid.empty()) return defaultValue;
     for (int i = 0; i < uidNameMap_size; i++) {
-      if (uidNameMap[i].uid != NULL && strcmp(uid, uidNameMap[i].uid) == 0) {
+      if (uid == uidNameMap[i].uid) {
         return uidNameMap[i].keyword;
       }
     }
@@ -1647,16 +1648,16 @@ dcmFindKeywordOfUID(const char* uid, const char* defaultValue)
 ** Performs a table lookup and returns a pointer to a read-only string.
 ** Returns NULL if the keyword is not known.
 */
-const char*
-dcmFindUIDFromKeyword(const char* keyword)
+OFStringView
+dcmFindUIDFromKeyword(OFNullableStringView keyword)
 {
-    if (keyword == NULL) return NULL;
+    if (keyword.empty()) return OFStringView{};
     for(int i = 0; i < uidNameMap_size; i++)
     {
-      if (uidNameMap[i].keyword != NULL && strcmp(keyword, uidNameMap[i].keyword) == 0)
+      if (keyword == uidNameMap[i].keyword)
         return uidNameMap[i].uid;
     }
-    return NULL;
+    return OFStringView{};
 }
 
 
@@ -1667,12 +1668,12 @@ dcmFindUIDFromKeyword(const char* keyword)
 ** Returns true if UID was found, false otherwise.
 */
 OFBool
-dcmGetPropertiesOfUID(const char* uid, DcmUIDProperties &properties)
+dcmGetPropertiesOfUID(OFNullableStringView uid, DcmUIDProperties &properties)
 {
-    if (uid != NULL)
+    if (!uid.empty())
     {
       for (int i = 0; i < uidNameMap_size; i++) {
-        if (uidNameMap[i].uid != NULL && strcmp(uid, uidNameMap[i].uid) == 0) {
+        if (uid == uidNameMap[i].uid) {
           properties = uidNameMap[i].properties;
           return OFTrue;
         }
@@ -1689,21 +1690,21 @@ dcmGetPropertiesOfUID(const char* uid, DcmUIDProperties &properties)
 ** dcmNonPatientStorageSOPClassUIDs and/or dcmImageSOPClassUIDs table.
 */
 OFBool
-dcmIsaStorageSOPClassUID(const char* uid, const E_StorageSOPClassType type)
+dcmIsaStorageSOPClassUID(OFNullableStringView uid, const E_StorageSOPClassType type)
 {
-    if (uid == NULL) return OFFalse;
+    if (uid.empty()) return OFFalse;
     /* check for patient object */
     if (type & ESSC_Patient) {
       for (int i = 0; i < numberOfDcmAllStorageSOPClassUIDs; i++) {
-        if (dcmAllStorageSOPClassUIDs[i] != NULL && strcmp(uid, dcmAllStorageSOPClassUIDs[i]) == 0) {
+        if (uid == dcmAllStorageSOPClassUIDs[i]) {
           return OFTrue;
         }
       }
     }
     /* check for non-patient object */
     if (type & ESSC_NonPatient) {
-      for (int i = 0; dcmNonPatientStorageSOPClassUIDs[i] != NULL; i++) {
-        if (strcmp(uid, dcmNonPatientStorageSOPClassUIDs[i]) == 0) {
+      for (int i = 0; !dcmNonPatientStorageSOPClassUIDs[i].empty(); i++) {
+        if (uid == dcmNonPatientStorageSOPClassUIDs[i]) {
           return OFTrue;
         }
       }
@@ -1711,7 +1712,7 @@ dcmIsaStorageSOPClassUID(const char* uid, const E_StorageSOPClassType type)
     /* check for image object */
     if (type & ESSC_Image) {
       for (int i = 0; i < numberOfDcmImageSOPClassUIDs; i++) {
-        if (dcmImageSOPClassUIDs[i] != NULL && strcmp(uid, dcmImageSOPClassUIDs[i]) == 0) {
+        if (uid == dcmImageSOPClassUIDs[i]) {
           return OFTrue;
         }
       }
@@ -1725,7 +1726,7 @@ dcmIsaStorageSOPClassUID(const char* uid, const E_StorageSOPClassType type)
 ** Returns true if the uid is one of the Image Storage SOP Classes.
 */
 OFBool
-dcmIsImageStorageSOPClassUID(const char* uid)
+dcmIsImageStorageSOPClassUID(OFNullableStringView uid)
 {
     return dcmIsaStorageSOPClassUID(uid, ESSC_Image);
 }

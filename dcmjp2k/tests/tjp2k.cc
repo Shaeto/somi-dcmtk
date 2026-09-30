@@ -120,7 +120,7 @@ OFTEST(dcmjp2k_codec)
     // цикл тестирования качества кодирования/декодирования пикселей
     for (const auto& target_xfer : target_xfers)
     {
-        std::string target_xfer_id = DcmXfer(target_xfer).getXferID();
+        OFStringView target_xfer_id = DcmXfer(target_xfer).getXferID();
 
         for (const auto& config : target_files)
         {
@@ -139,7 +139,7 @@ OFTEST(dcmjp2k_codec)
             OFCondition cond = create_dicom_file(config, src_dff);
             if (cond.bad())
             {
-                OFCHECK_FAIL("create test data: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("create test data: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -148,27 +148,27 @@ OFTEST(dcmjp2k_codec)
             cond = src_dataset->chooseRepresentation(EXS_LittleEndianExplicit, nullptr);
             if (cond.bad())
             {
-                OFCHECK_FAIL("convert data to LEX: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("convert data to LEX: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             DcmElement* pixData = NULL;
             cond = src_dataset->findAndGetElement(DCM_PixelData, pixData);
             if (cond.bad())
             {
-                OFCHECK_FAIL("get pixel data: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("get pixel data: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             unsigned long originalSize = pixData->getLength();
             if (originalSize < 2)
             {
-                OFCHECK_FAIL("get pixel data: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("get pixel data: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             Uint8* originalPixels = nullptr;
             cond = pixData->getUint8Array(originalPixels);
             if (cond.bad())
             {
-                OFCHECK_FAIL("get pixel data: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("get pixel data: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -191,7 +191,7 @@ OFTEST(dcmjp2k_codec)
             cond = dst_dataset->chooseRepresentation(target_xfer, &params);
             if (cond.bad())
             {
-                OFCHECK_FAIL("compress pixels to JPEG-2000: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("compress pixels to JPEG-2000: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -199,7 +199,7 @@ OFTEST(dcmjp2k_codec)
             E_TransferSyntax xfer = dst_dataset->getCurrentXfer();
             if (xfer != target_xfer)
             {
-                OFCHECK_FAIL("validate JPEG-2000 transfer syntax: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("validate JPEG-2000 transfer syntax: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -207,14 +207,14 @@ OFTEST(dcmjp2k_codec)
             cond = dst_dataset->chooseRepresentation(EXS_LittleEndianExplicit, &params);
             if (cond.bad())
             {
-                OFCHECK_FAIL("decompress pixels from JPEG-2000: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("decompress pixels from JPEG-2000: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
             // 5. Проверяем, что Transfer Syntax вернулся в исходный
             if (dst_dataset->getCurrentXfer() != EXS_LittleEndianExplicit)
             {
-                OFCHECK_FAIL("validate decompressed transfer syntax: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("validate decompressed transfer syntax: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -223,26 +223,26 @@ OFTEST(dcmjp2k_codec)
             cond = dst_dataset->findAndGetElement(DCM_PixelData, pixData);
             if (cond.bad())
             {
-                OFCHECK_FAIL("get decompressed pixels: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("get decompressed pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             unsigned long decodedSize = pixData->getLength();
             if (decodedSize == 0)
             {
-                OFCHECK_FAIL("validate size of decompressed pixels: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("validate size of decompressed pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             Uint8* decodedPixels = nullptr;
             cond = pixData->getUint8Array(decodedPixels);
             if (cond.bad())
             {
-                OFCHECK_FAIL("get decompressed pixels: " + target_xfer_id + ", " + config.filename);
+                OFCHECK_FAIL("get decompressed pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
             if (originalSize != decodedSize)
             {
                 OFCHECK_FAIL("compare size of original (" + std::to_string(originalSize) + ") and decompressed ("
-                    + std::to_string(decodedSize) + ") pixels: " + target_xfer_id + ", " + config.filename);
+                    + std::to_string(decodedSize) + ") pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                 continue;
             }
 
@@ -277,7 +277,7 @@ OFTEST(dcmjp2k_codec)
                         }
                         catch (const std::exception& e)
                         {
-                            OFCHECK_FAIL("calculate PSNR: " + target_xfer_id + ", " + config.filename + ", " + e.what());
+                            OFCHECK_FAIL("calculate PSNR: " + OFString(target_xfer_id) + ", " + config.filename + ", " + e.what());
                             continue;
                         }
 
@@ -286,7 +286,7 @@ OFTEST(dcmjp2k_codec)
                         {
                             // критическое падение качества
                             OFCHECK_FAIL("PSNR for original and decompressed pixels is " + std::to_string(psnr.value()) + " < "
-                                + std::to_string(critical_threshold) + ": " + target_xfer_id + ", " + config.filename);
+                                + std::to_string(critical_threshold) + ": " + OFString(target_xfer_id) + ", " + config.filename);
                             continue;
                         }
                     }
@@ -301,7 +301,7 @@ OFTEST(dcmjp2k_codec)
                         if (cmpResult != 0)
                         {
                             OFCHECK_FAIL(
-                                "compare original and decompressed pixels: " + target_xfer_id + ", " + config.filename);
+                                "compare original and decompressed pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                             continue;
                         }
                     }
@@ -334,7 +334,7 @@ OFTEST(dcmjp2k_codec)
                         }
                         catch (const std::exception& e)
                         {
-                            OFCHECK_FAIL("calculate PSNR: " + target_xfer_id + ", " + config.filename + ", " + e.what());
+                            OFCHECK_FAIL("calculate PSNR: " + OFString(target_xfer_id) + ", " + config.filename + ", " + e.what());
                             continue;
                         }
 
@@ -343,7 +343,7 @@ OFTEST(dcmjp2k_codec)
                         {
                             // критическое падение качества
                             OFCHECK_FAIL("PSNR for original and decompressed pixels is " + std::to_string(psnr.value()) + " < "
-                                + std::to_string(critical_threshold) + ": " + target_xfer_id + ", " + config.filename);
+                                + std::to_string(critical_threshold) + ": " + OFString(target_xfer_id) + ", " + config.filename);
                             continue;
                         }
                     }
@@ -358,7 +358,7 @@ OFTEST(dcmjp2k_codec)
                         if (cmpResult != 0)
                         {
                             OFCHECK_FAIL(
-                                "compare original and decompressed pixels: " + target_xfer_id + ", " + config.filename);
+                                "compare original and decompressed pixels: " + OFString(target_xfer_id) + ", " + config.filename);
                             continue;
                         }
                     }

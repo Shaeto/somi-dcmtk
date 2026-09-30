@@ -2484,7 +2484,7 @@ OFCondition DVInterface::terminateQueryRetrieveServer()
       OFStandard::snprintf(peerHost, sizeof(peerHost), "localhost:%d", OFstatic_cast(int, getQueryRetrievePort()));
       ASC_setPresentationAddresses(params, OFStandard::getHostName().c_str(), peerHost);
 
-      const char* transferSyntaxes[] = { UID_LittleEndianImplicitTransferSyntax };
+      OFStringView transferSyntaxes[] = { UID_LittleEndianImplicitTransferSyntax };
       cond = ASC_addPresentationContext(params, 1, UID_PrivateShutdownSOPClass, transferSyntaxes, 1);
       if (cond.good())
       {
@@ -3726,7 +3726,7 @@ OFCondition DVInterface::terminatePrintServer()
 
         if (cond.good()) cond = ASC_setTransportLayerType(params, useTLS);
 
-        const char* transferSyntaxes[] = { UID_LittleEndianImplicitTransferSyntax };
+        OFStringView transferSyntaxes[] = { UID_LittleEndianImplicitTransferSyntax };
         if (cond.good()) cond = ASC_addPresentationContext(params, 1, UID_PrivateShutdownSOPClass, transferSyntaxes, 1);
         if (cond.good())
         {

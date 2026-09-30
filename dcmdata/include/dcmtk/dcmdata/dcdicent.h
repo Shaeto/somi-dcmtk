@@ -25,6 +25,7 @@
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 #include "dcmtk/dcmdata/dctagkey.h"
 #include "dcmtk/dcmdata/dcvr.h"
+#include "dcmtk/ofstd/ofstrview.h"
 #include <cstring>
 
 /// constant describing an unlimited VM
@@ -113,20 +114,20 @@ public:
         return valueRepresentation.getEVR();
     }
 
-    /// returns standard version string, may be NULL
-    const char* getStandardVersion() const
+    /// returns standard version string, may be empty
+    OFStringView getStandardVersion() const
     {
         return standardVersion;
     }
 
     /// returns tag name
-    const char* getTagName() const
+    OFStringView getTagName() const
     {
         return tagName;
     }
 
     /// returns private creator identifier, may be NULL
-    const char* getPrivateCreator() const
+    OFStringView getPrivateCreator() const
     {
         return privateCreator;
     }
@@ -135,12 +136,12 @@ public:
      *  @param c string to compare with, may be NULL
      *  @return true if equal, false otherwise
      */
-    int privateCreatorMatch(const char *c) const
+    int privateCreatorMatch(OFNullableStringView c) const
     {
       return
       (
-        ((privateCreator == NULL) && (c == NULL)) ||
-        (privateCreator && c && (0 == strcmp(privateCreator, c)))
+        (privateCreator.empty() && c.empty()) ||
+        (!privateCreator.empty() && !c.empty() && (privateCreator == c))
       );
     }
 
@@ -294,7 +295,7 @@ public:
      *  @return true if this entry contains the given tag for the given private
      *    creator identifier
      */
-    int contains(const DcmTagKey& key, const char *privCreator) const /* this contains key */
+    int contains(const DcmTagKey& key, OFNullableStringView privCreator) const /* this contains key */
     {
         if ((getGroupRangeRestriction() == DcmDictRange_Even) &&
             DCM_IS_ODD(key.getGroup()))
@@ -314,7 +315,7 @@ public:
         {
             const OFBool groupMatches=DCM_INRANGE(key.getGroup(), getGroup(), getUpperGroup());
             OFBool found=groupMatches && DCM_INRANGE(key.getElement(), getElement(), getUpperElement());
-            if (!found && groupMatches && privCreator)
+            if (!found && groupMatches && !privCreator.empty())
                 found=DCM_INRANGE(key.getElement() & 0xFF, getElement(), getUpperElement());
             return found;
         }
@@ -324,9 +325,9 @@ public:
      *  @param name attribute name, must not be NULL
      *  @return true if tagName matches the given string
      */
-    int contains(const char *name) const /* this contains named key */
+    int contains(OFNullableStringView name) const /* this contains named key */
     {
-        return !strcmp( tagName, name );
+        return tagName == name;
     }
 
     /* set relations */
@@ -383,7 +384,7 @@ private:
     DcmVR valueRepresentation;
 
     /// attribute name
-    const char *tagName;
+    OFStringView tagName;
 
     /// lower limit for VM
     int valueMultiplicityMin;
@@ -392,7 +393,7 @@ private:
     int valueMultiplicityMax;
 
     /// standard version name, may be NULL
-    const char *standardVersion;
+    OFStringView standardVersion;
 
     /// true if strings are copies (i.e. should be deleted upon destruction)
     OFBool stringsAreCopies;
@@ -404,7 +405,7 @@ private:
     DcmDictRangeRestriction elementRangeRestriction;
 
     /// private creator identifier, may be NULL
-    const char *privateCreator;
+    OFStringView privateCreator;
 };
 
 #endif /* !DCDICENT_H */

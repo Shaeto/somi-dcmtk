@@ -27,6 +27,7 @@
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 
 #include "dcmtk/ofstd/oftypes.h"
+#include "dcmtk/ofstd/ofstrview.h"
 #include "dcmtk/dcmdata/dcdefine.h"
 
 // include this file in doxygen documentation
@@ -165,14 +166,14 @@ struct DcmUIDProperties {
  *  @param defaultValue default to return if UID not known
  *  @return name string or defaultValue if UID is unknown
  */
-DCMTK_DCMDATA_EXPORT const char* dcmFindNameOfUID(const char* uid, const char* defaultValue = NULL);
+DCMTK_DCMDATA_EXPORT OFStringView dcmFindNameOfUID(OFNullableStringView uid, OFNullableStringView defaultValue = nullptr);
 
 /** return the UID of a name.
  *  Performs a table lookup and returns a pointer to a read-only string.
  *  @param name name string for which the corresponding UID is to be looked up
  *  @return UID string or NULL if name is unknown
  */
-DCMTK_DCMDATA_EXPORT const char* dcmFindUIDFromName(const char* name);
+DCMTK_DCMDATA_EXPORT OFStringView dcmFindUIDFromName(OFNullableStringView name);
 
 /** return the keyword of a UID.
  *  Performs a table lookup and returns a pointer to a read-only string.
@@ -180,14 +181,14 @@ DCMTK_DCMDATA_EXPORT const char* dcmFindUIDFromName(const char* name);
  *  @param defaultValue default to return if UID not known
  *  @return keyword string or defaultValue if UID is unknown
  */
-DCMTK_DCMDATA_EXPORT const char* dcmFindKeywordOfUID(const char* uid, const char* defaultValue = NULL);
+DCMTK_DCMDATA_EXPORT OFStringView dcmFindKeywordOfUID(OFNullableStringView uid, OFNullableStringView defaultValue = nullptr);
 
 /** return the UID of a keyword.
  *  Performs a table lookup and returns a pointer to a read-only string.
  *  @param keyword keyword string for which the corresponding UID is to be looked up
  *  @return UID string or NULL if keyword is unknown
  */
-DCMTK_DCMDATA_EXPORT const char* dcmFindUIDFromKeyword(const char* keyword);
+DCMTK_DCMDATA_EXPORT OFStringView dcmFindUIDFromKeyword(OFNullableStringView keyword);
 
 /** return properties of a UID.
  *  Performs a table lookup and fills a given struct with the properties.
@@ -195,7 +196,7 @@ DCMTK_DCMDATA_EXPORT const char* dcmFindUIDFromKeyword(const char* keyword);
  *  @param properties struct that is filled with the properties of the UID
  *  @return true if UID was found, false otherwise
  */
-DCMTK_DCMDATA_EXPORT OFBool dcmGetPropertiesOfUID(const char* uid, DcmUIDProperties &properties);
+DCMTK_DCMDATA_EXPORT OFBool dcmGetPropertiesOfUID(OFNullableStringView uid, DcmUIDProperties &properties);
 
 /** an array of const strings containing all known Storage SOP Classes
  *  that fit into the conventional PATIENT-STUDY-SERIES-INSTANCE information
@@ -207,7 +208,7 @@ DCMTK_DCMDATA_EXPORT OFBool dcmGetPropertiesOfUID(const char* uid, DcmUIDPropert
  *  a Storage SCU that always proposes two presentation contexts for each
  *  SOP class.
  */
-extern DCMTK_DCMDATA_EXPORT const char* dcmAllStorageSOPClassUIDs[];
+extern DCMTK_DCMDATA_EXPORT OFStringView dcmAllStorageSOPClassUIDs[];
 
 /// number of entries in dcmAllStorageSOPClassUIDs.
 extern DCMTK_DCMDATA_EXPORT const int numberOfDcmAllStorageSOPClassUIDs;
@@ -218,7 +219,7 @@ extern DCMTK_DCMDATA_EXPORT const int numberOfDcmAllStorageSOPClassUIDs;
  *  e.g. movescu or dcmqrdb. This list is guaranteed to have at most
  *  120 entries (to leave room for FIND/MOVE presentation contexts).
  */
-extern DCMTK_DCMDATA_EXPORT const char* dcmLongSCUStorageSOPClassUIDs[];
+extern DCMTK_DCMDATA_EXPORT OFStringView dcmLongSCUStorageSOPClassUIDs[];
 
 /// number of entries in dcmLongSCUStorageSOPClassUIDs.
 extern DCMTK_DCMDATA_EXPORT const int numberOfDcmLongSCUStorageSOPClassUIDs;
@@ -229,7 +230,7 @@ extern DCMTK_DCMDATA_EXPORT const int numberOfDcmLongSCUStorageSOPClassUIDs;
  *  e.g. storescu. This list is guaranteed to have at most
  *  64 entries.
  */
-extern DCMTK_DCMDATA_EXPORT const char* dcmShortSCUStorageSOPClassUIDs[];
+extern DCMTK_DCMDATA_EXPORT OFStringView dcmShortSCUStorageSOPClassUIDs[];
 
 /// number of entries in dcmShortSCUStorageSOPClassUIDs.
 extern DCMTK_DCMDATA_EXPORT const int numberOfDcmShortSCUStorageSOPClassUIDs;
@@ -245,7 +246,7 @@ extern DCMTK_DCMDATA_EXPORT const int numberOfDcmShortSCUStorageSOPClassUIDs;
  *  @param type type of Storage SOP Class (default: patient objects only)
  *  @return true if UID is a known Storage SOP Class, false otherwise
  */
-DCMTK_DCMDATA_EXPORT OFBool dcmIsaStorageSOPClassUID(const char* uid, const E_StorageSOPClassType type = ESSC_Patient);
+DCMTK_DCMDATA_EXPORT OFBool dcmIsaStorageSOPClassUID(OFNullableStringView uid, const E_StorageSOPClassType type = ESSC_Patient);
 
 /** a global constant array of
  *  string pointers containing the UIDs of all known Image SOP
@@ -253,7 +254,7 @@ DCMTK_DCMDATA_EXPORT OFBool dcmIsaStorageSOPClassUID(const char* uid, const E_St
  *  defines the size of the array.
  *  NOTE: this list represents a subset of the dcmAllStorageSOPClassUIDs list
  */
-extern DCMTK_DCMDATA_EXPORT const char* dcmImageSOPClassUIDs[];
+extern DCMTK_DCMDATA_EXPORT OFStringView dcmImageSOPClassUIDs[];
 
 /// number of entries in dcmImageSOPClassUIDs
 extern DCMTK_DCMDATA_EXPORT const int numberOfDcmImageSOPClassUIDs;
@@ -263,7 +264,7 @@ extern DCMTK_DCMDATA_EXPORT const int numberOfDcmImageSOPClassUIDs;
  *  @param uid UID string
  *  @return true if UID is a known Image Storage SOP Class, false otherwise
  */
-DCMTK_DCMDATA_EXPORT OFBool dcmIsImageStorageSOPClassUID(const char* uid);
+DCMTK_DCMDATA_EXPORT OFBool dcmIsImageStorageSOPClassUID(OFNullableStringView uid);
 
 /** creates a Unique Identifier in uid and returns uid.
  *  uid must be at least 65 bytes. Care is taken to make sure
@@ -291,7 +292,7 @@ DCMTK_DCMDATA_EXPORT char *dcmGenerateUniqueIdentifier(char *uid, const char* pr
  *  @param defaultValue default to return if UID not known
  *  @return modality string for modality UID, or defaultValue if not found
  */
-DCMTK_DCMDATA_EXPORT const char *dcmSOPClassUIDToModality(const char *sopClassUID, const char *defaultValue = NULL);
+DCMTK_DCMDATA_EXPORT OFStringView dcmSOPClassUIDToModality(OFNullableStringView sopClassUID, OFNullableStringView defaultValue = nullptr);
 
 /** performs a table lookup and returns a guessed average
  *  file size for the given SOP class.
@@ -299,7 +300,7 @@ DCMTK_DCMDATA_EXPORT const char *dcmSOPClassUIDToModality(const char *sopClassUI
  *  @param sopClassUID UID string
  *  @return estimated average size for objects of this SOP class
  */
-DCMTK_DCMDATA_EXPORT unsigned long dcmGuessModalityBytes(const char *sopClassUID);
+DCMTK_DCMDATA_EXPORT unsigned long dcmGuessModalityBytes(OFNullableStringView sopClassUID);
 
 /*
 ** String Constants

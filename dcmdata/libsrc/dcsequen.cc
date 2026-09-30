@@ -373,7 +373,7 @@ OFCondition DcmSequenceOfItems::writeXML(STD_NAMESPACE ostream &out,
             out << " len=\"" << getLengthField() << "\"";
         /* tag name (if known and not suppressed) */
         if (!(flags & DCMTypes::XF_omitDataElementName))
-            out << " name=\"" << OFStandard::convertToMarkupString(getTagName(), xmlString) << "\"";
+            out << " name=\"" << OFStandard::convertToMarkupString(OFString(getTagName()), xmlString) << "\"";
         out << ">" << OFendl;
         /* write sequence content */
         if (!itemList->empty())

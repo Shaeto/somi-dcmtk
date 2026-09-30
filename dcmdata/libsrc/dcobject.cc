@@ -306,7 +306,7 @@ void DcmObject::printInfoLineStart(STD_NAMESPACE ostream &out,
         /* print tag name */
         out << tag->getTagName() << ' ';
         /* add padding spaces if required */
-        const STD_NAMESPACE ptrdiff_t padLength = DCM_OptPrintAttributeNameLength - strlen(tag->getTagName()) - 2 * level;
+        const STD_NAMESPACE ptrdiff_t padLength = DCM_OptPrintAttributeNameLength - tag->getTagName().length() - 2 * level;
         if (padLength > 0)
             out << OFString(OFstatic_cast(size_t, padLength), ' ');
     } else {

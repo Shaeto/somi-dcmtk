@@ -29,8 +29,8 @@
 
 typedef struct
 {
-    const char            *xferID;
-    const char            *xferName;
+    OFNullableStringView   xferID;
+    OFNullableStringView   xferName;
     E_TransferSyntax       xfer;
     E_ByteOrder            byteOrder;
     E_ByteOrder            pixelDataByteOrder;
@@ -42,8 +42,8 @@ typedef struct
     Uint32                 JPEGProcess12;
     E_StreamCompression    streamCompression;
     E_XferValidity         xferValidity;
-    const char            *mimeType;
-    const char            *filenameExtension;
+    OFNullableStringView   mimeType;
+    OFNullableStringView   filenameExtension;
 } S_XferNames;
 
 
@@ -1060,7 +1060,7 @@ DcmXfer::DcmXfer(E_TransferSyntax xfer)
 // ********************************
 
 
-DcmXfer::DcmXfer(const char *xferName_xferID)
+DcmXfer::DcmXfer(OFNullableStringView xferName_xferID)
   : xferID(""),
     xferName(ERROR_XferName),
     xferSyn(EXS_Unknown),
@@ -1077,16 +1077,16 @@ DcmXfer::DcmXfer(const char *xferName_xferID)
     mimeType(DCXFER_DEFAULT_MIME_TYPE),
     filenameExtension(DCXFER_DEFAULT_EXTENSION)
 {
-    if (xferName_xferID != NULL)
+    if (!xferName_xferID.empty())
     {
         int i;
         /* first search for transfer syntax identifier (UID) */
-        for (i = 0; (i < DIM_OF_XferNames) && (strcmp(XferNames[i].xferID, xferName_xferID) != 0); ++i);
+        for (i = 0; (i < DIM_OF_XferNames) && (XferNames[i].xferID != xferName_xferID); ++i);
         /* and then, if not found... */
         if (i >= DIM_OF_XferNames)
         {
             /* try with the transfer syntax name */
-            for (i = 0; (i < DIM_OF_XferNames) && (strcmp(XferNames[i].xferName, xferName_xferID) != 0); ++i);
+            for (i = 0; (i < DIM_OF_XferNames) && (XferNames[i].xferName != xferName_xferID); ++i);
         }
         if (i < DIM_OF_XferNames)
         {
@@ -1217,7 +1217,7 @@ DcmXfer &DcmXfer::operator=(const DcmXfer &newXfer)
 
 // ********************************
 
-const char *DcmXfer::getXferKeyword() const
+OFStringView DcmXfer::getXferKeyword() const
 {
     return dcmFindKeywordOfUID(xferID, "" /* defaultValue */);
 }

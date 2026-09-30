@@ -140,7 +140,7 @@ OFBool DRTTypes::checkElementValue(DcmElement &element,
 {
     OFBool result = OFTrue;
     DcmTag tag = element.getTag();
-    const OFString tagName = tag.getTagName();
+    const OFString tagName(tag.getTagName());
     const OFString module = (moduleName == NULL) ? "RT object" : moduleName;
     /* NB: type 1C and 2C cannot be checked, assuming to be optional = type 3 */
     if (((type == "1") || (type == "2")) && searchCond.bad())
@@ -224,7 +224,7 @@ OFCondition DRTTypes::getAndCheckStringValueFromDataset(DcmItem &dataset,
     } else {
         if ((type == "1") || (type == "2"))
         {
-            const OFString tagName = DcmTag(tagKey).getTagName();
+            const OFString tagName(DcmTag(tagKey).getTagName());
             const OFString module = (moduleName == NULL) ? "RT object" : moduleName;
             DCMRT_WARN(tagName << " " << tagKey << " absent in " << module << " (type " << type << ")");
         }

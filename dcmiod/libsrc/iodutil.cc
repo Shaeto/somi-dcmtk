@@ -258,8 +258,8 @@ OFCondition DcmIODUtil::checkElementValue(const DcmElement* delem,
                                           const dcmtk::log4cplus::LogLevel logLevel)
 {
     OFCondition result     = EC_Normal;
-    const OFString tagName = DcmTag(tagKey).getTagName();
-    const OFString module  = (moduleName == NULL) ? "IOD" : moduleName;
+    const OFString tagName(DcmTag(tagKey).getTagName());
+    const OFString module((moduleName == NULL) ? "IOD" : moduleName);
     OFOStringStream error;
     /* NB: type 1C and 2C cannot be checked, assuming to be optional */
     if (((type == "1") || (type == "2")) && searchCond.bad())
@@ -553,7 +553,7 @@ void DcmIODUtil::checkSubSequence(OFCondition& result,
 OFCondition DcmIODUtil::getAndCheckSingleItem(DcmSequenceOfItems& seq, DcmItem*& item, const DcmTagKey& checkKey)
 {
     item                   = NULL;
-    const OFString tagName = OFconst_cast(DcmTag*, &seq.getTag())->getTagName(); // getTagName is not const...
+    const OFString tagName(OFconst_cast(DcmTag*, &seq.getTag())->getTagName()); // getTagName is not const...
     if (checkKey != DCM_UndefinedTagKey)
     {
         if (seq.getTag() != checkKey)
@@ -604,7 +604,7 @@ OFCondition DcmIODUtil::checkSOPClass(DcmItem* item, const OFString& desiredSOPC
     if (valueFound != desiredSOPClass)
     {
         DCMIOD_TRACE("File is not of SOP Class " << desiredSOPClass << ", but instead SOP Class is "
-                                                 << dcmFindNameOfUID(valueFound.c_str(), valueFound.c_str()));
+                                                 << dcmFindNameOfUID(valueFound, valueFound));
         return EC_InvalidValue;
     }
     return EC_Normal;

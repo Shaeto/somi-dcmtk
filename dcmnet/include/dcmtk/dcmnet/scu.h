@@ -209,7 +209,7 @@ public:
      *  @param role           [in] The role to be negotiated
      *  @return EC_Normal if adding was successful, otherwise error code
      */
-    OFCondition addPresentationContext(const OFString& abstractSyntax,
+    OFCondition addPresentationContext(OFStringView abstractSyntax,
                                        const OFList<OFString>& xferSyntaxes,
                                        const T_ASC_SC_ROLE role = ASC_SC_ROLE_DEFAULT);
 
@@ -237,8 +237,8 @@ public:
      *                             requestor plays)
      *  @return Adequate Presentation context ID that can be used. 0 if none found.
      */
-    T_ASC_PresentationContextID findPresentationContextID(const OFString& abstractSyntax,
-                                                          const OFString& transferSyntax,
+    T_ASC_PresentationContextID findPresentationContextID(OFStringView abstractSyntax,
+                                                          OFStringView transferSyntax,
                                                           const T_ASC_SC_ROLE requestorRole = ASC_SC_ROLE_DEFAULT);
 
     /** After a successful association negotiation, this function is called to return the

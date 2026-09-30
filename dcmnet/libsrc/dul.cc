@@ -2844,7 +2844,7 @@ OFString& dumpExtNegList(OFString& ret, SOPClassExtendedNegotiationSubItemList& 
     OFListIterator(SOPClassExtendedNegotiationSubItem*) i = lst.begin();
     while (i != lst.end()) {
         SOPClassExtendedNegotiationSubItem* extNeg = *i;
-        const char* uidName = dcmFindNameOfUID(extNeg->sopClassUID.c_str(), "Unknown-UID");
+        OFStringView uidName = dcmFindNameOfUID(extNeg->sopClassUID, "Unknown-UID");
         str << "  =" << uidName
             << " (" << extNeg->sopClassUID.c_str() << ")" << OFendl
             << "    [";
@@ -2885,7 +2885,7 @@ OFString& dumpExtNegList(OFString& ret, SOPClassExtendedNegotiationSubItemList& 
 static OFString
 dump_uid(const char *UID, const char *indent)
 {
-    const char* uidName;
+    OFStringView uidName;
     char buf[4096];
 
     if ((UID==NULL)||(UID[0] == '\0'))
@@ -2895,7 +2895,7 @@ dump_uid(const char *UID, const char *indent)
     } else {
         uidName = dcmFindNameOfUID(UID, "Unknown UID");
         OFStandard::snprintf(buf, sizeof(buf), indent, " ");
-        return OFString(buf) + uidName;
+        return OFString(buf).append(uidName);
     }
 }
 

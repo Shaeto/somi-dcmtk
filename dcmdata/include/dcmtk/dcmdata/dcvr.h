@@ -123,7 +123,7 @@ DCMTK_DCMDATA_EXPORT void dcmDisableGenerationOfNewVRs();
  *  NB: The order of entries has to conform to the order in DcmVRDict (see dcmvr.cc)!
  *      If not an error message is reported and the program aborts (only in DEBUG mode).
  */
-enum DcmEVR
+enum DcmEVR : Uint8
 {
     /// application entity title
     EVR_AE,
@@ -314,7 +314,7 @@ public:
      *  use only are mapped to an unknown VR.  See setVR() for more details.
      *  @param vrName symbolic name of value representation
      */
-    DcmVR(const char* vrName)
+    explicit DcmVR(const char* vrName)
     : vr(EVR_UNKNOWN)
     {
       setVR(vrName);

@@ -589,7 +589,7 @@ OFCondition DcmQueryRetrieveSCP::negotiateAssociation(T_ASC_Association * assoc)
     DIC_AE calledAETitle;
     ASC_getAPTitles(assoc->params, NULL, 0, calledAETitle, sizeof(calledAETitle), NULL, 0);
 
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
     switch (options_.networkTransferSyntax_)
@@ -821,7 +821,7 @@ OFCondition DcmQueryRetrieveSCP::negotiateAssociation(T_ASC_Association * assoc)
     };
 
     const int numberOfNonStorageSyntaxes = DIM_OF(nonStorageSyntaxes);
-    const char *selectedNonStorageSyntaxes[DIM_OF(nonStorageSyntaxes)];
+    OFStringView selectedNonStorageSyntaxes[DIM_OF(nonStorageSyntaxes)];
     int numberOfSelectedNonStorageSyntaxes = 0;
     for (i = 0; i < numberOfNonStorageSyntaxes; i++)
     {
@@ -878,7 +878,7 @@ OFCondition DcmQueryRetrieveSCP::negotiateAssociation(T_ASC_Association * assoc)
         cond = ASC_acceptContextsWithPreferredTransferSyntaxes(
           assoc->params,
           dcmAllStorageSOPClassUIDs, numberOfDcmAllStorageSOPClassUIDs,
-          (const char**)transferSyntaxes, numTransferSyntaxes);
+          transferSyntaxes, numTransferSyntaxes);
         if (cond.bad()) {
           DCMQRDB_ERROR("Cannot accept presentation contexts: " << DimseCondition::dump(temp_str, cond));
         }
@@ -911,7 +911,7 @@ OFCondition DcmQueryRetrieveSCP::negotiateAssociation(T_ASC_Association * assoc)
                 /* if the transfer syntax was proposed then we can accept it
                  * appears in our supported list of transfer syntaxes
                  */
-                if (strcmp(pc.proposedTransferSyntaxes[j], transferSyntaxes[k]) == 0)
+                if (OFStringView(pc.proposedTransferSyntaxes[j]) == transferSyntaxes[k])
                 {
                   cond = ASC_acceptPresentationContext(
                       assoc->params, pc.presentationContextID, transferSyntaxes[k], role);
@@ -932,8 +932,8 @@ OFCondition DcmQueryRetrieveSCP::negotiateAssociation(T_ASC_Association * assoc)
     /*  accept any of the non-storage syntaxes */
     cond = ASC_acceptContextsWithPreferredTransferSyntaxes(
     assoc->params,
-    (const char**)selectedNonStorageSyntaxes, numberOfSelectedNonStorageSyntaxes,
-    (const char**)transferSyntaxes, numTransferSyntaxes);
+    selectedNonStorageSyntaxes, numberOfSelectedNonStorageSyntaxes,
+    transferSyntaxes, numTransferSyntaxes);
     if (cond.bad()) {
         DCMQRDB_ERROR("Cannot accept presentation contexts: " << DimseCondition::dump(temp_str, cond));
     }

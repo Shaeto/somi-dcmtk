@@ -105,7 +105,7 @@ OFCondition
 DUL_MakePresentationCtx(DUL_PRESENTATIONCONTEXT ** ctx,
              DUL_SC_ROLE proposedSCRole, DUL_SC_ROLE acceptedSCRole,
               DUL_PRESENTATIONCONTEXTID ctxID, unsigned char result,
-            const char *abstractSyntax, const char *transferSyntax,...)
+            OFNullableStringView abstractSyntax, OFNullableStringView transferSyntax,...)
 {
     va_list
     args;
@@ -129,9 +129,9 @@ DUL_MakePresentationCtx(DUL_PRESENTATIONCONTEXT ** ctx,
 
     va_start(args, transferSyntax);
     OFStandard::strlcpy((*ctx)->acceptedTransferSyntax, transferSyntax, sizeof((*ctx)->acceptedTransferSyntax));
-    while ((transferSyntax = va_arg(args, char *)) != NULL)
+    while (!(transferSyntax = va_arg(args, const char *)).empty())
     {
-    if (strlen(transferSyntax) != 0)
+    if (!transferSyntax.empty())
     {
         transfer = (DUL_TRANSFERSYNTAX*)malloc(sizeof(DUL_TRANSFERSYNTAX));
         if (transfer == NULL) return EC_MemoryExhausted;

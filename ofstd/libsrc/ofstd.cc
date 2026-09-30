@@ -1525,7 +1525,7 @@ size_t OFStandard::getFileSize(const OFFilename &filename)
 }
 
 
-OFBool OFStandard::checkForMarkupConversion(const OFString &sourceString,
+OFBool OFStandard::checkForMarkupConversion(OFStringView sourceString,
                                             const OFBool convertNonASCII,
                                             const size_t maxLength)
 {
@@ -1553,7 +1553,7 @@ OFBool OFStandard::checkForMarkupConversion(const OFString &sourceString,
 
 
 OFCondition OFStandard::convertToMarkupStream(STD_NAMESPACE ostream &out,
-                                              const OFString &sourceString,
+                                              OFStringView sourceString,
                                               const OFBool convertNonASCII,
                                               const E_MarkupMode markupMode,
                                               const OFBool newlineAllowed,
@@ -1606,7 +1606,7 @@ OFCondition OFStandard::convertToMarkupStream(STD_NAMESPACE ostream &out,
                     out << "&#13;";    // '\r'
             } else {  /* HTML/XHTML mode */
                 /* skip next character if it belongs to the newline sequence */
-                if (((c == '\012') && (sourceString[pos + 1] == '\015')) || ((c == '\015') && (sourceString[pos + 1] == '\012')))
+                if (((c == '\012') && (pos < (length - 1) && sourceString[pos + 1] == '\015')) || ((c == '\015') && (pos < (length - 1) && sourceString[pos + 1] == '\012')))
                     ++pos;
                 if (newlineAllowed)
                 {
@@ -1637,7 +1637,7 @@ OFCondition OFStandard::convertToMarkupStream(STD_NAMESPACE ostream &out,
 }
 
 
-const OFString &OFStandard::convertToMarkupString(const OFString &sourceString,
+const OFString &OFStandard::convertToMarkupString(OFStringView sourceString,
                                                   OFString &markupString,
                                                   const OFBool convertNonASCII,
                                                   const E_MarkupMode markupMode,
@@ -1659,7 +1659,7 @@ const OFString &OFStandard::convertToMarkupString(const OFString &sourceString,
 }
 
 
-OFBool OFStandard::checkForOctalConversion(const OFString &sourceString,
+OFBool OFStandard::checkForOctalConversion(OFStringView sourceString,
                                            const size_t maxLength)
 {
     OFBool result = OFFalse;
@@ -1684,7 +1684,7 @@ OFBool OFStandard::checkForOctalConversion(const OFString &sourceString,
 
 
 OFCondition OFStandard::convertToOctalStream(STD_NAMESPACE ostream &out,
-                                             const OFString &sourceString,
+                                             OFStringView sourceString,
                                              const size_t maxLength)
 {
     size_t pos = 0;
@@ -1710,7 +1710,7 @@ OFCondition OFStandard::convertToOctalStream(STD_NAMESPACE ostream &out,
 }
 
 
-const OFString &OFStandard::convertToOctalString(const OFString &sourceString,
+const OFString &OFStandard::convertToOctalString(OFStringView sourceString,
                                                  OFString &octalString,
                                                  const size_t maxLength)
 {
