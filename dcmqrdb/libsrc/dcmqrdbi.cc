@@ -3238,7 +3238,7 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::makeNewStoreFileName(
 
     OFStringView m = dcmSOPClassUIDToModality(SOPClassUID);
     if (m.empty()) m = "XX";
-    OFStandard::snprintf(prefix, sizeof(prefix), "%s_", m);
+    OFStandard::snprintf(prefix, sizeof(prefix), "%.*s_", OFstatic_cast(int, m.size()), m.data());
     // unsigned int seed = fnamecreator.hashString(SOPInstanceUID);
 
     // Make seed static so that multiple/concurrent calls to this method
