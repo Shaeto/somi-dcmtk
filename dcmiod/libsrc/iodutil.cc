@@ -302,7 +302,7 @@ OFCondition DcmIODUtil::checkElementValue(const DcmElement* delem,
     /* Only compute tag name and build error message if there was an error */
     if (result.bad())
     {
-        const OFString tagName = DcmTag(tagKey).getTagName();
+        const OFString tagName(DcmTag(tagKey).getTagName());
         const OFString module  = (moduleName == NULL) ? "IOD" : moduleName;
         OFOStringStream error;
 

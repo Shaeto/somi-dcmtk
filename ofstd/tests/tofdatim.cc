@@ -272,9 +272,14 @@ OFTEST(ofstd_OFDateTime)
     OFCHECK(!dateTime2.setISOFormattedDateTime("  20001231101530-0230  "));
     OFCHECK(!dateTime2.setISOFormattedDateTime("20001231101530-0230  "));
 
-    /* the "seconds" part is mandatory if time zone is present */
-    OFCHECK(!dateTime2.setISOFormattedDateTime("2000-12-31 10:15 -02:30"));
-    OFCHECK(!dateTime2.setISOFormattedDateTime("200012311015+0100"));
+    OFCHECK(dateTime2.setISOFormattedDateTime("2000-12-31 10:15 -02:30"));
+    OFCHECK(dateTime2.getISOFormattedDateTime(tmpString, OFTrue /*showSeconds*/, OFTrue /*showFraction*/,
+        OFTrue /*showTimeZone*/, OFFalse /*showDelimiter*/, "" /*dateTimeSeparator*/, "" /*timeZoneSeparator*/));
+    OFCHECK_EQUAL(tmpString, "20001231101500.000000-0230");
+    OFCHECK(dateTime2.setISOFormattedDateTime("200012311015+0100"));
+    OFCHECK(dateTime2.getISOFormattedDateTime(tmpString, OFTrue /*showSeconds*/, OFTrue /*showFraction*/,
+        OFTrue /*showTimeZone*/, OFFalse /*showDelimiter*/, "" /*dateTimeSeparator*/, "" /*timeZoneSeparator*/));
+    OFCHECK_EQUAL(tmpString, "20001231101500.000000+0100");
     /* the "seconds" part is mandatory if fractional part is present */
     OFCHECK(!dateTime1.setISOFormattedDateTime("200012311015.9"));
     /* fractional part must contain digits only */
@@ -282,7 +287,7 @@ OFTEST(ofstd_OFDateTime)
     OFCHECK(dateTime1.setISOFormattedDateTime("20001231101530.9"));
     OFCHECK(dateTime1.getISOFormattedDateTime(tmpString, OFTrue /*showSeconds*/, OFTrue /*showFraction*/,
         OFTrue /*showTimeZone*/, OFFalse /*showDelimiter*/, "" /*dateTimeSeparator*/, "" /*timeZoneSeparator*/));
-    OFCHECK_EQUAL(tmpString, "20001231101530.900000+0000");
+    OFCHECK_EQUAL(tmpString, "20001231101530.900000");
     /* maximal length is 6 digits */
     OFCHECK(!dateTime1.setISOFormattedDateTime("20001231101530.0000001"));
     OFCHECK(dateTime1.setISOFormattedDateTime("20001231101530.123456-0130"));
