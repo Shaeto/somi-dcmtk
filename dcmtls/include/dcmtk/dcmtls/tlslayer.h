@@ -37,8 +37,17 @@
 struct ssl_ctx_st;
 typedef struct ssl_ctx_st SSL_CTX;
 
+struct x509_store_ctx_st;
+typedef struct x509_store_ctx_st X509_STORE_CTX;
+
 struct x509_st;
 typedef struct x509_st X509;
+
+struct X509_crl_st;
+typedef struct X509_crl_st X509_CRL;
+
+struct evp_pkey_st;
+typedef struct evp_pkey_st EVP_PKEY;
 
 extern DCMTK_DCMTLS_EXPORT OFLogger DCM_dcmtlsLogger;
 
@@ -187,12 +196,28 @@ public:
    */
   virtual DcmTransportConnection *createConnection(DcmNativeSocketType openSocket, OFBool useSecureLayer);
 
+  /** sets the private key used for authentication of this application from OPENSSL struct
+   *  @param pkey OPENSSL private key
+   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @return EC_Normal if successful, an error code otherwise
+   */
+  OFCondition setPrivateKey(EVP_PKEY *pkey);
+
   /** loads the private key used for authentication of this application from a file.
    *  @param fileName path to the private key file
    *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition setPrivateKeyFile(const char *fileName, DcmKeyFileFormat fileType);
+
+  /** sets the certificate (public key) used for authentication of this application from OPENSSL struct
+   *  @param certificate OPESSL certificate
+   *  @param profile the currently active TLS profile
+   *  @return EC_Normal if successful, an error code otherwise
+   */
+  OFCondition setCertificate(
+    X509 *certificate,
+    DcmTLSSecurityProfile profile);
 
   /** loads the certificate (public key) used for authentication of this application from a file.
    *  @param fileName path to the certificate file
@@ -211,6 +236,12 @@ public:
    */
   OFBool checkPrivateKeyMatchesCertificate();
 
+  /** adds a certificate to the pool of trusted certificates.
+   *  @param certificate OPESSL certificate
+   *  @return EC_Normal if successful, an error code otherwise
+   */
+  OFCondition addTrustedCertificate(X509 *certificate);
+
   /** loads a certificate from a file and adds it to the pool of trusted certificates.
    *  @param fileName path to the certificate file
    *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
@@ -225,6 +256,12 @@ public:
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition addTrustedCertificateDir(const char *pathName, DcmKeyFileFormat fileType);
+
+  /** adds a certificate revocation list (CRL) to the pool of trusted certificates and CRLs
+   *  @param crl OPENSSL certificate revocation list (CRL)
+   *  @return EC_Normal if successful, an error code otherwise
+   */
+  OFCondition addCertificateRevocationList(X509_CRL *crl);
 
   /** loads a certificate revocation list (CRL) in X.509 format from a file and
    *  adds it to the pool of trusted certificates and CRLs.
@@ -242,6 +279,12 @@ public:
    */
   OFCondition setCRLverification(DcmTLSCRLVerification crlmode);
 
+  /** adds certificate to the pool of trusted client certificates.
+   *  @param certificate OPENSSL certificate
+   *  @return EC_Normal if successful, an error code otherwise
+   */
+  OFCondition addTrustedClientCertificate(X509 *certificate);
+
   /** loads certificates from a file and adds them to the pool of trusted client
    *  certificates.
    *  @param fileName path to the certificate file
@@ -258,6 +301,14 @@ public:
    *  @return EC_Normal if the flags were appended to the existing ones, an error code otherwise.
    */
   OFCondition addVerificationFlags(unsigned long flags);
+
+  /** checks whether certificate is authenticated against the current settings of the TLS layer
+   *  @param certificate, OPENSSL certificate
+   *  @param storeContext, temporary validation context, holding information like trusted certificates,
+   *    verification parameters, and error details
+   *  @return EC_Normal if authentication succeeded, an error code otherwise
+   */
+  virtual OFCondition authenticatePeerCertificate(const X509 *certificate, const X509_STORE_CTX *storeContext);
 
   /** loads a certificate or certificate chain from a file and checks whether
    *  it can be verified against the current settings of the trust store.
@@ -406,6 +457,14 @@ public:
    *  @return OFTrue if successful, OFFalse otherwise.
    */
   OFBool setTempDHParameters(const char *filename);
+
+  /** loads a set of Diffie-Hellman parameters from structure.
+   *  These parameters are required for DH, DHE or DSS ciphersuites.
+   *  @param dhparams pointer to the DH parameter structure
+   *    (DH or EVP_PKEY depending on OpenSSL version)
+   *  @return OFTrue if successful, OFFalse otherwise.
+   */
+  OFBool setTempDHParameters0(void *dhparams);
 
   /** print a list of supported ciphersuites to the given output stream.
    *  @param os output stream

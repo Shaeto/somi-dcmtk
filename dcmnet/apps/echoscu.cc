@@ -64,7 +64,7 @@ static int opt_dimse_timeout = 0;
 static OFCondition cecho(T_ASC_Association * assoc, unsigned long num_repeat);
 
 /* DICOM standard transfer syntaxes */
-static const char* transferSyntaxes[] = {
+static OFStringView transferSyntaxes[] = {
       UID_LittleEndianImplicitTransferSyntax, /* default xfer syntax first */
       UID_LittleEndianExplicitTransferSyntax,
       UID_BigEndianExplicitTransferSyntax,
@@ -147,7 +147,7 @@ main(int argc, char *argv[])
   OFBool           opt_abortAssociation    = OFFalse;
   OFCmdUnsignedInt opt_numXferSyntaxes     = 1;
   OFCmdUnsignedInt opt_numPresentationCtx  = 1;
-  OFCmdUnsignedInt maxXferSyntaxes         = OFstatic_cast(OFCmdUnsignedInt, (DIM_OF(transferSyntaxes)));
+  OFCmdUnsignedInt maxXferSyntaxes         = OFstatic_cast(OFCmdUnsignedInt, (std::size(transferSyntaxes)));
   int              opt_acse_timeout        = 30;
   OFCmdSignedInt   opt_socket_timeout      = 60;
   DcmTLSOptions    tlsOptions(NET_REQUESTOR);

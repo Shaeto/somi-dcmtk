@@ -197,13 +197,13 @@ OFCondition DSRImageReferenceValue::print(STD_NAMESPACE ostream &stream,
         if (flags & DSRTypes::PF_printLongSOPClassName)
         {
             /* look up name of known SOP classes */
-            const char *className = dcmFindNameOfUID(SOPClassUID.c_str());
-            if (className != NULL)
+            OFStringView className = dcmFindNameOfUID(SOPClassUID);
+            if (!className.empty())
                 sopClassString = className;
         } else {
             /* create short name for SOP class, e.g. "CT image" */
-            const char *modality = dcmSOPClassUIDToModality(SOPClassUID.c_str());
-            if (modality != NULL)
+            OFStringView modality = dcmSOPClassUIDToModality(SOPClassUID);
+            if (!modality.empty())
                 sopClassString = OFString(modality) + " image";
         }
     }
@@ -234,8 +234,8 @@ OFCondition DSRImageReferenceValue::print(STD_NAMESPACE ostream &stream,
             if (flags & DSRTypes::PF_printLongSOPClassName)
             {
                 /* look up name of known SOP classes */
-                const char *className = dcmFindNameOfUID(PresentationState.getSOPClassUID().c_str());
-                if (className != NULL)
+                OFStringView className = dcmFindNameOfUID(PresentationState.getSOPClassUID());
+                if (!className.empty())
                     pstateClassString = className;
             } else {
                 /* create short name for presentation state, e.g. "GSPS" */
@@ -471,8 +471,8 @@ OFCondition DSRImageReferenceValue::renderHTML(STD_NAMESPACE ostream &docStream,
     }
     docStream << "\">";
     /* text: image */
-    const char *modality = dcmSOPClassUIDToModality(SOPClassUID.c_str());
-    if (modality != NULL)
+    OFStringView modality = dcmSOPClassUIDToModality(SOPClassUID);
+    if (!modality.empty())
         docStream << modality;
     else
         docStream << "unknown";
@@ -712,7 +712,7 @@ OFCondition DSRImageReferenceValue::checkSOPClassUID(const OFString &sopClassUID
     if (result.good())
     {
         /* check for all valid/known SOP classes (according to DICOM PS 3.6) */
-        if (!dcmIsImageStorageSOPClassUID(sopClassUID.c_str()) && !isSegmentationObject(sopClassUID))
+        if (!dcmIsImageStorageSOPClassUID(sopClassUID) && !isSegmentationObject(sopClassUID))
         {
             REPORT_WARNING("Invalid or unknown image SOP class referenced from IMAGE content item")
             result = SR_EC_InvalidValue;

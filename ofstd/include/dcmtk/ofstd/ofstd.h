@@ -27,6 +27,7 @@
 
 #include "dcmtk/ofstd/oflist.h"     /* for class OFList */
 #include "dcmtk/ofstd/ofstring.h"   /* for class OFString */
+#include "dcmtk/ofstd/ofstrview.h"  /* for class OFStringView */
 #include "dcmtk/ofstd/oftypes.h"    /* for OFBool */
 #include "dcmtk/ofstd/oftraits.h"   /* for OFenable_if, ... */
 #include "dcmtk/ofstd/ofcond.h"     /* for OFCondition */
@@ -122,6 +123,16 @@ class DCMTK_OFSTD_EXPORT OFStandard
 #endif
     }
 
+    static inline size_t strlcpy(char *dst, OFStringView src, size_t siz)
+    {
+      if (siz > 0) {
+        size_t to_copy = std::min(src.size(), siz - 1);
+        std::memcpy(dst, src.data(), to_copy);
+        dst[to_copy] = '\0';
+      }
+      return src.size();
+    }
+
     /** This function appends the NUL-terminated string src to the end of
      *  dst. It will append at most size - strlen(dst) - 1 bytes, NUL-
      *  terminating the result. It is designed to be a safer, more
@@ -146,6 +157,18 @@ class DCMTK_OFSTD_EXPORT OFStandard
 #else
       return my_strlcat(dst, src, siz);
 #endif
+    }
+
+    static inline size_t strlcat(char* dst, std::string_view sv, size_t dst_size)
+    {
+      size_t dst_len = ::strnlen(dst, dst_size);
+      if (dst_len < dst_size) {
+        size_t available = dst_size - dst_len;
+        size_t to_copy = std::min(sv.size(), available - 1);
+        std::memcpy(dst + dst_len, sv.data(), to_copy);
+        dst[dst_len + to_copy] = '\0';
+      }
+      return dst_len + sv.size();
     }
 
     /** Standard C99 formatted string output function.
@@ -605,7 +628,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    A value of 0 means all characters.
      ** @return OFTrue if markup conversion is required, OFFalse otherwise
      */
-    static OFBool checkForMarkupConversion(const OFString &sourceString,
+    static OFBool checkForMarkupConversion(OFStringView sourceString,
                                            const OFBool convertNonASCII = OFFalse,
                                            const size_t maxLength = 0);
 
@@ -636,7 +659,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      ** @return status, always returns EC_Normal
      */
     static OFCondition convertToMarkupStream(STD_NAMESPACE ostream &out,
-                                             const OFString &sourceString,
+                                             OFStringView sourceString,
                                              const OFBool convertNonASCII = OFFalse,
                                              const E_MarkupMode markupMode = MM_XML,
                                              const OFBool newlineAllowed = OFFalse,
@@ -668,7 +691,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    A value of 0 means all characters.
      ** @return reference to resulting 'markupString' (might be empty if 'sourceString' was empty)
      */
-    static const OFString &convertToMarkupString(const OFString &sourceString,
+    static const OFString &convertToMarkupString(OFStringView sourceString,
                                                  OFString &markupString,
                                                  const OFBool convertNonASCII = OFFalse,
                                                  const E_MarkupMode markupMode = MM_XML,
@@ -683,7 +706,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    A value of 0 means all characters.
      ** @return OFTrue if markup conversion is required, OFFalse otherwise
      */
-    static OFBool checkForOctalConversion(const OFString &sourceString,
+    static OFBool checkForOctalConversion(OFStringView sourceString,
                                           const size_t maxLength = 0);
 
     /** convert character string to an octal format stream.
@@ -697,7 +720,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      ** @return status, always returns EC_Normal
      */
     static OFCondition convertToOctalStream(STD_NAMESPACE ostream &out,
-                                            const OFString &sourceString,
+                                            OFStringView sourceString,
                                             const size_t maxLength = 0);
 
     /** convert character string to an octal format string.
@@ -710,7 +733,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    A value of 0 means all characters.
      ** @return reference to resulting 'octalString' (might be empty if 'sourceString' was empty)
      */
-    static const OFString &convertToOctalString(const OFString &sourceString,
+    static const OFString &convertToOctalString(OFStringView sourceString,
                                                 OFString &octalString,
                                                 const size_t maxLength = 0);
 

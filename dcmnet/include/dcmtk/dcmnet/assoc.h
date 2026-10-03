@@ -287,6 +287,16 @@ DCMTK_DCMNET_EXPORT OFCondition ASC_initializeNetwork(
     T_ASC_Network ** network,
     unsigned long options = 0);
 
+// NS-SOMI, инициализация сети для уже открытого соединения
+DCMTK_DCMNET_EXPORT OFCondition ASC_initializeNetwork(
+    T_ASC_NetworkRole role,
+    DcmTransportLayer *layer,
+    int takeoverOwnership,
+    DcmTransportConnection *connection,
+    int timeout,
+    T_ASC_Network ** network,
+    unsigned long options = 0);
+
 /** network instance destruction function (destructor)
  *  @param network T_ASC_Network will be freed by this routine
  *  @return EC_Normal if successful, an error code otherwise
@@ -417,8 +427,8 @@ DCMTK_DCMNET_EXPORT OFCondition
 ASC_addPresentationContext(
     T_ASC_Parameters * params,
     T_ASC_PresentationContextID presentationContextID,
-    const char* abstractSyntax,
-    const char* transferSyntaxList[],
+    OFNullableStringView abstractSyntax,
+    OFStringView transferSyntaxList[],
     int transferSyntaxListCount,
     T_ASC_SC_ROLE proposedRole = ASC_SC_ROLE_DEFAULT);
 
@@ -453,15 +463,15 @@ DCMTK_DCMNET_EXPORT OFCondition
 ASC_acceptPresentationContext(
     T_ASC_Parameters * params,
     T_ASC_PresentationContextID presentationContextID,
-    const char* transferSyntax,
+    OFNullableStringView transferSyntax,
     T_ASC_SC_ROLE acceptedRole = ASC_SC_ROLE_DEFAULT,
     const OFBool alwaysAcceptDefaultRole = OFFalse);
 
 DCMTK_DCMNET_EXPORT OFCondition
 ASC_acceptContextsWithPreferredTransferSyntaxes(
     T_ASC_Parameters * params,
-    const char* abstractSyntaxes[], int abstractSyntaxCount,
-    const char* transferSyntaxes[], int transferSyntaxCount,
+    OFStringView abstractSyntaxes[], int abstractSyntaxCount,
+    OFStringView transferSyntaxes[], int transferSyntaxCount,
     T_ASC_SC_ROLE acceptedRole = ASC_SC_ROLE_DEFAULT);
 
 /*
@@ -473,8 +483,8 @@ ASC_acceptContextsWithPreferredTransferSyntaxes(
 DCMTK_DCMNET_EXPORT OFCondition
 ASC_acceptContextsWithTransferSyntax(
     T_ASC_Parameters * params,
-    const char* transferSyntax, int abstractSyntaxCount,
-    const char* abstractSyntaxes[],
+    OFNullableStringView transferSyntax, int abstractSyntaxCount,
+    OFStringView abstractSyntaxes[],
     T_ASC_SC_ROLE acceptedRole = ASC_SC_ROLE_DEFAULT);
 
  /*
@@ -507,7 +517,7 @@ ASC_findAcceptedPresentationContext(
 DCMTK_DCMNET_EXPORT T_ASC_PresentationContextID
 ASC_findAcceptedPresentationContextID(
     T_ASC_Association *assoc,
-    const char* abstractSyntax);
+    OFNullableStringView abstractSyntax);
 
 /* transfer syntax aware version of T_ASC_PresentationContextID.
  * Tries to find a presentation context that matches the characteristics
@@ -521,8 +531,8 @@ ASC_findAcceptedPresentationContextID(
 DCMTK_DCMNET_EXPORT T_ASC_PresentationContextID
 ASC_findAcceptedPresentationContextID(
     T_ASC_Association *assoc,
-    const char* abstractSyntax,
-    const char * transferSyntax);
+    OFNullableStringView abstractSyntax,
+    OFNullableStringView transferSyntax);
 
 /* extended negotiation */
 DCMTK_DCMNET_EXPORT void ASC_getRequestedExtNegList(T_ASC_Parameters* params, SOPClassExtendedNegotiationSubItemList** extNegList);

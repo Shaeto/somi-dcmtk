@@ -40,6 +40,7 @@ OFGlobal<OFBool> dcmEnableOther64bitVeryLongVRGeneration(OFTrue);
 OFGlobal<OFBool> dcmEnableSigned64bitVeryLongVRGeneration(OFTrue);
 OFGlobal<OFBool> dcmEnableUnsigned64bitVeryLongVRGeneration(OFTrue);
 OFGlobal<OFBool> dcmEnableUnknownVRConversion(OFFalse);
+OFGlobal<OFBool> dcmEnableUnknownPixelDataVRConversion(OFFalse);
 
 /*
 ** global functions

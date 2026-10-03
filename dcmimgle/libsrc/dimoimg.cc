@@ -2123,6 +2123,32 @@ int DiMonoImage::writeRawPPM(FILE *stream,
     return 0;
 }
 
+/*
+ *   write output data of 'frame' with depth of 'bits' (max. 8) to C++ 'stream' (format is RAW-PGM - binary PGM)
+ */
+
+int DiMonoImage::writeRawPPM(STD_NAMESPACE ostream& stream,
+                             const unsigned long frame,
+                             const int bits)
+{
+    if ((stream.good()) && (bits <= MAX_RAWPPM_BITS))
+    {
+        getOutputData(frame, bits);
+        if ((OutputData != NULL) && (OutputData->getData() != NULL))
+        {
+            if (bits == MI_PastelColor)
+                stream << "P6\n" << Columns << " " << Rows << "\n255\n";
+            else
+                stream << "P6\n" << Columns << " " << Rows << "\n" << DicomImageClass::maxval(bits) << "\n";
+            const size_t count = OFstatic_cast(size_t, OutputData->getCount());
+            int ok = stream.write(OFreinterpret_cast(const char *, OutputData->getData()), OutputData->getItemSize() * count).good() ? 1 : 0;
+            deleteOutputData();
+            return ok;
+        }
+    }
+    return 0;
+}
+
 
 /*
  *   write output data of 'frame' with depth of 'bits' (8, 24 or 32) to C-file 'stream' (format is BMP)

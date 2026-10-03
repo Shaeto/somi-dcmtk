@@ -409,6 +409,59 @@ DUL_InitializeNetwork(const char *mode,
     return cond;
 }
 
+// NS-SOMI
+OFCondition
+DUL_InitializeNetwork(const char *mode,
+                      DcmTransportLayer *layer, int takeoverOwnership,
+                      DcmTransportConnection *connection, int timeout,
+                      unsigned long opt, DUL_NETWORKKEY ** networkKey)
+{
+    if (!connection || !networkKey)
+        return EC_IllegalParameter;
+
+    // default return value if something goes wrong
+    *networkKey = NULL;
+
+    // a few initializations must only be done the first time this function is called.
+    if (! networkInitialized)
+    {
+      // make sure "Broken Pipe" signals don't terminate the application
+#ifdef SIGPIPE
+      (void) signal(SIGPIPE, (mySIG_TYP)SIG_IGN);
+#endif
+
+      // initialize DUL FSM
+      (void) DUL_InitializeFSM();
+
+      ++networkInitialized;
+    }
+
+    // create PRIVATE_NETWORKKEY structure
+    PRIVATE_NETWORKKEY *key = NULL;
+    OFCondition cond = createNetworkKey(mode, timeout, opt, &key);
+
+    if (cond.good()) {
+      // initialize network layer settings to well-defined state
+      key->networkSpecific.TCP.tLayer = layer;
+      key->networkSpecific.TCP.tLayerOwned = takeoverOwnership;
+      key->networkSpecific.TCP.tConn = connection;
+      key->networkSpecific.TCP.port = -1;
+#ifdef _WIN32
+      key->networkSpecific.TCP.listenSocket = INVALID_SOCKET;
+#else
+      key->networkSpecific.TCP.listenSocket = -1;
+#endif
+    }
+
+    if (cond.good())
+    {
+      // everything worked well, return network key
+      *networkKey = (DUL_NETWORKKEY *) key;
+    }
+
+    return cond;
+}
+
 
 /* DUL_DropNetwork
 **
@@ -437,6 +490,9 @@ DUL_DropNetwork(DUL_NETWORKKEY ** callerNetworkKey)
 
     OFCondition cond = checkNetwork(networkKey);
     if (cond.bad()) return cond;
+
+    // NS-SOMI
+    if ((*networkKey)->networkSpecific.TCP.tConn) delete (*networkKey)->networkSpecific.TCP.tConn;
 
     if ((*networkKey)->networkSpecific.TCP.tLayerOwned) delete (*networkKey)->networkSpecific.TCP.tLayer;
 
@@ -528,19 +584,30 @@ DUL_RequestAssociation(
 
     if (activatePDUStorage) DUL_activateAssociatePDUStorage(*association);
 
-    /* send a request primitive */
-    cond = PRV_StateMachine(network, association,
-             A_ASSOCIATE_REQ_LOCAL_USER, (*network)->protocolState, params);
+    // NS-SOMI, если был предоставлен экземпляр соединения
+    // передаём его во владение association и считаем что связь уже создана
+    if ((*network)->networkSpecific.TCP.tConn) {
+        (*association)->connection = (*network)->networkSpecific.TCP.tConn;
+        (*network)->networkSpecific.TCP.tConn = NULL;
+        (*network)->networkState = NETWORK_CONNECTED;
+        // may be FSM version specific !
+        (*association)->protocolState = STATE4;
+    } else {
 
-    if (cond.bad())
-    {
-        /*
-         * In case of an error, close the connection and go to the initial
-         * state
-         */
-        OFCondition cond2 = PRV_StateMachine(network, association, TRANS_CONN_CLOSED, (*association)->protocolState, NULL);
-        destroyAssociationKey(association);
-        return cond;
+        /* send a request primitive */
+        cond = PRV_StateMachine(network, association,
+                 A_ASSOCIATE_REQ_LOCAL_USER, (*network)->protocolState, params);
+
+        if (cond.bad())
+        {
+            /*
+             * In case of an error, close the connection and go to the initial
+             * state
+             */
+            OFCondition cond2 = PRV_StateMachine(network, association, TRANS_CONN_CLOSED, (*association)->protocolState, NULL);
+            destroyAssociationKey(association);
+            return cond;
+        }
     }
     cond = PRV_StateMachine(network, association,
       TRANS_CONN_CONFIRM_LOCAL_USER, (*association)->protocolState, params);
@@ -673,13 +740,21 @@ DUL_ReceiveAssociationRQ(
     if (activatePDUStorage) DUL_activateAssociatePDUStorage(*association);
     clearRequestorsParams(params);
 
-    cond = receiveTransportConnection(network, block, timeout, params, association);
+    // NS-SOMI, если был предоставлен экземпляр соединения
+    // передаём его во владение association и считаем что связь уже установлена
+    if ((*network)->networkSpecific.TCP.tConn) {
+        (*association)->connection = (*network)->networkSpecific.TCP.tConn;
+        (*network)->networkSpecific.TCP.tConn = NULL;
+        (*network)->networkState = NETWORK_CONNECTED;
+    } else {
+        cond = receiveTransportConnection(network, block, timeout, params, association);
 
-    if (cond.bad() || (cond.code() == DULC_FORKEDCHILD))
-    {
-        destroyAssociationKey(association);
-        *association = NULL;
-        return cond;
+        if (cond.bad() || (cond.code() == DULC_FORKEDCHILD))
+        {
+            destroyAssociationKey(association);
+            *association = NULL;
+            return cond;
+        }
     }
 
     cond = PRV_StateMachine(network, association,
@@ -2166,6 +2241,9 @@ createNetworkKey(const char *mode,
 
     (*key)->networkState = NETWORK_DISCONNECTED;
     (*key)->protocolState = STATE1;
+    (*key)->networkSpecific.TCP.tLayer = NULL;
+    (*key)->networkSpecific.TCP.tConn = NULL;
+    (*key)->networkSpecific.TCP.listenSocket = DCMNET_INVALID_SOCKET;
 
     if (timeout > 0)
         (*key)->timeout = timeout;
@@ -2787,7 +2865,7 @@ OFString& dumpExtNegList(OFString& ret, SOPClassExtendedNegotiationSubItemList& 
     OFListIterator(SOPClassExtendedNegotiationSubItem*) i = lst.begin();
     while (i != lst.end()) {
         SOPClassExtendedNegotiationSubItem* extNeg = *i;
-        const char* uidName = dcmFindNameOfUID(extNeg->sopClassUID.c_str(), "Unknown-UID");
+        OFStringView uidName = dcmFindNameOfUID(extNeg->sopClassUID, "Unknown-UID");
         str << "  =" << uidName
             << " (" << extNeg->sopClassUID.c_str() << ")" << OFendl
             << "    [";
@@ -2828,7 +2906,7 @@ OFString& dumpExtNegList(OFString& ret, SOPClassExtendedNegotiationSubItemList& 
 static OFString
 dump_uid(const char *UID, const char *indent)
 {
-    const char* uidName;
+    OFStringView uidName;
     char buf[4096];
 
     if ((UID==NULL)||(UID[0] == '\0'))
@@ -2838,7 +2916,7 @@ dump_uid(const char *UID, const char *indent)
     } else {
         uidName = dcmFindNameOfUID(UID, "Unknown UID");
         OFStandard::snprintf(buf, sizeof(buf), indent, " ");
-        return OFString(buf) + uidName;
+        return OFString(buf).append(uidName);
     }
 }
 

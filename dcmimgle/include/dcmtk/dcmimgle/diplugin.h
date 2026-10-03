@@ -24,6 +24,7 @@
 #define DIPLUGIN_H
 
 #include "dcmtk/config/osconfig.h"
+#include "dcmtk/ofstd/ofstream.h"
 #include "dcmtk/dcmimgle/didefine.h"
 
 #include <cstdio>
@@ -54,7 +55,7 @@ class DCMTK_DCMIMGLE_EXPORT DiPluginFormat
      */
     virtual ~DiPluginFormat() {}
 
-    /** write given image to a file stream (abstract)
+    /** write given image to a STL output stream (abstract)
      *
      ** @param  image   pointer to DICOM image object to be written
      *  @param  stream  stream to which the image is written (open in binary mode!)
@@ -63,7 +64,7 @@ class DCMTK_DCMIMGLE_EXPORT DiPluginFormat
      ** @return true if successful, false otherwise
      */
     virtual int write(DiImage *image,
-                      FILE *stream,
+                      STD_NAMESPACE ostream& stream,
                       const unsigned long frame = 0) const = 0;
 
   protected:

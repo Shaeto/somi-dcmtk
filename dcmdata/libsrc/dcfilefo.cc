@@ -471,8 +471,8 @@ OFCondition DcmFileFormat::checkMetaHeaderValue(
                     DCMDATA_DEBUG("DcmFileFormat::checkMetaHeaderValue() found old TransferSyntaxUID [" << uidtmp << "]");
 #endif
                 DcmXfer dcXfer(oxfer);
-                const char *uid = dcXfer.getXferID();
-                elem->putString(uid);
+                OFStringView uid = dcXfer.getXferID();
+                elem->putString(uid.data(), uid.size());
                 DCMDATA_DEBUG("DcmFileFormat::checkMetaHeaderValue() use new TransferSyntaxUID ["
                     << dcXfer.getXferName() << "] on writing following Dataset");
             }

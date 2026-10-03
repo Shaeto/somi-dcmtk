@@ -247,6 +247,14 @@ public:
                                              Uint32 compressedLen,
                                              Uint32 fragmentSize);
 
+    /** return the transfer syntax in which the compressed pixel data maintained by this object
+     *  is encoded.
+     *  @return transfer syntax in which this object is currently encoded
+     */
+    E_TransferSyntax getCurrentXfer() const
+    {
+        return Xfer;
+    }
 protected:
 
     /** constructor. Create new element from given tag and length.
@@ -272,7 +280,6 @@ protected:
     virtual OFCondition makeSubObject(DcmObject * &newObject,   // out
                                       const DcmTag &newTag,
                                       const Uint32 newLength);  // in
-
 private:
     /** the transfer syntax in which the compressed pixel data maintained by this object
      *  is encoded. This may very well differ from the transfer syntax of the main dataset

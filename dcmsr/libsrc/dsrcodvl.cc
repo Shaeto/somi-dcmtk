@@ -295,7 +295,7 @@ void DSRCodedEntryValue::print(STD_NAMESPACE ostream &stream,
 
 
 OFCondition DSRCodedEntryValue::readItem(DcmItem &dataset,
-                                         const char *moduleName,
+                                         OFStringView moduleName,
                                          const size_t flags)
 {
     const OFBool acceptViolation = (flags & DSRTypes::RF_acceptInvalidContentItemValue) > 0;

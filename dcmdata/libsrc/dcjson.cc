@@ -29,6 +29,8 @@
 #include "dcmtk/ofstd/ofstream.h"
 #include "dcmtk/dcmdata/dctypes.h"
 #include "dcmtk/dcmdata/dcerror.h"
+#include "dcmtk/dcmdata/dcpxitem.h"
+#include "dcmtk/dcmdata/dcpixseq.h"
 
 #include <cassert>
 
@@ -96,6 +98,31 @@ void DcmJsonFormat::normalizeDecimalString(OFString &value)
         minus = OFTrue;
     }
 
+    if (value.length() >= 3)
+    {
+        /// convert 'nan' and 'inf' produced by OFstandard::ftoa to Javascript JSON 'NaN' and 'Infinity'
+        switch (value[0])
+        {
+        case 'n': // may be 'nan'
+            if (value[1] == 'a' && value[2] == 'n')
+            {
+                value = "NaN";
+                return;
+            }
+            break;
+        case 'i': // may be 'inf'
+            if (value[1] == 'n' && value[2] == 'f')
+            {
+                if (minus)
+                    value = "-Infinity";
+                else value = "Infinity";
+                return;
+            }
+            break;
+        default:
+            break;
+        }
+    }
     // remove leading zeroes from the significand
     pos = value.find_first_not_of("0");
 
@@ -279,12 +306,6 @@ void DcmJsonFormat::setBulkURIPrefix(const char *bulk_uri_prefix)
     if (bulk_uri_prefix)
     {
         bulkDataURIPrefix = bulk_uri_prefix;
-
-        // if the URI prefix does not end with "/", silently add this character
-        if ((bulkDataURIPrefix.length() > 0) && (bulkDataURIPrefix[bulkDataURIPrefix.length()-1] != '/'))
-        {
-            bulkDataURIPrefix.append("/");
-        }
     }
     else bulkDataURIPrefix = "";
 }
@@ -307,16 +328,113 @@ void DcmJsonFormat::setBulkDir(const char *bulk_dir)
 
 OFCondition DcmJsonFormat::writeBulkData(
     STD_NAMESPACE ostream &out,
-    const DcmTagKey& /*tagkey*/,
-    Uint32 len,
-    Uint8 *byteValues,
+    DcmElement& elem,
     const char *extension)
 {
+    DcmTagKey tagkey = elem.getTag();
+    Uint32 len = elem.getLength();
+
     /* for an empty value field, we do not need to do anything */
     if (len > 0)
     {
         OFString bulkDataURI;
         getBulkDataURIPrefix(bulkDataURI);
+
+        if (elem.ident() == EVR_SQ)
+        {
+            return EC_IllegalCall;
+        } else if (elem.ident() == EVR_pixelSQ)
+        {
+            OFCondition status = EC_Normal;
+            DcmPixelSequence *pxlseq = OFstatic_cast(DcmPixelSequence *, &elem);
+            unsigned long numItems = pxlseq->card();
+            if (numItems < 2)
+            {
+                DCMDATA_WARN("DcmPixelSequence: pixel sequence is empty");
+                return EC_CannotWriteBulkDataFile;
+            }
+
+            // compute SHA-2 checksum over all pixel data fragments,
+            // not including the basic offset table (i.e. the first item)
+            OFSHA256 sha256;
+            Uint8 hash[32];
+            DcmPixelItem *pixItem = NULL;
+            Uint8 *pixelData = NULL;
+            Uint32 fragmentLength = 0;
+            for (unsigned long i = 1; i < numItems; ++i)
+            {
+                status = pxlseq->getItem(pixItem, i);
+                if (status.bad()) return status;
+                fragmentLength = pixItem->getLength();
+                status = pixItem->getUint8Array(pixelData);
+                if (status.bad()) return status;
+                sha256.update(pixelData, fragmentLength);
+            }
+            sha256.final(hash);
+
+            // determine filename and path
+            DcmXfer xfer = pxlseq->getCurrentXfer();
+            OFString bulkname;
+            char hashstring[3];
+            for (int i=0; i < 32; ++i)
+            {
+                OFStandard::snprintf(hashstring, sizeof(hashstring), "%02x", hash[i]);
+                bulkname.append(hashstring);
+            }
+            bulkname.append(xfer.getFilenameExtension());
+
+            OFString bulkpath;
+            getBulkDataDirectory(bulkpath);
+            bulkpath.append(bulkname);
+
+            /* check if file already exists. In this case, the file content is the same
+             * we would create now since the SHA-256 checksum is the same. So we can just
+             * use the existing file.
+             */
+            if (! OFStandard::fileExists(bulkpath))
+            {
+                OFFile bulkfile;
+                if (! bulkfile.fopen(bulkpath.c_str(), "wb"))
+                {
+                    DCMDATA_ERROR("Unable to create bulk data file '" << bulkpath << "'");
+                    return EC_CannotWriteBulkDataFile;
+                }
+
+                // write all fragments into a single file, as specified in DICOM part 18, section 8.7.3.3.2.
+                for (unsigned long i = 1; i < numItems; ++i)
+                {
+                    status = pxlseq->getItem(pixItem, i);
+                    if (status.bad()) return status;
+                    fragmentLength = pixItem->getLength();
+                    status = pixItem->getUint8Array(pixelData);
+                    if (status.bad()) return status;
+                    if (fragmentLength != bulkfile.fwrite(pixelData, 1, fragmentLength))
+                    {
+                        DCMDATA_ERROR("Unable to write bulk data to file '" << bulkpath << "'");
+                        return EC_CannotWriteBulkDataFile;
+                    }
+                }
+
+                if (bulkfile.fclose())
+                {
+                    DCMDATA_ERROR("Unable to close bulk data file '" << bulkpath << "'");
+                    return EC_CannotWriteBulkDataFile;
+                }
+            }
+
+            // print BulkDataURI (the enclosing Json opener and closer are printed in class DcmPixelData)
+            printBulkDataURIPrefix(out);
+            if ((bulkDataURI.length() > 0) && (bulkDataURI[bulkDataURI.length()-1] != '/'))
+            {
+                bulkDataURI.append("/");
+            }
+            bulkDataURI.append(bulkname);
+            DcmJsonFormat::printString(out, bulkDataURI);
+            return status;
+        }
+
+        /* adjust byte order to little endian */
+        Uint8 *byteValues = OFstatic_cast(Uint8 *, elem.getValue(EBO_LittleEndian));
 
         /* compute SHA-256 checksum */
         size_t vallen = OFstatic_cast(size_t, len);
@@ -367,6 +485,10 @@ OFCondition DcmJsonFormat::writeBulkData(
 
         /* return defined BulkDataURI associated with `tagKey` */
         printBulkDataURIPrefix(out);
+        if ((bulkDataURI.length() > 0) && (bulkDataURI[bulkDataURI.length()-1] != '/'))
+        {
+            bulkDataURI.append("/");
+        }
         bulkDataURI.append(bulkname);
         DcmJsonFormat::printString(out, bulkDataURI);
     }
@@ -377,22 +499,25 @@ OFCondition DcmJsonFormat::writeBulkData(
 
 OFCondition DcmJsonFormat::writeBinaryAttribute(
     STD_NAMESPACE ostream &out,
-    const DcmTagKey& tagkey,
-    Uint32 len,
-    Uint8 *byteValues,
+    DcmElement& elem,
     const char *extension)
 {
     OFCondition result = EC_Normal;
+    DcmTagKey tagkey = elem.getTag();
+    Uint32 len = elem.getLength();
 
     /* for an empty value field, we do not need to do anything */
     if (len > 0)
     {
         if (asBulkDataURI(tagkey, len))
         {
-            result = writeBulkData(out, tagkey, len, byteValues, extension);
+            result = writeBulkData(out, elem, extension);
         }
         else
         {
+            /* adjust byte order to little endian */
+            Uint8 *byteValues = OFstatic_cast(Uint8 *, elem.getValue(EBO_LittleEndian));
+
             /* encode binary data as Base64 */
             printInlineBinaryPrefix(out);
             out << "\"";

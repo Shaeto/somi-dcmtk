@@ -104,8 +104,8 @@ void DcmUIDHandler::lookupSymbolicUID()
       }
 
       // no special case, look-up UID in name table
-      const char *uid = dcmFindUIDFromName(c);
-      if (uid) uid_ = uid;
+      OFStringView uid = dcmFindUIDFromName(c);
+      if (!uid.empty()) uid_ = uid;
     }
   }
 }

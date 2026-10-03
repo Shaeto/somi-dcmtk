@@ -293,7 +293,7 @@ OFCondition DcmAssociationConfiguration::setAssociationParameters(
   OFListConstIterator(DcmUIDHandler) xffirst;
   OFListConstIterator(DcmUIDHandler) xflast;
   int numXferSyntaxes = 0;
-  const char **xferSyntaxes = NULL;
+  OFStringView *xferSyntaxes = NULL;
   T_ASC_SC_ROLE proposedRole;
   OFListConstIterator(DcmRoleSelectionItem) rsfirst;
   OFListConstIterator(DcmRoleSelectionItem) rslast;
@@ -328,13 +328,13 @@ OFCondition DcmAssociationConfiguration::setAssociationParameters(
     }
 
     // copy list of transfer syntaxes into array
-    xferSyntaxes = new const char *[transferSyntaxList_size];
+    xferSyntaxes = new OFStringView[transferSyntaxList_size]{};
     numXferSyntaxes = 0;
     xffirst = transferSyntaxList->begin();
     xflast  = transferSyntaxList->end();
     while (xffirst != xflast)
     {
-      xferSyntaxes[numXferSyntaxes++] = (*xffirst).c_str();
+      xferSyntaxes[numXferSyntaxes++] = (*xffirst).str();
       ++xffirst;
     }
 

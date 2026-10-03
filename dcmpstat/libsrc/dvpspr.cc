@@ -504,7 +504,7 @@ OFCondition DVPSPrintMessageHandler::negotiateAssociation(
   ASC_setPresentationAddresses(params, OFStandard::getHostName().c_str(), dnpeerHost);
 
   /* presentation contexts */
-  const char* transferSyntaxes[3];
+  OFStringView transferSyntaxes[3];
   int transferSyntaxCount = 0;
 
   if (implicitOnly)

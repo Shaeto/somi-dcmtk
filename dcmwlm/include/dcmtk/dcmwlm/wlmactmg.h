@@ -78,7 +78,7 @@ class DCMTK_DCMWLM_EXPORT WlmActivityManager
     /// timeout for ACSE operations
     int opt_acse_timeout;
     /// array of supported abstract syntaxes
-    char **supportedAbstractSyntaxes;
+    OFStringView *supportedAbstractSyntaxes;
     /// number of array fields
     int numberOfSupportedAbstractSyntaxes;
     /// table of processes for non-single process mode

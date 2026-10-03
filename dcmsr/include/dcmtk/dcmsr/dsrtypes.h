@@ -1370,7 +1370,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                            DcmElement *delem,
                                            const OFString &vm,
                                            const OFString &type,
-                                           const char *moduleName = NULL);
+                                           OFStringView moduleName = OFStringView{});
 
     /** remove given attribute from the sequence.
      *  All occurrences of the attribute in all items of the sequence are removed.
@@ -1481,7 +1481,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                     const OFString &vm,
                                     const OFString &type,
                                     const OFCondition &searchCond = EC_Normal,
-                                    const char *moduleName = NULL,
+                                    OFStringView moduleName = OFStringView{},
                                     const OFBool acceptViolation = OFFalse);
 
     /** check element value for correct value multiplicity and type.
@@ -1500,7 +1500,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                     const OFString &vm,
                                     const OFString &type,
                                     const OFCondition &searchCond = EC_Normal,
-                                    const char *moduleName = NULL,
+                                    OFStringView moduleName = OFStringView{},
                                     const OFBool acceptViolation = OFFalse);
 
     /** get element from dataset and check it for correct value multiplicity and type.
@@ -1522,7 +1522,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                                      DcmElement &delem,
                                                      const OFString &vm,
                                                      const OFString &type,
-                                                     const char *moduleName = NULL,
+                                                     OFStringView moduleName = OFStringView{},
                                                      const OFBool acceptViolation = OFFalse);
 
     /** get string value from dataset and check it for correct value multiplicity and type.
@@ -1550,7 +1550,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                                          OFString &stringValue,
                                                          const OFString &vm,
                                                          const OFString &type,
-                                                         const char *moduleName = NULL,
+                                                         OFStringView moduleName = OFStringView{},
                                                          const OFBool acceptViolation = OFFalse);
 
   // --- output functions ---

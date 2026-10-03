@@ -26,36 +26,38 @@
 #include "dcmtk/dcmdata/dcdicent.h"
 #include "dcmtk/ofstd/ofstd.h"
 
+#include <charconv>
+
 DcmTag::DcmTag()
   : vr(EVR_UNKNOWN),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(EC_InvalidTag)
 {
 }
 
 
-DcmTag::DcmTag(const DcmTagKey& akey, const char *privCreator)
+DcmTag::DcmTag(const DcmTagKey& akey, OFNullableStringView privCreator)
   : DcmTagKey(akey),
     vr(EVR_UNKNOWN),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(EC_InvalidTag)
 {
-    if (privCreator)
+    if (!privCreator.empty())
         updatePrivateCreator(privCreator);
     lookupVRinDictionary();
 }
 
 
-DcmTag::DcmTag(Uint16 g, Uint16 e, const char *privCreator)
+DcmTag::DcmTag(Uint16 g, Uint16 e, OFNullableStringView privCreator)
   : DcmTagKey(g, e),
     vr(EVR_UNKNOWN),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(EC_InvalidTag)
 {
-    if (privCreator)
+    if (!privCreator.empty())
         updatePrivateCreator(privCreator);
     lookupVRinDictionary();
 }
@@ -64,8 +66,8 @@ DcmTag::DcmTag(Uint16 g, Uint16 e, const char *privCreator)
 DcmTag::DcmTag(const DcmTagKey& akey, const DcmVR& avr)
   : DcmTagKey(akey),
     vr(avr),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(EC_Normal)
 {
 }
@@ -74,8 +76,8 @@ DcmTag::DcmTag(const DcmTagKey& akey, const DcmVR& avr)
 DcmTag::DcmTag(Uint16 g, Uint16 e, const DcmVR& avr)
   : DcmTagKey(g, e),
     vr(avr),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(EC_Normal)
 {
 }
@@ -84,8 +86,8 @@ DcmTag::DcmTag(Uint16 g, Uint16 e, const DcmVR& avr)
 DcmTag::DcmTag(const DcmTag& tag)
   : DcmTagKey(tag),
     vr(tag.vr),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(tag.errorFlag)
 {
     updateTagName(tag.tagName);
@@ -96,8 +98,8 @@ DcmTag::DcmTag(const DcmTag& tag)
 DcmTag::DcmTag(const DcmTag& tag, const DcmVR& avr)
   : DcmTagKey(tag),
     vr(avr),
-    tagName(NULL),
-    privateCreator(NULL),
+    tagName(),
+    privateCreator(),
     errorFlag(tag.errorFlag)
 {
     updateTagName(tag.tagName);
@@ -110,8 +112,10 @@ DcmTag::DcmTag(const DcmTag& tag, const DcmVR& avr)
 
 DcmTag::~DcmTag()
 {
-    delete[] tagName;
-    delete[] privateCreator;
+    if (!tagName.empty())
+        delete[] OFconst_cast(char *, tagName.data());
+    if (!privateCreator.empty())
+        delete[] OFconst_cast(char *, privateCreator.data());
 }
 
 
@@ -141,9 +145,9 @@ OFBool DcmTag::operator==(const DcmTag& tag) const
     if (result)
     {
          // check whether private creator identifiers are identical
-        if ((privateCreator != NULL) && (tag.getPrivateCreator() != NULL))
-            result = (strcmp(privateCreator, tag.getPrivateCreator()) == 0);
-        else if (privateCreator != tag.getPrivateCreator())
+        if (!privateCreator.empty() && !tag.getPrivateCreator().empty())
+            result = privateCreator == tag.getPrivateCreator();
+        else if (privateCreator.data() != tag.getPrivateCreator().data())
             result = OFFalse;
     }
     return result;
@@ -156,9 +160,9 @@ OFBool DcmTag::operator!=(const DcmTag& tag) const
     if (!result)
     {
          // check whether private creator identifiers are different
-        if ((privateCreator != NULL) && (tag.getPrivateCreator() != NULL))
-            result = (strcmp(privateCreator, tag.getPrivateCreator()) != 0);
-        else if (privateCreator != tag.getPrivateCreator())
+        if (!privateCreator.empty() && !tag.getPrivateCreator().empty())
+            result = privateCreator != tag.getPrivateCreator();
+        else if (privateCreator.data() != tag.getPrivateCreator().data())
             result = OFTrue;
     }
     return result;
@@ -198,24 +202,24 @@ DcmVR DcmTag::setVR(const DcmVR& avr)    // resolve ambiguous VR
 }
 
 
-const char *DcmTag::getTagName()
+OFStringView DcmTag::getTagName()
 {
-    if (tagName)
+    if (!tagName.empty())
         return tagName;
 
-    const char *newTagName = NULL;
+    OFStringView newTagName;
     const DcmDataDictionary& globalDataDict = dcmDataDict.rdlock();
     const DcmDictEntry *dictRef = globalDataDict.findEntry(*this, privateCreator);
     if (dictRef)
         newTagName=dictRef->getTagName();
-    if (newTagName == NULL)
-        newTagName = DcmTag_ERROR_TagName;
+    if (newTagName.empty())
+        newTagName = OFStringView(DcmTag_ERROR_TagName);
     updateTagName(newTagName);
     dcmDataDict.rdunlock();
 
-    if (tagName)
+    if (!tagName.empty())
         return tagName;
-    return DcmTag_ERROR_TagName;
+    return OFStringView(DcmTag_ERROR_TagName);
 }
 
 
@@ -246,17 +250,26 @@ OFBool DcmTag::isUnknownVR() const
 }
 
 
-OFCondition DcmTag::findTagFromName(const char *name, DcmTag &value)
+OFCondition DcmTag::findTagFromName(OFNullableStringView name, DcmTag &value)
 {
     OFCondition result = EC_IllegalParameter;
     /* check parameters first */
-    if ((name != NULL) && (strlen(name) > 0))
+    if (!name.empty())
     {
         result = EC_Normal;
         unsigned int grp = 0xffff;
         unsigned int elm = 0xffff;
         /* check whether tag name has format 'gggg,eeee' */
-        if (sscanf(name, "%x,%x", &grp, &elm) == 2)
+        OFBool hex_grp_elm = OFFalse;
+        auto [ptr1, ec1] = std::from_chars(name.value().data(), name.value().data() + name.value().size(), grp, 16);
+        if (ec1 == std::errc{} && ptr1 != name.value().data() + name.value().size() && *ptr1 == ',') {
+            const char* second_start = ptr1 + 1;
+            auto [ptr2, ec2] = std::from_chars(second_start, name.value().data() + name.value().size(), elm, 16);
+            if (ec2 == std::errc{}) {
+                hex_grp_elm = OFTrue;
+            }
+        }
+        if (hex_grp_elm)
         {
             /* store resulting tag value */
             value.set(OFstatic_cast(Uint16, grp), OFstatic_cast(Uint16, elm));
@@ -277,25 +290,25 @@ OFCondition DcmTag::findTagFromName(const char *name, DcmTag &value)
 }
 
 
-const char* DcmTag::getPrivateCreator() const
+OFStringView DcmTag::getPrivateCreator() const
 {
     return privateCreator;
 }
 
 
-void DcmTag::setPrivateCreator(const char *privCreator)
+void DcmTag::setPrivateCreator(OFNullableStringView privCreator)
 {
     // a new private creator identifier probably changes the name of the tag.
     // Enforce new dictionary lookup the next time getTagName() is called.
-    updateTagName(NULL);
+    updateTagName(OFStringView());
     updatePrivateCreator(privCreator);
 }
 
 
 void DcmTag::setTag(const DcmTagKey &key,
                     const DcmVR &avr,
-                    const char *name,
-                    const char *privCreator)
+                    OFNullableStringView name,
+                    OFNullableStringView privCreator)
 {
     set(key);
     /* the following method also sets the errorFlag */
@@ -305,29 +318,31 @@ void DcmTag::setTag(const DcmTagKey &key,
 }
 
 
-void DcmTag::updateTagName(const char *c)
+void DcmTag::updateTagName(OFStringView c)
 {
-    delete[] tagName;
-    if (c)
+    if (!tagName.empty())
+        delete[] tagName.data();
+    if (!c.empty())
     {
-        size_t buflen = strlen(c) + 1;
-        tagName = new char[buflen];
-        if (tagName)
-            OFStandard::strlcpy(tagName, c, buflen);
+        size_t buflen = c.size();
+        char *buf = new char[buflen];
+        memcpy(buf, c.data(), c.size());
+        tagName = OFStringView(buf, buflen);
     } else
-        tagName = NULL;
+        tagName = OFStringView();
 }
 
 
-void DcmTag::updatePrivateCreator(const char *c)
+void DcmTag::updatePrivateCreator(OFStringView c)
 {
-    delete[] privateCreator;
-    if (c)
+    if (!privateCreator.empty())
+        delete[] privateCreator.data();
+    if (!c.empty())
     {
-        size_t buflen = strlen(c) + 1;
-        privateCreator = new char[buflen];
-        if (privateCreator)
-            OFStandard::strlcpy(privateCreator, c, buflen);
+        size_t buflen = c.size();
+        char *buf = new char[buflen];
+        memcpy(buf, c.data(), c.size());
+        privateCreator = OFStringView(buf, buflen);
     } else
-        privateCreator = NULL;
+        privateCreator = OFStringView();
 }

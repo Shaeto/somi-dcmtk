@@ -591,8 +591,8 @@ OFCondition DcmStorageSCU::addPresentationContexts()
                 // output some debug information (if enabled)
                 if (DCM_dcmnetLogger.isEnabledFor(OFLogger::DEBUG_LOG_LEVEL))
                 {
-                    OFString sopClassName = dcmFindNameOfUID(sopClassUID, sopClassUID);
-                    OFString xferName = xfer.getXferName();
+                    OFString sopClassName(dcmFindNameOfUID(sopClassUID, sopClassUID));
+                    OFString xferName(xfer.getXferName());
                     DCMNET_DEBUG("preparing presentation context for SOP Class / Transfer Syntax: "
                         << sopClassName << " / " << xferName);
                 }
@@ -1103,7 +1103,7 @@ OFCondition DcmStorageSCU::createReportFile(const OFString &filename) const
                     stream << "Filename      : " << (*transferEntry)->Filename << OFendl;
                 stream << "SOP Instance  : " << (*transferEntry)->SOPInstanceUID << OFendl;
                 stream << "SOP Class     : " << (*transferEntry)->SOPClassUID << " = "
-                    << dcmFindNameOfUID((*transferEntry)->SOPClassUID.c_str(), "unknown") << OFendl;
+                    << dcmFindNameOfUID((*transferEntry)->SOPClassUID, "unknown") << OFendl;
                 stream << "Original Xfer : " << (*transferEntry)->TransferSyntaxUID << " = " << orgXfer.getXferName() << OFendl;
                 stream << "Dataset Size  : " << (*transferEntry)->DatasetSize << " bytes" << OFendl;
                 stream << "Association   : " << (*transferEntry)->AssociationNumber << OFendl;
@@ -1180,8 +1180,8 @@ OFCondition DcmStorageSCU::checkSOPInstance(const OFString &sopClassUID,
                 else if (sopClassUID.compare(0, 13, "1.2.840.10008") == 0)
                 {
                     // try to find the human-readable name of this UID
-                    const char *uidName = dcmFindNameOfUID(sopClassUID.c_str(), NULL /* defaultValue */);
-                    if (uidName != NULL)
+                    OFStringView uidName = dcmFindNameOfUID(sopClassUID);
+                    if (!uidName.empty())
                     {
                         DCMNET_DEBUG("unexpected standard UID (no storage SOP class): " << sopClassUID
                             << " (" << uidName << ")");

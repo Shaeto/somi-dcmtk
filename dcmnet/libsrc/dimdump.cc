@@ -632,7 +632,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_EchoRQ &msg, enum DIMSE_dir
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_EchoRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_ECHO_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -643,7 +643,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_EchoRSP &msg, enum DIMSE_di
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : ";
-    if (msg.opts & O_ECHO_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_ECHO_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
 
     stream << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
@@ -662,7 +662,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_EchoRSP &msg, enum DIMSE_di
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : C-STORE RQ" << OFendl;
@@ -671,7 +671,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRQ &msg, enum DIMSE_di
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Affected SOP Instance UID     : " << msg.AffectedSOPInstanceUID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Priority                      : ";
@@ -708,7 +708,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRQ &msg, enum DIMSE_di
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_STORE_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -719,7 +719,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRSP &msg, enum DIMSE_d
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : ";
-    if (msg.opts & O_STORE_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_STORE_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_STORE_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -740,7 +740,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_StoreRSP &msg, enum DIMSE_d
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : C-GET RQ" << OFendl;
@@ -749,7 +749,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRQ &msg, enum DIMSE_dire
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Priority                      : ";
     switch (msg.Priority)
@@ -777,7 +777,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRQ &msg, enum DIMSE_dire
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_GET_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -788,7 +788,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRSP &msg, enum DIMSE_dir
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : ";
-    if (msg.opts & O_GET_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_GET_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Remaining Suboperations       : ";
     if (msg.opts & O_GET_NUMBEROFREMAININGSUBOPERATIONS) stream << msg.NumberOfRemainingSubOperations << OFendl;
@@ -818,7 +818,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_GetRSP &msg, enum DIMSE_dir
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : C-MOVE RQ" << OFendl;
@@ -827,7 +827,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRQ &msg, enum DIMSE_dir
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Priority                      : ";
     switch (msg.Priority)
@@ -856,7 +856,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRQ &msg, enum DIMSE_dir
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_MOVE_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -867,7 +867,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRSP &msg, enum DIMSE_di
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : ";
-    if (msg.opts & O_MOVE_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_MOVE_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Remaining Suboperations       : ";
     if (msg.opts & O_MOVE_NUMBEROFREMAININGSUBOPERATIONS) stream << msg.NumberOfRemainingSubOperations << OFendl;
@@ -897,7 +897,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_MoveRSP &msg, enum DIMSE_di
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_FindRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : C-FIND RQ" << OFendl;
@@ -906,7 +906,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_FindRQ &msg, enum DIMSE_dir
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Priority                      : ";
     switch (msg.Priority)
@@ -935,7 +935,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_FindRSP &msg, enum DIMSE_di
 {
     OFOStringStream stream;
     const char *sopClassUID = (msg.opts & O_FIND_AFFECTEDSOPCLASSUID) ? msg.AffectedSOPClassUID : NULL;
-    const char *sopClassName = dcmFindNameOfUID(sopClassUID);
+    OFStringView sopClassName = dcmFindNameOfUID(sopClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : C-FIND RSP" << OFendl;
@@ -945,7 +945,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_FindRSP &msg, enum DIMSE_di
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : ";
-    if (sopClassName)
+    if (!sopClassName.empty())
         stream << sopClassName << OFendl;
     else if (sopClassUID)
         stream << sopClassUID << OFendl;
@@ -989,7 +989,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_C_CancelRQ &msg, enum DIMSE_d
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-EVENT-REPORT RQ" << OFendl;
@@ -998,7 +998,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRQ &msg, enum DI
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Affected SOP Instance UID     : " << msg.AffectedSOPInstanceUID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Event Type ID                 : " << msg.EventTypeID;
@@ -1015,7 +1015,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRQ &msg, enum DI
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NEVENTREPORT_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1026,7 +1026,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRSP &msg, enum D
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NEVENTREPORT_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NEVENTREPORT_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NEVENTREPORT_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -1050,7 +1050,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_EventReportRSP &msg, enum D
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-GET RQ" << OFendl;
@@ -1059,7 +1059,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRQ &msg, enum DIMSE_dire
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Requested SOP Class UID       : " << (uid ? uid : msg.RequestedSOPClassUID) << OFendl
+           << "Requested SOP Class UID       : " << (!uid.empty() ? uid : msg.RequestedSOPClassUID) << OFendl
            << "Requested SOP Instance UID    : " << msg.RequestedSOPInstanceUID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present") << OFendl
            << "Attribute Identifier List     : ";
@@ -1084,7 +1084,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRQ &msg, enum DIMSE_dire
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NGET_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1095,7 +1095,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRSP &msg, enum DIMSE_dir
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NGET_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NGET_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NGET_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -1116,7 +1116,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_GetRSP &msg, enum DIMSE_dir
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-SET RQ" << OFendl;
@@ -1125,7 +1125,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRQ &msg, enum DIMSE_dire
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Requested SOP Class UID       : " << (uid ? uid : msg.RequestedSOPClassUID) << OFendl
+           << "Requested SOP Class UID       : " << (!uid.empty() ? uid : msg.RequestedSOPClassUID) << OFendl
            << "Requested SOP Instance UID    : " << msg.RequestedSOPInstanceUID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present");
 
@@ -1141,7 +1141,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRQ &msg, enum DIMSE_dire
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NSET_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1152,7 +1152,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRSP &msg, enum DIMSE_dir
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NSET_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NSET_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NSET_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -1173,7 +1173,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_SetRSP &msg, enum DIMSE_dir
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-ACTION RQ" << OFendl;
@@ -1182,7 +1182,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRQ &msg, enum DIMSE_d
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Requested SOP Class UID       : " << (uid ? uid : msg.RequestedSOPClassUID) << OFendl
+           << "Requested SOP Class UID       : " << (!uid.empty() ? uid : msg.RequestedSOPClassUID) << OFendl
            << "Requested SOP Instance UID    : " << msg.RequestedSOPInstanceUID << OFendl
            << "Action Type ID                : " << msg.ActionTypeID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present");
@@ -1199,7 +1199,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRQ &msg, enum DIMSE_d
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NACTION_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1210,7 +1210,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRSP &msg, enum DIMSE_
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NACTION_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NACTION_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NACTION_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -1234,7 +1234,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_ActionRSP &msg, enum DIMSE_
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-CREATE RQ" << OFendl;
@@ -1243,7 +1243,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRQ &msg, enum DIMSE_d
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Affected SOP Class UID        : " << (uid ? uid : msg.AffectedSOPClassUID) << OFendl
+           << "Affected SOP Class UID        : " << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl
            << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NCREATE_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
     else stream << "none" << OFendl;
@@ -1261,7 +1261,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRQ &msg, enum DIMSE_d
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NCREATE_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1272,7 +1272,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRSP &msg, enum DIMSE_
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NCREATE_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NCREATE_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NCREATE_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;
@@ -1293,7 +1293,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_CreateRSP &msg, enum DIMSE_
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_DeleteRQ &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
+    OFStringView uid = dcmFindNameOfUID(msg.RequestedSOPClassUID);
 
     DIMSE_dumpMessage_start(str, dir);
     stream << "Message Type                  : N-DELETE RQ" << OFendl;
@@ -1302,7 +1302,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_DeleteRQ &msg, enum DIMSE_d
         stream << "Presentation Context ID       : " << OFstatic_cast(int, presID) << OFendl;
     }
     stream << "Message ID                    : " << msg.MessageID << OFendl
-           << "Requested SOP Class UID       : " << (uid ? uid : msg.RequestedSOPClassUID) << OFendl
+           << "Requested SOP Class UID       : " << (!uid.empty() ? uid : msg.RequestedSOPClassUID) << OFendl
            << "Requested SOP Instance UID    : " << msg.RequestedSOPInstanceUID << OFendl
            << "Data Set                      : " << ((msg.DataSetType==DIMSE_DATASET_NULL) ? "none" : "present");
 
@@ -1318,7 +1318,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_DeleteRQ &msg, enum DIMSE_d
 OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_DeleteRSP &msg, enum DIMSE_direction dir, DcmItem *dataset, T_ASC_PresentationContextID presID)
 {
     OFOStringStream stream;
-    const char *uid = NULL;
+    OFStringView uid;
 
     DIMSE_dumpMessage_start(str, dir);
     if (msg.opts & O_NDELETE_AFFECTEDSOPCLASSUID) uid = dcmFindNameOfUID(msg.AffectedSOPClassUID);
@@ -1329,7 +1329,7 @@ OFString& DIMSE_dumpMessage(OFString &str, T_DIMSE_N_DeleteRSP &msg, enum DIMSE_
     }
     stream << "Message ID Being Responded To : " << msg.MessageIDBeingRespondedTo << OFendl
            << "Affected SOP Class UID        : " ;
-    if (msg.opts & O_NDELETE_AFFECTEDSOPCLASSUID) stream << (uid ? uid : msg.AffectedSOPClassUID) << OFendl;
+    if (msg.opts & O_NDELETE_AFFECTEDSOPCLASSUID) stream << (!uid.empty() ? uid : msg.AffectedSOPClassUID) << OFendl;
     else stream << "none" << OFendl;
     stream << "Affected SOP Instance UID     : ";
     if (msg.opts & O_NDELETE_AFFECTEDSOPINSTANCEUID) stream << msg.AffectedSOPInstanceUID << OFendl;

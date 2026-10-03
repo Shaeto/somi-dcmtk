@@ -26,6 +26,7 @@
 #include "dcmtk/ofstd/ofdefine.h"
 #include "dcmtk/ofstd/ofstring.h"
 #include "dcmtk/dcmdata/dctagkey.h"
+#include "dcmtk/dcmdata/dcelem.h"
 
 class OFCondition;
 
@@ -259,6 +260,20 @@ public:
      */
     virtual OFBool asBulkDataURI(const DcmTagKey& tag, Uint32 len) const;
 
+    /** Go down one level to the next dicom item
+     *  @param tag [in] the tag of the attribute should be set
+     *  @param itemNo [in] The item number that should be set
+     */
+    virtual void levelDown(const DcmTagKey& tag, unsigned int itemNo)
+    {
+    }
+
+    /** Go up one level to the previous dicom item
+     */
+    virtual void levelUp()
+    {
+    }
+
     /** return path of bulk data directory
      *  @param directory path returned in this parameter
      */
@@ -371,32 +386,24 @@ public:
 
     /** write an attribute as BulkDataURI.
      *  @param out output stream
-     *  @param tagkey tag key of the attribute
-     *  @param len length of the attribute value
-     *  @param byteValues pointer to the raw attribute value in little endian byte order
+     *  @param elem element to be written
      *  @param extension file name extension
      *  @return EC_Normal if successful, an error code otherwise
      */
     virtual OFCondition writeBulkData(
         STD_NAMESPACE ostream &out,
-        const DcmTagKey& tagkey,
-        Uint32 len,
-        Uint8 *byteValues,
+        DcmElement& elem,
         const char *extension = ".bin");
 
     /** write a binary attribute either as InlineBinary or as BulkDataURI.
      *  @param out output stream
-     *  @param tagkey tag key of the attribute
-     *  @param len length of the attribute value
-     *  @param byteValues pointer to the raw attribute value in little endian byte order
+     *  @param elem attribute to be written
      *  @param extension file name extension
      *  @return EC_Normal if successful, an error code otherwise
      */
     virtual OFCondition writeBinaryAttribute(
         STD_NAMESPACE ostream &out,
-        const DcmTagKey& tagkey,
-        Uint32 len,
-        Uint8 *byteValues,
+        DcmElement& elem,
         const char *extension = ".bin");
 
     /** get the minimum size of binary attributes to be written as bulk data,

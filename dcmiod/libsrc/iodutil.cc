@@ -579,7 +579,7 @@ void DcmIODUtil::checkSubSequence(OFCondition& result,
 OFCondition DcmIODUtil::getAndCheckSingleItem(DcmSequenceOfItems& seq, DcmItem*& item, const DcmTagKey& checkKey)
 {
     item                   = NULL;
-    const OFString tagName = OFconst_cast(DcmTag*, &seq.getTag())->getTagName(); // getTagName is not const...
+    const OFString tagName(OFconst_cast(DcmTag*, &seq.getTag())->getTagName()); // getTagName is not const...
     if (checkKey != DCM_UndefinedTagKey)
     {
         if (seq.getTag() != checkKey)
@@ -630,7 +630,7 @@ OFCondition DcmIODUtil::checkSOPClass(DcmItem* item, const OFString& desiredSOPC
     if (valueFound != desiredSOPClass)
     {
         DCMIOD_TRACE("File is not of SOP Class " << desiredSOPClass << ", but instead SOP Class is "
-                                                 << dcmFindNameOfUID(valueFound.c_str(), valueFound.c_str()));
+                                                 << dcmFindNameOfUID(valueFound, valueFound));
         return EC_InvalidValue;
     }
     return EC_Normal;

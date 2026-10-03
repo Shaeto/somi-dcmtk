@@ -26,6 +26,7 @@
 #include "dcmtk/dcmdata/dctypes.h"
 #include "dcmtk/dcmdata/dcvr.h"
 #include "dcmtk/ofstd/ofdeprec.h"     /* for OFdeprecated */
+#include "dcmtk/ofstd/ofstrview.h"
 
 // include this file in doxygen documentation
 
@@ -250,7 +251,7 @@ public:
      *  Performs a look-up based on the given transfer syntax name or identifier.
      *  @param xferName_xferID transfer syntax name or identifier (UID)
      */
-    DcmXfer(const char *xferName_xferID);
+    DcmXfer(OFNullableStringView xferName_xferID);
 
     /** copy constructor
      *  @param newXfer transfer syntax to be copied
@@ -347,7 +348,7 @@ public:
     /** get DCMTK-specific name for this transfer syntax
      *  @return name string for this transfer syntax, empty string if undefined
      */
-    inline const char *getXferName() const
+    inline OFStringView getXferName() const
     {
         return xferName;
     }
@@ -355,12 +356,12 @@ public:
     /** get DICOM keyword for this transfer syntax
      *  @return keyword string for this transfer syntax, empty string if undefined
      */
-    const char *getXferKeyword() const;
+    OFStringView getXferKeyword() const;
 
     /** get identifier (UID) for this transfer syntax
      *  @return UID string for this transfer syntax, empty string if undefined
      */
-    inline const char *getXferID() const
+    inline OFStringView getXferID() const
     {
         return xferID;
     }
@@ -560,7 +561,7 @@ public:
     /** get DICOMweb MIME type for pixel data in this transfer syntax
      *  @return DICOMweb MIME type for pixel data in this transfer syntax
      */
-    inline const char *getMIMEType() const
+    inline OFStringView getMIMEType() const
     {
         return mimeType;
     }
@@ -569,7 +570,7 @@ public:
      *  of this transfer syntax as bulk data for use with DICOMweb
      *  @return suggested filename extension
      */
-    inline const char *getFilenameExtension() const
+    inline OFStringView getFilenameExtension() const
     {
         return filenameExtension;
     }
@@ -583,10 +584,10 @@ public:
 
 private:
     /// transfer syntax UID
-    const char            *xferID;
+    OFStringView       xferID;
 
     /// transfer syntax name
-    const char            *xferName;
+    OFStringView       xferName;
 
     /// transfer syntax enum
     E_TransferSyntax       xferSyn;
@@ -622,10 +623,10 @@ private:
     E_XferValidity         xferValidity;
 
     /// MIME type used for this transfer syntax in DICOMweb
-    const char            *mimeType;
+    OFStringView       mimeType;
 
     /// file name extension for storing bulk data in this transfer syntax
-    const char            *filenameExtension;
+    OFStringView       filenameExtension;
 
 };
 

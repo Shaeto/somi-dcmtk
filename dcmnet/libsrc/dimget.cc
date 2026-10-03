@@ -83,7 +83,7 @@ DIMSE_getUser(
         T_DIMSE_BlockingMode blockMode, int timeout,
         /* sub-operation provider callback */
         T_ASC_Network *net,
-        DIMSE_SubOpProviderCallback subOpCallback, void *subOpCallbackData,
+        DIMSE_GetUserProviderCallback subOpCallback, void *subOpCallbackData,
         /* out */
         T_DIMSE_C_GetRSP *response, DcmDataset **statusDetail,
         DcmDataset **rspIds)
@@ -114,17 +114,9 @@ DIMSE_getUser(
 
     /* receive responses */
 
-
-    /*
-     * DANGER:
-     * This code to receive responses is completely untried.
-     * It was simply taken from the MOVE version and has not
-     * yet been adapted for GET.
-     * GET is completely different here.
-     */
-
     while (cond == EC_Normal && status == STATUS_Pending) {
-
+// NS-SOMI: disable multiplexing
+#if 0
         /* if user wants, multiplex between net/subAssoc
          * and responses over main assoc.
          */
@@ -143,12 +135,12 @@ DIMSE_getUser(
         case 2:
             /* net/subAssoc readable */
             if (subOpCallback) {
-                subOpCallback(subOpCallbackData, net, &subAssoc);
+                subOpCallback(subOpCallbackData, assoc, presID, &rsp.msg.CStoreRQ, blockMode, timeout);
             }
             continue;   /* continue with main loop */
             /* break; */ // never reached after continue statement
         }
-
+#endif
         memset((char*)&rsp, 0, sizeof(rsp));
 
         cond = DIMSE_receiveCommand(assoc, blockMode, timeout, &presID,
@@ -156,61 +148,66 @@ DIMSE_getUser(
         if (cond != EC_Normal) {
             return cond;
         }
-        if (rsp.CommandField != DIMSE_C_GET_RSP)
-        {
-          char buf1[256];
-          OFStandard::snprintf(buf1, sizeof(buf1), "DIMSE: Unexpected Response Command Field: 0x%x", (unsigned)rsp.CommandField);
-          return makeDcmnetCondition(DIMSEC_UNEXPECTEDRESPONSE, OF_error, buf1);
-        }
 
-        *response = rsp.msg.CGetRSP;
+        /* NS-SOMI: add callback for C-Store */
+	switch (rsp.CommandField) {
+	case DIMSE_C_GET_RSP:
+	    *response = rsp.msg.CGetRSP;
 
-        if (response->MessageIDBeingRespondedTo != msgId)
-        {
-          char buf2[256];
-          OFStandard::snprintf(buf2, sizeof(buf2), "DIMSE: Unexpected Response MsgId: %d (expected: %d)", response->MessageIDBeingRespondedTo, msgId);
-          return makeDcmnetCondition(DIMSEC_UNEXPECTEDRESPONSE, OF_error, buf2);
-        }
+	    if (response->MessageIDBeingRespondedTo != msgId)
+	    {
+		char buf2[256];
+		OFStandard::snprintf(buf2, sizeof(buf2), "DIMSE: Unexpected Response MsgId: %d (expected: %d)", response->MessageIDBeingRespondedTo, msgId);
+		return makeDcmnetCondition(DIMSEC_UNEXPECTEDRESPONSE, OF_error, buf2);
+	    }
 
-        status = response->DimseStatus;
-        responseCount++;
+	    status = response->DimseStatus;
+	    responseCount++;
 
-        switch (status) {
-        case STATUS_GET_Pending_SubOperationsAreContinuing:
-            if (*statusDetail != NULL) {
-                DCMNET_WARN(DIMSE_warn_str(assoc) << "getUser: Pending with statusDetail, ignoring detail");
-                delete *statusDetail;
-                *statusDetail = NULL;
-            }
-            if (response->DataSetType != DIMSE_DATASET_NULL) {
-                DCMNET_WARN(DIMSE_warn_str(assoc) << "getUser: Status Pending, but DataSetType!=NULL");
-                DCMNET_WARN(DIMSE_warn_str(assoc) << "Assuming NO response identifiers are present");
-            }
+	    switch (status) {
+	    case STATUS_Pending:
+		if (*statusDetail != NULL) {
+		    DCMNET_WARN(DIMSE_warn_str(assoc) << "getUser: Pending with statusDetail, ignoring detail");
+		    delete *statusDetail;
+		    *statusDetail = NULL;
+		}
+		if (response->DataSetType != DIMSE_DATASET_NULL) {
+		    DCMNET_WARN(DIMSE_warn_str(assoc) << "getUser: Status Pending, but DataSetType!=NULL");
+		    DCMNET_WARN(DIMSE_warn_str(assoc) << "Assuming NO response identifiers are present");
+		}
 
-            /* execute callback */
-            if (callback) {
-                callback(callbackData, request, responseCount, response);
-            }
-            break;
-        default:
-            if (response->DataSetType != DIMSE_DATASET_NULL) {
-                cond = DIMSE_receiveDataSetInMemory(assoc, blockMode, timeout,
-                    &presID, rspIds, NULL, NULL);
-                if (cond != EC_Normal) {
-                    return cond;
-                }
-            }
-            break;
-        }
-    }
-
-    /* do remaining sub-association work, we may receive a non-pending
-     * status before the sub-association has cleaned up.
-     */
-    while (subAssoc != NULL) {
-        if (subOpCallback) {
-            subOpCallback(subOpCallbackData, net, &subAssoc);
-        }
+		/* execute callback */
+		if (callback) {
+		    callback(callbackData, request, responseCount, response);
+		}
+		break;
+	    default:
+		if (response->DataSetType != DIMSE_DATASET_NULL) {
+		    cond = DIMSE_receiveDataSetInMemory(assoc, blockMode, timeout,
+			&presID, rspIds, NULL, NULL);
+		    if (cond != EC_Normal) {
+			return cond;
+		    }
+		}
+	    }
+	    break;
+	case DIMSE_C_STORE_RQ:
+	    if (subOpCallback) {
+		/* this callback is responsible for calling DIMSE_storeProvider to process 
+		    incoming C-STORE RQ
+		*/
+		subOpCallback(subOpCallbackData, assoc, presID, &rsp.msg.CStoreRQ, blockMode, timeout);
+	    } else {
+	        return makeDcmnetCondition(DIMSEC_NULLKEY, OF_error, "DIMSE_getUser: no sub op callback function");
+	    }
+	    break;
+	default:
+	    {
+		char buf1[256];
+		sprintf(buf1, "DIMSE: Unexpected Response Command Field: 0x%x", (unsigned)rsp.CommandField);
+		return makeDcmnetCondition(DIMSEC_UNEXPECTEDRESPONSE, OF_error, buf1);
+	    }
+	}    
     }
 
     return cond;

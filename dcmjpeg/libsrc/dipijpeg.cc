@@ -27,6 +27,7 @@
 #include "dcmtk/ofstd/ofstdinc.h"
 #include "dcmtk/ofstd/ofdiag.h"
 #include <csetjmp>
+#include <vector>
 
 BEGIN_EXTERN_C
 #define boolean ijg_boolean
@@ -139,15 +140,67 @@ void DiJPEGPlugin::outputMessage(void *arg) const
     }
 }
 
+// =============================================================================
+// Helper functions and struct for custom stream writer
+// =============================================================================
+
+#define STREAM_OUTPUT_BUF_SIZE 4096
+
+struct jpeg_write_stream
+{
+    jpeg_destination_mgr pub;
+    JOCTET* buffer;
+    std::ostream* stream;
+};
+
+static void init_stream_destination (j_compress_ptr cinfo)
+{
+    // Initialize jpeg_destination_mgr
+    jpeg_write_stream* dest = reinterpret_cast<jpeg_write_stream*>(cinfo->dest);
+
+    dest->pub.next_output_byte = dest->buffer;
+    dest->pub.free_in_buffer = STREAM_OUTPUT_BUF_SIZE;
+}
+
+static ijg_boolean empty_stream_output_buffer (j_compress_ptr cinfo)
+{
+    jpeg_write_stream* dest = reinterpret_cast<jpeg_write_stream*>(cinfo->dest);
+
+    dest->stream->write(reinterpret_cast<const char*>(dest->buffer), STREAM_OUTPUT_BUF_SIZE);
+    if (dest->stream->bad())
+        ERREXIT(cinfo, JERR_FILE_WRITE);
+
+    dest->pub.next_output_byte = dest->buffer;
+    dest->pub.free_in_buffer = STREAM_OUTPUT_BUF_SIZE;
+
+    return TRUE;
+}
+
+static void term_stream_destination (j_compress_ptr cinfo)
+{
+    jpeg_write_stream* dest = reinterpret_cast<jpeg_write_stream*>(cinfo->dest);
+
+    size_t datacount = STREAM_OUTPUT_BUF_SIZE - dest->pub.free_in_buffer;
+
+    /* Write any data remaining in the buffer */
+    if (datacount > 0)
+    {
+        dest->stream->write(reinterpret_cast<const char*>(dest->buffer), datacount);
+    }
+    dest->stream->flush();
+    if (dest->stream->bad())
+        ERREXIT(cinfo, JERR_FILE_WRITE);
+}
+
 #include DCMTK_DIAGNOSTIC_PUSH
 #include DCMTK_DIAGNOSTIC_IGNORE_VISUAL_STUDIO_OBJECT_DESTRUCTION_WARNING
 
 int DiJPEGPlugin::write(DiImage *image,
-                        FILE *stream,
+                        STD_NAMESPACE ostream& stream,
                         const unsigned long frame) const
 {
     int result = 0;
-    if ((image != NULL) && (stream != NULL))
+    if ((image != NULL) && stream.good())
     {
         /* create bitmap with 8 bits per sample */
         const void *data = image->getOutputData(frame, 8 /*bits*/, 0 /*planar*/);
@@ -189,8 +242,17 @@ int DiJPEGPlugin::write(DiImage *image,
             cinfo.optimize_coding = TRUE;
             /* Set quantization tables for selected quality. */
             jpeg_set_quality(&cinfo, Quality, TRUE /*force_baseline*/);
-            /* Specify data destination for compression */
-            jpeg_stdio_dest(&cinfo, stream);
+
+            /* Specify custom stream writer for compression */
+            jpeg_write_stream dest;
+            std::vector<JOCTET> buffer(STREAM_OUTPUT_BUF_SIZE);
+            dest.buffer = buffer.data();
+            dest.stream = &stream;
+            dest.pub.init_destination = init_stream_destination;
+            dest.pub.empty_output_buffer = empty_stream_output_buffer;
+            dest.pub.term_destination = term_stream_destination;
+            cinfo.dest = reinterpret_cast<jpeg_destination_mgr*>(&dest);
+
             /* initialize sampling factors */
             if (cinfo.jpeg_color_space == JCS_YCbCr)
             {

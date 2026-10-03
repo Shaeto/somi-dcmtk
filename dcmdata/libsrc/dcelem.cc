@@ -1482,8 +1482,8 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
             /* output the creator of this private tag (but not for the creator tag itself) */
             if (!tag.isPrivateReservation())
             {
-                const char *creator = tag.getPrivateCreator();
-                if (creator != NULL)
+                OFStringView creator = tag.getPrivateCreator();
+                if (!creator.empty())
                 {
                     out << " privateCreator=\"";
                     out << creator << "\"";
@@ -1496,7 +1496,7 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
             }
         } else {
             /* write attribute keyword if known (and the official name is used in the data dictionary) */
-            const OFString tagName = getTagName();
+            const OFString tagName = OFString(getTagName());
             if ((tagName != DcmTag_ERROR_TagName) &&
                 /* check for DCMTK-specific name prefixes used for old ACR NEMA and retired tags */
                 (tagName.substr(0, 8) != "RETIRED_") && (tagName.substr(0, 9) != "ACR_NEMA_"))
@@ -1513,7 +1513,7 @@ void DcmElement::writeXMLStartTag(STD_NAMESPACE ostream &out,
         out << " len=\"" << getLengthField() << "\"";
         /* tag name (if known and not suppressed) */
         if (!(flags & DCMTypes::XF_omitDataElementName))
-            out << " name=\"" << OFStandard::convertToMarkupString(getTagName(), xmlString) << "\"";
+            out << " name=\"" << OFStandard::convertToMarkupString(OFString(getTagName()), xmlString) << "\"";
         /* value loaded = no (or absent)*/
         if (!valueLoaded())
             out << " loaded=\"no\"";
@@ -1606,7 +1606,7 @@ void DcmElement::writeJsonOpener(STD_NAMESPACE ostream &out,
     /* write "ggggeeee" (no comma, upper case!) */
     /* for private element numbers, zero out 2 first element digits */
     /* or output full element number "eeee" */
-    out << STD_NAMESPACE setw(4) << STD_NAMESPACE uppercase << tag.getETag() << "\":"
+    out << STD_NAMESPACE setw(4) << tag.getETag() << "\":"
         << format.space() << "{" << STD_NAMESPACE dec << STD_NAMESPACE setfill(' ');
     out << STD_NAMESPACE nouppercase;
     /* increase indentation level */
@@ -1638,9 +1638,7 @@ OFCondition DcmElement::writeJson(STD_NAMESPACE ostream &out,
     {
         if (format.asBulkDataURI(getTag(), getLength()))
         {
-            /* adjust byte order to little endian */
-            Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-            result = format.writeBulkData(out, getTag(), getLengthField(), byteValues);
+            result = format.writeBulkData(out, *this);
         }
         else
         {

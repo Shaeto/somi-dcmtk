@@ -47,12 +47,18 @@ dcmjplsinc = -I$(dcmjplsdir)/include
 dcmjplslibdir = -L$(dcmjplsdir)/libsrc
 dcmjplslib = -ldcmjpls
 
+dcmjpegdir = $(top_srcdir)/../dcmjpeg
+dcmjpeginc = -I$(dcmjpegdir)/include
+dcmjpeglibdir = -L$(dcmjpegdir)/libsrc -L$(dcmjpegdir)/libijg8 -L$(dcmjpegdir)/libijg12 \
+        -L$(dcmjpegdir)/libijg16
+dcmjpeglib = -ldcmjpeg -lijg8 -lijg12 -lijg16
+
 libcharlsdir = $(dcmjplsdir)
 libcharlslibdir = -L$(dcmjplsdir)/libcharls
 libcharlslib = -ldcmtkcharls
 
 LOCALINCLUDES = $(dcmjplsinc) $(ofstdinc) $(ofloginc) $(dcmdatainc) $(dcmimageinc) \
-	$(dcmimgleinc)
+	$(dcmimgleinc) $(dcmjpeginc)
 LIBDIRS = -L$(top_srcdir)/libsrc $(dcmjplslibdir) $(libcharlslibdir) $(dcmimagelibdir) \
 	$(dcmimglelibdir) $(dcmdatalibdir) $(ofloglibdir) $(ofstdlibdir) $(oficonvlibdir)
 LOCALLIBS = $(dcmjplslib) $(dcmimagelib) $(dcmimglelib) $(dcmdatalib) $(ofloglib) \
@@ -66,10 +72,10 @@ progs = dcmdjpls dcmcjpls dcml2pnm
 all: $(progs)
 
 dcmdjpls: dcmdjpls.o
-	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $@.o $(LOCALLIBS) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $@.o $(LOCALLIBS) $(MATHLIBS) $(LIBS) -lpng -ltiff
 
 dcmcjpls: dcmcjpls.o
-	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $@.o $(LOCALLIBS) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $@.o $(LOCALLIBS) $(MATHLIBS) $(LIBS) $(dcmjpeglibdir) -lpng -ltiff $(dcmjpeglib)
 
 dcml2pnm: dcml2pnm.o
 	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $@.o $(LOCALLIBS) $(LIBS)

@@ -37,4 +37,4 @@ endforeach()
 #DCMTK_TARGET_LINK_MODULES(storescu dcmjpls dcmjpeg dcmimage)
 
 # "dcmsend" always needs compression support
-DCMTK_TARGET_LINK_MODULES(dcmsend dcmjpls dcmjpeg dcmimage)
+DCMTK_TARGET_LINK_MODULES(dcmsend dcmjpls dcmjpeg dcmjp2k dcmimage)

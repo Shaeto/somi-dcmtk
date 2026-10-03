@@ -33,6 +33,7 @@
 
 #include "dcmtk/dcmjpeg/djdecode.h"  /* for JPEG decoders */
 #include "dcmtk/dcmjpls/djdecode.h"  /* for JPEG-LS decoders */
+#include "dcmtk/dcmjp2k/djdecode.h"  /* for JPEG-2000 decoders */
 #include "dcmtk/dcmdata/dcrledrg.h"  /* for RLE decoder */
 #include "dcmtk/dcmjpeg/dipijpeg.h"  /* for dcmimage JPEG plugin */
 
@@ -90,6 +91,8 @@ static void cleanup()
     DJDecoderRegistration::cleanup();
     // deregister JPEG-LS decoder
     DJLSDecoderRegistration::cleanup();
+    // deregister JPEG-2000 decoder
+    DJ2KDecoderRegistration::cleanup();
     // deregister RLE decoder
     DcmRLEDecoderRegistration::cleanup();
 #ifdef DEBUG
@@ -162,6 +165,9 @@ int main(int argc, char *argv[])
         cmd.addOption("--read-file",           "+f",      "read file format or data set");
         cmd.addOption("--read-file-only",      "+fo",     "read file format only (default)");
         cmd.addOption("--read-dataset",        "-f",      "read data set without file meta information");
+      cmd.addSubGroup("handling of undefined length UN elements:");
+        cmd.addOption("--enable-cp246",        "+ui",    "read undefined len UN as implicit VR (default)");
+        cmd.addOption("--disable-cp246",       "-ui",    "read undefined len UN as explicit VR");
       cmd.addSubGroup("input files:");
         cmd.addOption("--read-from-dicomdir",  "+rd",     "read information on input files from DICOMDIR");
         cmd.addOption("--scan-directories",    "+sd",     "scan directories for input files (dcmfile-in)");
@@ -235,6 +241,7 @@ int main(int argc, char *argv[])
 #endif
                 COUT << "- " << DiJPEGPlugin::getLibraryVersionString() << OFendl;
                 COUT << "- " << DJLSDecoderRegistration::getLibraryVersionString() << OFendl;
+                COUT << "- " << DJ2KDecoderRegistration::getLibraryVersionString() << OFendl;
                 return EXITCODE_NO_ERROR;
             }
             if (cmd.findOption("--list-decoders"))
@@ -256,6 +263,11 @@ int main(int argc, char *argv[])
                 COUT << "- " << DcmXfer(EXS_JPEGProcess14SV1).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_JPEGLSLossless).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_JPEGLSLossy).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_JPEG2000LosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_JPEG2000).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000LosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly).getXferName() << OFendl;
+                COUT << "- " << DcmXfer(EXS_HighThroughputJPEG2000).getXferName() << OFendl;
                 COUT << "- " << DcmXfer(EXS_RLELossless).getXferName() << OFendl;
                 return EXITCODE_NO_ERROR;
             }
@@ -274,6 +286,17 @@ int main(int argc, char *argv[])
         if (cmd.findOption("--read-file")) opt_readMode = ERM_autoDetect;
         if (cmd.findOption("--read-file-only")) opt_readMode = ERM_fileOnly;
         if (cmd.findOption("--read-dataset")) opt_readMode = ERM_dataset;
+        cmd.endOptionBlock();
+
+        cmd.beginOptionBlock();
+        if (cmd.findOption("--enable-cp246"))
+        {
+          dcmEnableCP246Support.set(OFTrue);
+        }
+        if (cmd.findOption("--disable-cp246"))
+        {
+          dcmEnableCP246Support.set(OFFalse);
+        }
         cmd.endOptionBlock();
 
         if (cmd.findOption("--read-from-dicomdir")) opt_dicomDir = OFTrue;
@@ -364,6 +387,8 @@ int main(int argc, char *argv[])
     DJDecoderRegistration::registerCodecs();
     // register JPEG-LS decoder
     DJLSDecoderRegistration::registerCodecs();
+    // register JPEG-2000 decoder
+    DJ2KDecoderRegistration::registerCodecs();
     // register RLE decoder
     DcmRLEDecoderRegistration::registerCodecs();
 

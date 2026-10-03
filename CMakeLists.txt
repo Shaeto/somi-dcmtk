@@ -16,7 +16,7 @@ mark_as_advanced(CMAKE_CXX_STANDARD)
 
 # Modules to be built
 set(DCMTK_MODULES ofstd oflog oficonv dcmdata dcmimgle
-  dcmimage dcmjpeg dcmjpls dcmtls dcmnet dcmsr
+  dcmimage dcmjpeg dcmjpls dcmjp2k dcmtls dcmnet dcmsr
   dcmsign dcmwlm dcmqrdb dcmpstat dcmrt dcmiod dcmfg
   dcmseg dcmtract dcmpmap dcmect dcmapps
   CACHE STRING "List of modules that should be built.")
@@ -191,6 +191,10 @@ endif()
 
 if(DCMTK_WITH_OPENJPEG)
   set(PKGCONF_REQ_PRIV "${PKGCONF_REQ_PRIV} libopenjp2")
+endif()
+
+if(DCMTK_WITH_LIBGROK)
+  set(PKGCONF_REQ_PRIV "${PKGCONF_REQ_PRIV} libgrokj2k")
 endif()
 
 if(DCMTK_WITH_OPENSSL)

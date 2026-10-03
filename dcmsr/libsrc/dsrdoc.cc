@@ -1341,7 +1341,7 @@ OFCondition DSRDocument::writeXML(STD_NAMESPACE ostream &stream,
 
         stream << "<sopclass uid=\"" << getMarkupStringFromElement(SOPClassUID, tmpString) << "\">";
         /* retrieve name of SOP class (if known) */
-        stream << dcmFindNameOfUID(tmpString.c_str(), "" /* empty value as default */);
+        stream << dcmFindNameOfUID(tmpString, "" /* empty value as default */);
         stream << "</sopclass>" << OFendl;
         writeStringFromElementToXML(stream, SpecificCharacterSet, "charset", (flags & XF_writeEmptyTags) > 0);
         writeStringFromElementToXML(stream, TimezoneOffsetFromUTC, "timezone", (flags & XF_writeEmptyTags) > 0);
@@ -1607,7 +1607,7 @@ void DSRDocument::renderHTMLReferenceList(STD_NAMESPACE ostream &stream,
                 stream << "<td><a href=\"" << urlPrefixToCompositeObjects;
                 stream << "?composite=" << sopClass << "+" << sopInstance << "\">";
                 /* check whether referenced object has a well-known SOP class */
-                stream << dcmFindNameOfUID(sopClass.c_str(), "unknown composite object");
+                stream << dcmFindNameOfUID(sopClass, "unknown composite object");
                 stream << "</a>";
                 /* try to get the purpose of reference code, which is optional */
                 if (refList.getPurposeOfReference(codeValue).good() && !codeValue.getCodeMeaning().empty())
@@ -1648,7 +1648,7 @@ void DSRDocument::renderHTMLReferenceList(STD_NAMESPACE ostream &stream,
                 stream << "<td><a href=\"" << urlPrefixToCompositeObjects;
                 stream << "?composite=" << sopClass << "+" << sopInstance << "\">";
                 /* retrieve name of SOP class (if known) */
-                stream << dcmFindNameOfUID(sopClass.c_str(), "unknown composite object");
+                stream << dcmFindNameOfUID(sopClass, "unknown composite object");
                 stream << "</a>";
                 /* try to get the purpose of reference code (at least the code meaning) */
                 if (refList.getPurposeOfReference(codeValue).good() && !codeValue.getCodeMeaning().empty())

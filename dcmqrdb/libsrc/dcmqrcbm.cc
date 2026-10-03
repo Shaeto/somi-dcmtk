@@ -534,7 +534,7 @@ OFCondition DcmQueryRetrieveMoveContext::addAllStoragePresentationContexts(T_ASC
     int i;
     int pid = 1;
 
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
 #ifdef DISABLE_COMPRESSION_EXTENSION
@@ -609,6 +609,30 @@ OFCondition DcmQueryRetrieveMoveContext::addAllStoragePresentationContexts(T_ASC
       case EXS_JPEG2000:
         /* we prefer JPEG 2000 lossy or lossless */
         transferSyntaxes[0] = UID_JPEG2000TransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
+      case EXS_HighThroughputJPEG2000LosslessOnly:
+        /* we prefer HTJ2K Lossless */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
+      case EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly:
+        /* we prefer HTJ2K Lossless Compression */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax;
+        transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+        transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+        transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+        numTransferSyntaxes = 4;
+        break;
+      case EXS_HighThroughputJPEG2000:
+        /* we prefer HTJ2K */
+        transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionTransferSyntax;
         transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
         transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
         transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;

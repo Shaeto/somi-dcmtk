@@ -85,7 +85,7 @@ DcmDictEntryList::insertAndReplace(DcmDictEntry* entry)
 }
 
 
-DcmDictEntry *DcmDictEntryList::find(const DcmTagKey& key, const char *privCreator)
+DcmDictEntry *DcmDictEntryList::find(const DcmTagKey& key, OFStringView privCreator)
 {
     if (!empty()) {
         DcmDictEntryListIterator iter;
@@ -261,7 +261,7 @@ DcmHashDict::clear()
 }
 
 int
-DcmHashDict::hash(const DcmTagKey* key, const char *privCreator) const
+DcmHashDict::hash(const DcmTagKey* key, OFStringView privCreator) const
 {
     int i = 0;
     Uint32 h = key->hash();
@@ -269,8 +269,8 @@ DcmHashDict::hash(const DcmTagKey* key, const char *privCreator) const
     // If there is a private creator, hash that in, too. Cast through
     // unsigned char first: a plain "char" is signed on most targets, and
     // shifting a negative int is undefined behavior per the C/C++ standard.
-    for (; privCreator != NULL && *privCreator != '\0'; privCreator++) {
-        h ^= OFstatic_cast(Uint32, OFstatic_cast(unsigned char, *privCreator)) << ((++i & 3) << 3);
+    for (char c : privCreator) {
+        h ^= OFstatic_cast(Uint32, c) << ((++i & 3) << 3);
     }
 
     // This 'hash function' only works well if hashTabLength is prime
@@ -315,13 +315,13 @@ DcmHashDict::put(DcmDictEntry* entry)
     highestBucket = (highestBucket>idx)?(highestBucket):(idx);
 }
 
-DcmDictEntry *DcmHashDict::findInList(DcmDictEntryList& l, const DcmTagKey& key, const char *privCreator) const
+DcmDictEntry *DcmHashDict::findInList(DcmDictEntryList& l, const DcmTagKey& key, OFStringView privCreator) const
 {
     return l.find(key, privCreator);
 }
 
 const DcmDictEntry*
-DcmHashDict::get(const DcmTagKey& key, const char *privCreator) const
+DcmHashDict::get(const DcmTagKey& key, OFStringView privCreator) const
 {
     const DcmDictEntry* entry = NULL;
 
@@ -330,7 +330,7 @@ DcmHashDict::get(const DcmTagKey& key, const char *privCreator) const
     DcmDictEntryList* bucket = hashTab[idx];
     if (bucket) entry = findInList(*bucket, key, privCreator);
 
-    if ((entry == NULL) && privCreator)
+    if ((entry == NULL) && !privCreator.empty())
     {
       // As a second guess, we look for a private tag with flexible element number.
       DcmTagKey tk(key.getGroup(), OFstatic_cast(unsigned short, key.getElement() & 0xff));
@@ -343,7 +343,7 @@ DcmHashDict::get(const DcmTagKey& key, const char *privCreator) const
 }
 
 DcmDictEntry*
-DcmHashDict::removeInList(DcmDictEntryList& l, const DcmTagKey& key, const char *privCreator)
+DcmHashDict::removeInList(DcmDictEntryList& l, const DcmTagKey& key, OFStringView privCreator)
 {
     DcmDictEntry* entry = findInList(l, key, privCreator);
     l.remove(entry); // does not delete entry
@@ -351,7 +351,7 @@ DcmHashDict::removeInList(DcmDictEntryList& l, const DcmTagKey& key, const char 
 }
 
 void
-DcmHashDict::del(const DcmTagKey& key, const char *privCreator)
+DcmHashDict::del(const DcmTagKey& key, OFStringView privCreator)
 {
     Uint32 idx = hash(&key, privCreator);
 

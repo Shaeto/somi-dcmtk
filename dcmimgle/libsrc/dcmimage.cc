@@ -720,6 +720,15 @@ int DicomImage::writeRawPPM(FILE *stream,
     return 0;
 }
 
+int DicomImage::writeRawPPM(STD_NAMESPACE ostream& stream,
+                            const int bits,
+                            const unsigned long frame)
+{
+    if ((stream.good()) && (Image != NULL))
+        return Image->writeRawPPM(stream, frame, Image->getBits(bits));
+    return 0;
+}
+
 
 // --- write 'frame' of image data to 'filename' with 'bits' depth in BMP format
 
@@ -759,6 +768,20 @@ int DicomImage::writeBMP(FILE *stream,
     return 0;
 }
 
+// --- same for open C++ stream in BMP format
+
+int DicomImage::writeBMP(STD_NAMESPACE ostream& stream,
+                         const int bits,
+                         const unsigned long frame)
+{
+    if (stream.good() && (Image != NULL) &&
+        ((bits == 0) || ((bits == 8) && isMonochrome()) || (bits == 24) || (bits == 32)))
+    {
+        return Image->writeBMP(stream, frame, bits);
+    }
+    return 0;
+}
+
 
 // --- write 'frame' of image data to 'filename' pluggable image format
 
@@ -771,11 +794,11 @@ int DicomImage::writePluginFormat(const DiPluginFormat *plugin,
         char fname[FILENAME_MAX + 1];
         if (OFStandard::snprintf(fname, sizeof(fname), filename, frame) >= 0)           // replace '%d' etc. with frame number
             filename = fname;
-        FILE *stream = fopen(filename, "wb");               // open binary file for writing
-        if (stream != NULL)
+        STD_NAMESPACE ofstream stream(filename, STD_NAMESPACE ofstream::binary);               // open binary file for writing
+        if (stream.good())
         {
             int ok = plugin->write(Image, stream, frame);
-            if (fclose(stream)) ok = 0;
+            stream.close();
             return ok;
         }
     }
@@ -786,10 +809,10 @@ int DicomImage::writePluginFormat(const DiPluginFormat *plugin,
 // --- same for open C 'FILE' in pluggable image format
 
 int DicomImage::writePluginFormat(const DiPluginFormat *plugin,
-                                  FILE *stream,
+                                  STD_NAMESPACE ostream& stream,
                                   const unsigned long frame)
 {
-    if ((plugin != NULL) && (stream != NULL) && (Image != NULL))
+    if ((plugin != NULL) && (stream.good()) && (Image != NULL))
         return plugin->write(Image, stream, frame);
     return 0;
 }

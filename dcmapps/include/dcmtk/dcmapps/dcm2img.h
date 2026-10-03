@@ -41,9 +41,14 @@
 #include "dcmtk/ofstd/ofstream.h"
 
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
+#if defined(WITH_LIBGROK)
+#include "dcmtk/dcmjp2k/djdecode.h"
+#include "dcmtk/dcmjp2k/dipjp2.h"       /* for GROK JPEG-2000 plugin */
+#else
 #include "dcmtk/dcmjp2k/dipijp2k.h"      /* for dcmimage JPEG 2000 plugin */
 #include "dcmtk/dcmjp2k/d2decode.h"      /* for JasPer based JPEG 2000 decoder */
 #include "dcmtk/dcmjp2k/o2decode.h"      /* for OpenJPEG based JPEG 2000 decoder */
+#endif
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 
 #ifdef WITH_LIBTIFF
@@ -102,15 +107,15 @@ enum E_FileType
     EFT_JPLS
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
   , EFT_JP2K_CS
-#ifdef WITH_OPENJPEG
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
   , EFT_JP2K_FILE
-#endif /* WITH_OPENJPEG */
+  , EFT_HTJ2K_FILE
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 #ifdef PASTEL_COLOR_OUTPUT
    , EFT_PastelPNM
 #endif
 };
-
 
 // ********************************************
 
@@ -130,8 +135,8 @@ static void dumpImageParameters(
     const char *colorModel;
     const char *SOPClassUID = NULL;
     const char *SOPInstanceUID = NULL;
-    const char *SOPClassText = NULL;
-    const char *XferText = DcmXfer(xfer).getXferName();
+    OFStringView SOPClassText;
+    OFStringView XferText = DcmXfer(xfer).getXferName();
 
     int minmaxValid = di->getMinMaxValues(minVal, maxVal);
     colorModel = di->getString(di->getPhotometricInterpretation());
@@ -147,7 +152,7 @@ static void dumpImageParameters(
         SOPClassText = "not present";
     else
         SOPClassText = dcmFindNameOfUID(SOPClassUID);
-    if (SOPClassText == NULL)
+    if (SOPClassText.empty())
         SOPClassText = SOPClassUID;
 
     char aspectRatio[30];
@@ -587,11 +592,11 @@ static const char *getDefaultExtension(
       case EFT_JP2K_CS:
         result = "jpc";
         break;
-#ifdef WITH_OPENJPEG
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
       case EFT_JP2K_FILE:
         result = "jp2";
         break;
-#endif /* WITH_OPENJPEG */
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
       case EFT_TIFF:
         result = "tif";
@@ -659,12 +664,12 @@ static E_FileType getFileTypeByExtension(const char *fname)
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
     if (ci_compare(extension, OFString("jpc"))) return EFT_JP2K_CS;
     if (ci_compare(extension, OFString("j2c"))) return EFT_JP2K_CS;
-#ifdef WITH_OPENJPEG
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
     if (ci_compare(extension, OFString("jp2"))) return EFT_JP2K_FILE;
     if (ci_compare(extension, OFString("j2k"))) return EFT_JP2K_FILE;
     if (ci_compare(extension, OFString("jpf"))) return EFT_JP2K_FILE;
     if (ci_compare(extension, OFString("jpg2"))) return EFT_JP2K_FILE;
-#endif /* WITH_OPENJPEG */
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 
     OFLOG_WARN(dcm2imgLogger, "unsupported filename extension '" << extension << "', writing BMP file");
@@ -751,7 +756,10 @@ int main(int argc, char *argv[])
     OFCmdUnsignedInt opt_tile_size_x = 0;
     OFCmdUnsignedInt opt_tile_size_y = 0;
     OFCmdUnsignedInt opt_levels = 6;
-    J2K_Progression opt_progression = EJ2O_progression_lrcp;
+    J2K_Progression opt_progression = EJ2O_progression_auto;
+#ifdef WITH_LIBGROK
+    OFBool opt_use_grok = OFTrue;
+#endif /* WITH_LIBGROK */
 #ifdef WITH_OPENJPEG
     OFBool opt_use_openjpeg = OFTrue;
     OFCmdUnsignedInt openJPEGNumThreads = 0;
@@ -967,10 +975,14 @@ int main(int argc, char *argv[])
                                                        "nominal tile height");
       cmd.addOption("--levels",              "-l",  1, "[l]evels: integer (default: 6)",
                                                        "number of wavelet resolution levels");
-      cmd.addOption("--progression",         "-po", 1, "LRCP/RLCP/RPCL/PCRL/CPRL (default: LRCP)",
+      cmd.addOption("--progression",         "-po", 1, "LRCP/RLCP/RPCL/PCRL/CPRL (default: RPCL for HTJ2K and LRCP for other)",
                                                        "progression order for layer, resolution,\ncomponent and position");
-#ifdef WITH_OPENJPEG
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
      cmd.addSubGroup("JPEG 2000 codec:");
+#endif
+#if defined(WITH_LIBGROK)
+      cmd.addOption("--grok",               "+ck",    "use JPEG-2000 Grok codec (default)");
+#elif defined(WITH_OPENJPEG)
       cmd.addOption("--openjpeg",           "+co",    "use OpenJPEG codec (default)");
 
       cmd.addOption("--jasper",             "+cj",    "use JasPer codec");
@@ -1015,9 +1027,12 @@ int main(int argc, char *argv[])
 
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
       cmd.addOption("--write-jp2k-cs",      "+ok",     "write JPEG 2000 code stream");
-#ifdef WITH_OPENJPEG
-      cmd.addOption("--write-jp2k",         "+o2",     "write JPEG 2000 file");
-#endif /* WITH_OPENJPEG */
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
+      cmd.addOption("--write-jp2k",         "+o2",     "write JPEG 2000 Part 1 file");
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+      cmd.addOption("--write-htj2k",        "+o2h",    "write JPEG 2000 High Throughput (HTJ2K) file");
+#endif /* WITH_LIBGROK */
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
 
 #ifdef PASTEL_COLOR_OUTPUT
@@ -1491,7 +1506,11 @@ int main(int argc, char *argv[])
         cmd.endOptionBlock();
 
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
-#ifdef WITH_OPENJPEG
+#if defined(WITH_LIBGROK)
+        cmd.beginOptionBlock();
+        if (cmd.findOption("--grok")) opt_use_grok = OFTrue;
+        cmd.endOptionBlock();
+#elif defined(WITH_OPENJPEG)
         cmd.beginOptionBlock();
         if (cmd.findOption("--openjpeg")) opt_use_openjpeg = OFTrue;
         if (cmd.findOption("--jasper")) opt_use_openjpeg = OFFalse;
@@ -1608,7 +1627,16 @@ int main(int argc, char *argv[])
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
         if (cmd.findOption("--write-jp2k-cs"))
             opt_fileType = EFT_JP2K_CS;
-#ifdef WITH_OPENJPEG
+#if defined(WITH_LIBGROK)
+        if (cmd.findOption("--write-jp2k"))
+        {
+            opt_fileType = EFT_JP2K_FILE;
+        }
+        if (cmd.findOption("--write-htj2k"))
+        {
+            opt_fileType = EFT_HTJ2K_FILE;
+        }
+#elif defined(WITH_OPENJPEG)
         if (cmd.findOption("--write-jp2k"))
         {
             app.checkConflict("--write-jp2k", "--jasper", !opt_use_openjpeg);
@@ -1667,7 +1695,13 @@ int main(int argc, char *argv[])
     DJLSDecoderRegistration::registerCodecs();
 
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
-#ifdef WITH_OPENJPEG
+#if defined(WITH_LIBGROK)
+    if (opt_use_grok)
+    {
+        // register global JPEG-2000 Grok decompression codecs
+        DJ2KDecoderRegistration::registerCodecs(EJ2KUC_default, EJ2KPC_restore, opt_decompCSconversion);
+    }
+#elif defined(WITH_OPENJPEG)
     if (opt_use_openjpeg)
     {
         // register global OpenJPEG decompression codecs
@@ -1841,7 +1875,7 @@ int main(int argc, char *argv[])
 
         /* write selected frame(s) to file */
 
-        FILE *ofile = NULL;
+        STD_NAMESPACE ofstream ofile;
         OFString ofname;
 
         /* determine default file extension */
@@ -1856,6 +1890,8 @@ int main(int argc, char *argv[])
 
         for (unsigned int frame = 0; frame < fcount; frame++)
         {
+            STD_NAMESPACE ostream *ostream_ptr = NULL;
+
             if (opt_ofname)
             {
                 /* output to file */
@@ -1880,16 +1916,17 @@ int main(int argc, char *argv[])
                 }
 
                 OFLOG_INFO(dcm2imgLogger, "writing frame " << (opt_frame + frame) << " to " << ofname);
-                ofile = fopen(ofname.c_str(), "wb");
-                if (ofile == NULL)
+                ofile.open(ofname.c_str(), STD_NAMESPACE ofstream::binary);
+                if (ofile.bad())
                 {
                     OFLOG_FATAL(dcm2imgLogger, "cannot create file " << ofname);
                     exitCode = 1;
                     goto cleanup;
                 }
+                ostream_ptr = &ofile;
             } else {
                 /* output to stdout */
-                ofile = stdout;
+                ostream_ptr = & STD_NAMESPACE cout;
 #ifdef _WIN32
                 /* switch stdout to binary mode to prevent LF to CR/LF conversion */
                 setmode(fileno(stdout), O_BINARY);
@@ -1903,35 +1940,35 @@ int main(int argc, char *argv[])
             {
                 case EFT_RawPNM:
                     OFLOG_INFO(dcm2imgLogger, "writing 8-bit binary PGM/PPM");
-                    result = di->writeRawPPM(ofile, 8, frame);
+                    result = di->writeRawPPM(*ostream_ptr, 8, frame);
                     break;
                 case EFT_8bitPNM:
                     OFLOG_INFO(dcm2imgLogger, "writing 8-bit ASCII PGM/PPM");
-                    result = di->writePPM(ofile, 8, frame);
+                    result = di->writePPM(*ostream_ptr, 8, frame);
                     break;
                 case EFT_16bitPNM:
                     OFLOG_INFO(dcm2imgLogger, "writing 16-bit ASCII PGM/PPM");
-                    result = di->writePPM(ofile, 16, frame);
+                    result = di->writePPM(*ostream_ptr, 16, frame);
                     break;
                 case EFT_NbitPNM:
                     OFLOG_INFO(dcm2imgLogger, "writing " << opt_fileBits << "-bit ASCII PGM/PPM");
-                    result = di->writePPM(ofile, OFstatic_cast(int, opt_fileBits), frame);
+                    result = di->writePPM(*ostream_ptr, OFstatic_cast(int, opt_fileBits), frame);
                     break;
                 case EFT_BMP:
                     OFLOG_INFO(dcm2imgLogger, (di->isMonochrome() ? "writing 8-bit monochrome BMP" : "writing 24-bit color BMP"));
-                    result = di->writeBMP(ofile, 0, frame);
+                    result = di->writeBMP(*ostream_ptr, 0, frame);
                     break;
                 case EFT_8bitBMP:
                     OFLOG_INFO(dcm2imgLogger, "writing 8-bit palette BMP");
-                    result = di->writeBMP(ofile, 8, frame);
+                    result = di->writeBMP(*ostream_ptr, 8, frame);
                     break;
                 case EFT_24bitBMP:
                     OFLOG_INFO(dcm2imgLogger, "writing 24-bit truecolor BMP");
-                    result = di->writeBMP(ofile, 24, frame);
+                    result = di->writeBMP(*ostream_ptr, 24, frame);
                     break;
                 case EFT_32bitBMP:
                     OFLOG_INFO(dcm2imgLogger, "writing 32-bit truecolor BMP");
-                    result = di->writeBMP(ofile, 32, frame);
+                    result = di->writeBMP(*ostream_ptr, 32, frame);
                     break;
                 case EFT_JPEG:
                     {
@@ -1940,7 +1977,7 @@ int main(int argc, char *argv[])
                         DiJPEGPlugin plugin;
                         plugin.setQuality(OFstatic_cast(unsigned int, opt_quality));
                         plugin.setSampling(opt_sampling);
-                        result = di->writePluginFormat(&plugin, ofile, frame);
+                        result = di->writePluginFormat(&plugin, *ostream_ptr, frame);
                     }
                     break;
                 case EFT_JPLS:
@@ -1950,21 +1987,38 @@ int main(int argc, char *argv[])
                         DiJPLSPlugin plugin;
                         plugin.setTrueLosslessMode(opt_true_lossless);
                         plugin.setForce8BitMode(opt_force_8_bit);
-                        result = di->writePluginFormat(&plugin, ofile, frame);
+                        result = di->writePluginFormat(&plugin, *ostream_ptr, frame);
                     }
                     break;
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
                 case EFT_JP2K_CS:
-#ifdef WITH_OPENJPEG
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
                 case EFT_JP2K_FILE:
-                        if (opt_fileType == EFT_JP2K_FILE) OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 file (raw)" : "writing JPEG 2000 file (rendered)"));
-                            else OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 code stream (raw)" : "writing JPEG 2000 code stream (rendered)"));
-#else /* WITH_OPENJPEG */
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+                case EFT_HTJ2K_FILE:
+#endif /* WITH_LIBGROK */
+                    switch (opt_fileType)
+                    {
+                    case EFT_JP2K_CS:
                         OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 code stream (raw)" : "writing JPEG 2000 code stream (rendered)"));
-#endif /* WITH_OPENJPEG */
+                        break;
+#if defined(WITH_OPENJPEG) || defined(WITH_LIBGROK)
+                    case EFT_JP2K_FILE:
+                        OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 file (raw)" : "writing JPEG 2000 file (rendered)"));
+                        break;
+#endif /* WITH_OPENJPEG || WITH_LIBGROK */
+#if defined(WITH_LIBGROK)
+                    case EFT_HTJ2K_FILE:
+                        OFLOG_INFO(dcm2imgLogger, (opt_true_lossless ? "writing JPEG 2000 High Throughput (HTJ2K) file (raw)" : "writing JPEG 2000 High Throughput (HTJ2K) file (rendered)"));
+                        break;
+#endif /* WITH_LIBGROK */
+                    default:
+                        break;
+                    }
                     {
                         /* initialize JPEG 2000 plugin */
-                        DiJP2000Plugin plugin;
+                        DiJPEG2000Plugin plugin;
                         plugin.setLossyMode(opt_lossy_jp2k);
                         plugin.setTrueLosslessMode(opt_true_lossless);
                         plugin.setForce8BitMode(opt_force_8_bit);
@@ -1974,11 +2028,29 @@ int main(int argc, char *argv[])
                         plugin.setTileSizeY(opt_tile_size_y);
                         plugin.setLevels(opt_levels);
                         plugin.setProgressionOrder(opt_progression);
-#ifdef WITH_OPENJPEG
+#if defined(WITH_LIBGROK)
+                    switch (opt_fileType)
+                    {
+                    case EFT_JP2K_CS:
+                        plugin.setCodecType(EJ2CT_jpeg2000);
+                        plugin.setOutputFormat(EJ2O_format_j2k);
+                        break;
+                    case EFT_JP2K_FILE:
+                        plugin.setCodecType(EJ2CT_jpeg2000);
+                        plugin.setOutputFormat(EJ2O_format_jp2);
+                        break;
+                    case EFT_HTJ2K_FILE:
+                        plugin.setCodecType(EJ2CT_htj2k);
+                        plugin.setOutputFormat(EJ2O_format_jp2);
+                        break;
+                    default:
+                        break;
+                    }
+#elif defined(WITH_OPENJPEG)
                         plugin.useFileFormat(opt_fileType == EFT_JP2K_FILE);
                         plugin.useOpenJPEG(opt_use_openjpeg);
 #endif /* WITH_OPENJPEG */
-                        result = di->writePluginFormat(&plugin, ofile, frame);
+                        result = di->writePluginFormat(&plugin, *ostream_ptr, frame);
                     }
                     break;
 #endif /* BUILD_DCM2IMG_AS_DCM2KIMG */
@@ -1991,7 +2063,7 @@ int main(int argc, char *argv[])
                         tiffPlugin.setCompressionType(opt_tiffCompression);
                         tiffPlugin.setLZWPredictor(opt_lzwPredictor);
                         tiffPlugin.setRowsPerStrip(OFstatic_cast(unsigned long, opt_rowsPerStrip));
-                        result = di->writePluginFormat(&tiffPlugin, ofile, frame);
+                        result = di->writePluginFormat(&tiffPlugin, *ostream_ptr, frame);
                     }
                     break;
 #endif
@@ -2007,33 +2079,34 @@ int main(int argc, char *argv[])
                         pngPlugin.setMetainfoType(opt_metainfo);
                         if (opt_fileType == EFT_16bitPNG)
                             pngPlugin.setBitsPerSample(16);
-                        result = di->writePluginFormat(&pngPlugin, ofile, frame);
+                        result = di->writePluginFormat(&pngPlugin, *ostream_ptr, frame);
                     }
                     break;
 #endif
 #ifdef PASTEL_COLOR_OUTPUT
                 case EFT_PastelPNM:
                     OFLOG_INFO(dcm2imgLogger, "writing 8-bit binary PPM with pastel colors");
-                    result = di->writePPM(ofile, MI_PastelColor, frame);
+                    result = di->writePPM(*ostream_ptr, MI_PastelColor, frame);
                     break;
 #endif
                 default:
                     if (opt_ofname)
                     {
                         OFLOG_INFO(dcm2imgLogger, (di->isMonochrome() ? "writing 8-bit monochrome BMP" : "writing 24-bit color BMP"));
-                        result = di->writeBMP(ofile, 0, frame);
+                        result = di->writeBMP(*ostream_ptr, 0, frame);
                     }
                     else /* stdout */
                     {
                         OFLOG_INFO(dcm2imgLogger, "writing 8-bit ASCII PGM/PPM to stdout");
-                        result = di->writePPM(ofile, 8, frame);
+                        result = di->writePPM(*ostream_ptr, 8, frame);
                     }
                     break;
             }
 
             if (opt_ofname)
             {
-                if (fclose(ofile))
+                ofile.close();
+                if (ofile.fail())
                 {
                     OFLOG_FATAL(dcm2imgLogger, "error while closing file, content may be incomplete");
                     exitCode = 1;
@@ -2067,7 +2140,9 @@ int main(int argc, char *argv[])
     DJLSDecoderRegistration::cleanup();
 
 #ifdef BUILD_DCM2IMG_AS_DCM2KIMG
-#ifdef WITH_OPENJPEG
+#if defined(WITH_LIBGROK)
+    if (opt_use_grok) DJ2KDecoderRegistration::cleanup();
+#elif defined(WITH_OPENJPEG)
     if (opt_use_openjpeg) O2DecoderRegistration::cleanup();
         else D2DecoderRegistration::cleanup();
 #else /* WITH_OPENJPEG */

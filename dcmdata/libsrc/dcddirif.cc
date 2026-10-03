@@ -280,12 +280,12 @@ static OFBool locateDicomFile(const OFString &dicomFilename,
 
 
 // compare two strings (empty strings are always regarded as unequal)
-static OFBool compare(const OFString &string1,
-                      const OFString &string2)
+static OFBool compare(OFStringView string1,
+                      OFStringView string2)
 {
     if (string1.empty() || string2.empty())
         return OFFalse;
-    return (string1.compare(string2) == 0) ? OFTrue : OFFalse;
+    return (string1 == string2) ? OFTrue : OFFalse;
 }
 
 
@@ -1195,6 +1195,7 @@ DicomDirInterface::DicomDirInterface()
     ConsistencyCheck(OFTrue),
     IconImageMode(OFFalse),
     FilesetUpdateMode(OFFalse),
+    DoMandatoryChecks(OFTrue),
     BackupFilename(),
     BackupCreated(OFFalse),
     IconSize(64),
@@ -1211,12 +1212,15 @@ DicomDirInterface::DicomDirInterface()
     AutoLutNumber(1),
     AutoCurveNumber(1)
 {
-    /* check whether (possibly required) RLE/JPEG/JP2K decoders are registered */
+    /* check whether (possibly required) RLE/JPEG/JP2K/HTJ2K decoders are registered */
     RLESupport  = DcmCodecList::canChangeCoding(EXS_RLELossless, EXS_LittleEndianExplicit);
     JPEGSupport = DcmCodecList::canChangeCoding(EXS_JPEGProcess1, EXS_LittleEndianExplicit) &&
                   DcmCodecList::canChangeCoding(EXS_JPEGProcess14SV1, EXS_LittleEndianExplicit);
     JP2KSupport = DcmCodecList::canChangeCoding(EXS_JPEG2000LosslessOnly, EXS_LittleEndianExplicit) &&
-                  DcmCodecList::canChangeCoding(EXS_JPEG2000, EXS_LittleEndianExplicit);
+                  DcmCodecList::canChangeCoding(EXS_JPEG2000, EXS_LittleEndianExplicit) &&
+                  DcmCodecList::canChangeCoding(EXS_HighThroughputJPEG2000LosslessOnly, EXS_LittleEndianExplicit) &&
+                  DcmCodecList::canChangeCoding(EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly, EXS_LittleEndianExplicit) &&
+                  DcmCodecList::canChangeCoding(EXS_HighThroughputJPEG2000, EXS_LittleEndianExplicit);
 }
 
 
@@ -1714,7 +1718,7 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                 result = EC_Normal;
             else
             {
-                OFString sopClassName = dcmFindNameOfUID(mediaSOPClassUID.c_str(), "");
+                OFString sopClassName = OFString(dcmFindNameOfUID(mediaSOPClassUID, ""));
                 if (sopClassName.empty())
                     sopClassName = mediaSOPClassUID;
                 DCMDATA_ERROR("invalid SOP class (" << sopClassName << ") for " << getProfileName(ApplicationProfile)
@@ -1754,7 +1758,10 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                     }
                     /* JPEG 2000 compression */
                     if (compare(transferSyntax, UID_JPEG2000LosslessOnlyTransferSyntax) ||
-                        compare(transferSyntax, UID_JPEG2000TransferSyntax))
+                        compare(transferSyntax, UID_JPEG2000TransferSyntax) ||
+                        compare(transferSyntax, UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax) ||
+                        compare(transferSyntax, UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax) ||
+                        compare(transferSyntax, UID_HighThroughputJPEG2000ImageCompressionTransferSyntax))
                     {
                         if (!JP2KSupport && IconImageMode)
                         {
@@ -1766,7 +1773,7 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                 /* compare expected and actual transfer syntax */
                 if (result.good())
                 {
-                    const OFString xferName = dcmFindNameOfUID(transferSyntax.c_str(), "");
+                    const auto xferName = dcmFindNameOfUID(transferSyntax, "");
                     switch (ApplicationProfile)
                     {
                         case AP_GeneralPurposeMIME:
@@ -1782,10 +1789,10 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                     compare(transferSyntax, UID_JPEGProcess2_4TransferSyntax);
                             if (!found)
                             {
-                                const OFString expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
-                                const OFString expXferName2 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
-                                const OFString expXferName3 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
-                                const OFString expXferName4 = dcmFindNameOfUID(UID_JPEGProcess2_4TransferSyntax, "");
+                                const auto expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                const auto expXferName2 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
+                                const auto expXferName3 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
+                                const auto expXferName4 = dcmFindNameOfUID(UID_JPEGProcess2_4TransferSyntax, "");
                                 /* create error message */
                                 OFOStringStream oss;
                                 oss << expXferName1 << ", " << expXferName2 << ", " << expXferName3 << " or "
@@ -1807,15 +1814,21 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                             /* need to check multiple transfer syntaxes */
                             found = compare(transferSyntax, UID_LittleEndianExplicitTransferSyntax) ||
                                     compare(transferSyntax, UID_JPEG2000LosslessOnlyTransferSyntax) ||
-                                    compare(transferSyntax, UID_JPEG2000TransferSyntax);
+                                    compare(transferSyntax, UID_JPEG2000TransferSyntax) ||
+                                    compare(transferSyntax, UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax) ||
+                                    compare(transferSyntax, UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax) ||
+                                    compare(transferSyntax, UID_HighThroughputJPEG2000ImageCompressionTransferSyntax);
                             if (!found)
                             {
-                                const OFString expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
-                                const OFString expXferName2 = dcmFindNameOfUID(UID_JPEG2000LosslessOnlyTransferSyntax, "");
-                                const OFString expXferName3 = dcmFindNameOfUID(UID_JPEG2000TransferSyntax, "");
+                                const auto expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                const auto expXferName2 = dcmFindNameOfUID(UID_JPEG2000LosslessOnlyTransferSyntax, "");
+                                const auto expXferName3 = dcmFindNameOfUID(UID_JPEG2000TransferSyntax, "");
+                                const auto expXferName4 = dcmFindNameOfUID(UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax, "");
+                                const auto expXferName5 = dcmFindNameOfUID(UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax, "");
+                                const auto expXferName6 = dcmFindNameOfUID(UID_HighThroughputJPEG2000ImageCompressionTransferSyntax, "");
                                 /* create error message */
                                 OFOStringStream oss;
-                                oss << expXferName1 << ", " << expXferName2 << " or " << expXferName3
+                                oss << expXferName1 << ", " << expXferName2 << " or " << expXferName3 << " or " << expXferName4 << " or " << expXferName5 << " or " << expXferName6
                                     << " expected but " << xferName << " found: " << filename << OFStringStream_ends;
                                 OFSTRINGSTREAM_GETSTR(oss, tmpString)
                                 if (TransferSyntaxCheck)
@@ -1858,12 +1871,12 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                 /* check for multi-frame composite IOD */
                                 if (isMultiframeStorageSOPClass(mediaSOPClassUID))
                                 {
-                                    const OFString expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
-                                    const OFString expXferName2 = dcmFindNameOfUID(expectedTransferSyntax.c_str(), "");
+                                    const auto expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                    const auto expXferName2 = dcmFindNameOfUID(expectedTransferSyntax, "");
                                     oss << expXferName1 << " or " << expXferName2 << " expected but " << xferName
                                         << " found: " << filename << OFStringStream_ends;
                                 } else {
-                                    const OFString expXferName = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                    const auto expXferName = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
                                     oss << expXferName << " expected but " << xferName << " found: " << filename
                                         << OFStringStream_ends;
                                 }
@@ -1901,7 +1914,7 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                     OFSTRINGSTREAM_FREESTR(tmpString)
                                 }
                             } else {
-                                const OFString expXferName = dcmFindNameOfUID(expectedTransferSyntax.c_str(), "");
+                                const auto expXferName = dcmFindNameOfUID(expectedTransferSyntax, "");
                                 /* create error message */
                                 OFOStringStream oss;
                                 oss << expXferName << " expected but " << xferName << " found: " << filename
@@ -1925,9 +1938,9 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                         compare(transferSyntax, UID_JPEGProcess2_4TransferSyntax);
                                 if (!found)
                                 {
-                                    const OFString expXferName1 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
-                                    const OFString expXferName2 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
-                                    const OFString expXferName3 = dcmFindNameOfUID(UID_JPEGProcess2_4TransferSyntax, "");
+                                    const auto expXferName1 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
+                                    const auto expXferName2 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
+                                    const auto expXferName3 = dcmFindNameOfUID(UID_JPEGProcess2_4TransferSyntax, "");
                                     /* create error message */
                                     OFOStringStream oss;
                                     oss << expXferName1 << ", " << expXferName2 << " or " << expXferName3
@@ -1953,8 +1966,8 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                        (compare(transferSyntax, UID_JPEGProcess14SV1TransferSyntax) && isImage);
                                 if (!found)
                                 {
-                                    const OFString expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
-                                    const OFString expXferName2 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
+                                    const auto expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                    const auto expXferName2 = dcmFindNameOfUID(UID_JPEGProcess14SV1TransferSyntax, "");
                                     /* create error message */
                                     OFOStringStream oss;
                                     if (isImage)
@@ -1988,9 +2001,9 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                                     compare(transferSyntax, UID_JPEGProcess1TransferSyntax);
                             if (!found)
                             {
-                                const OFString expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
-                                const OFString expXferName2 = dcmFindNameOfUID(UID_RLELosslessTransferSyntax, "");
-                                const OFString expXferName3 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
+                                const auto expXferName1 = dcmFindNameOfUID(UID_LittleEndianExplicitTransferSyntax, "");
+                                const auto expXferName2 = dcmFindNameOfUID(UID_RLELosslessTransferSyntax, "");
+                                const auto expXferName3 = dcmFindNameOfUID(UID_JPEGProcess1TransferSyntax, "");
                                 /* create error message */
                                 OFOStringStream oss;
                                 oss << expXferName1 << ", " << expXferName2 << " or " << expXferName3
@@ -2019,8 +2032,8 @@ OFCondition DicomDirInterface::checkSOPClassAndXfer(DcmMetaInfo *metainfo,
                             found = compare(transferSyntax, expectedTransferSyntax);
                             if (!found)
                             {
-                                const OFString expXferName = dcmFindNameOfUID(expectedTransferSyntax.c_str(),
-                                    expectedTransferSyntax.c_str() /*defaultValue*/);
+                                const auto expXferName = dcmFindNameOfUID(expectedTransferSyntax,
+                                    expectedTransferSyntax /*defaultValue*/);
                                 /* create error message */
                                 OFOStringStream oss;
                                 oss << expXferName << " expected but " << xferName << " found: " << filename
@@ -2847,6 +2860,24 @@ OFCondition DicomDirInterface::checkDicomFile(const OFFilename &filename,
     return loadAndCheckDicomFile(filename, directory, fileformat, checkFilename);
 }
 
+// load DICOM file and check whether it is suitable for a DICOMDIR of the specified application profile
+OFCondition DicomDirInterface::loadDicomFile(const OFFilename &filename,
+                                                     const OFFilename &directory,
+                                                     DcmFileFormat &fileformat)
+{
+    OFCondition result = EC_IllegalParameter;
+    /* create fully qualified pathname of the DICOM file to be added */
+    OFFilename pathname;
+    OFStandard::combineDirAndFilename(pathname, directory, filename, OFTrue /*allowEmptyDirName*/);
+    /* load DICOM file */
+    result = fileformat.loadFile(pathname);
+    if (!result.good())
+    {
+        /* report an error */
+        DCMDATA_ERROR(result.text() << ": reading file: " << filename);
+    }
+    return result;
+}
 
 // load DICOM file and check whether it is suitable for a DICOMDIR of the specified application profile
 OFCondition DicomDirInterface::loadAndCheckDicomFile(const OFFilename &filename,
@@ -5040,7 +5071,10 @@ OFCondition DicomDirInterface::addDicomFile(const OFFilename &filename,
         OFStandard::combineDirAndFilename(pathname, directory, filename, OFTrue /*allowEmptyDirName*/);
         /* then check the file name, load the file and check the content */
         DcmFileFormat fileformat;
-        result = loadAndCheckDicomFile(filename, directory, fileformat, OFTrue /*checkFilename*/);
+        if (DoMandatoryChecks)
+            result = loadAndCheckDicomFile(filename, directory, fileformat, OFTrue /*checkFilename*/);
+        else
+            result = loadDicomFile(filename, directory, fileformat);
         if (result.good())
         {
             DCMDATA_INFO("adding file: " << pathname);
@@ -5354,6 +5388,16 @@ OFBool DicomDirInterface::disableConsistencyCheck(const OFBool newMode)
     OFBool oldMode = ConsistencyCheck;
     /* set new mode */
     ConsistencyCheck = newMode;
+    /* return old mode */
+    return oldMode;
+}
+
+OFBool DicomDirInterface::disableMandatoryChecks(const OFBool newMode)
+{
+    /* save current mode */
+    OFBool oldMode = DoMandatoryChecks;
+    /* set new mode */
+    DoMandatoryChecks = newMode;
     /* return old mode */
     return oldMode;
 }

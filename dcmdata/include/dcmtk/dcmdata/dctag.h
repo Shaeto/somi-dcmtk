@@ -24,6 +24,7 @@
 
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 #include "dcmtk/ofstd/ofcond.h"
+#include "dcmtk/ofstd/ofstrview.h"
 #include "dcmtk/dcmdata/dctagkey.h"
 #include "dcmtk/dcmdata/dcvr.h"
 
@@ -35,13 +36,13 @@
 #define DcmTag_ERROR_TagName    "Unknown Tag & Data"
 
 /// macro for the "item" tag (avoid VR lookup)
-#define DCM_ItemTag (DcmTag(DCM_Item, EVR_na))
+#define DCM_ItemTag (DcmTag(DCM_Item, DcmVR{EVR_na}))
 /// macro for the "item delimitation item" tag (avoid VR lookup)
-#define DCM_ItemDelimitationItemTag (DcmTag(DCM_ItemDelimitationItem, EVR_na))
+#define DCM_ItemDelimitationItemTag (DcmTag(DCM_ItemDelimitationItem, DcmVR{EVR_na}))
 /// macro for the "sequence delimitation item" tag (avoid VR lookup)
-#define DCM_SequenceDelimitationItemTag (DcmTag(DCM_SequenceDelimitationItem, EVR_na))
+#define DCM_SequenceDelimitationItemTag (DcmTag(DCM_SequenceDelimitationItem, DcmVR{EVR_na}))
 /// macro for the "internal use" tag (an attribute that is never used in DICOM)
-#define DCM_InternalUseTag (DcmTag(DcmTagKey(0xfffe, 0xfffe), EVR_UNKNOWN))
+#define DCM_InternalUseTag (DcmTag(DcmTagKey(0xfffe, 0xfffe), DcmVR{EVR_UNKNOWN}))
 
 
 /** this class encapsulates an attribute tag (group, element) and a VR.
@@ -66,7 +67,7 @@ public:
      *  @param akey tag key
      *  @param privCreator private creator identifier (optional)
      */
-    DcmTag(const DcmTagKey& akey, const char *privCreator = NULL);
+    DcmTag(const DcmTagKey& akey, OFNullableStringView privCreator = OFNullableStringView());
 
     /** constructor.
      *  Initializes group/element from given parameters and performs a
@@ -76,7 +77,7 @@ public:
      *  @param e tag element
      *  @param privCreator private creator identifier (optional)
      */
-    DcmTag(Uint16 g, Uint16 e, const char *privCreator = NULL);
+    DcmTag(Uint16 g, Uint16 e, OFNullableStringView privCreator = OFNullableStringView());
 
     /** constructor.
      *  Initializes group/element and VR from given parameters.
@@ -187,22 +188,22 @@ public:
      *  consideration of the current private creator identifier is performed.
      *  If no attribute name is found, a default name is used.  Never returns
      *  NULL.
-     *  @return attribute tag name, never NULL.
+     *  @return attribute tag name
      */
-    const char* getTagName();
+    OFStringView getTagName();
 
     /** returns the current private creator identifier for this object if any,
      *  NULL otherwise.
      *  @return private creator identifier if present, NULL otherwise
      */
-    const char* getPrivateCreator() const;
+    OFStringView getPrivateCreator() const;
 
     /** assigns a private creator identifier and deletes a possibly cached
      *  attribute name since the attribute name could change if a different
      *  private creator identifier is used.
      *  @param privCreator private creator identifier, may be NULL
      */
-    void setPrivateCreator(const char *privCreator);
+    void setPrivateCreator(OFNullableStringView privCreator);
 
     /** performs a look-up of the VR for the current tag key in the dictionary,
      *  under consideration of the private creator identifier (if defined).
@@ -244,7 +245,7 @@ public:
      *    for this method).
      *  @return status, EC_Normal upon success, an error code otherwise
      */
-    static OFCondition findTagFromName(const char *name,
+    static OFCondition findTagFromName(OFNullableStringView name,
                                        DcmTag &value);
 
     // --- re-introduce methods from base class
@@ -262,30 +263,33 @@ protected:
      */
     void setTag(const DcmTagKey &key,
                 const DcmVR &avr,
-                const char *name,
-                const char *privCreator);
+                OFNullableStringView name,
+                OFNullableStringView privCreator);
 
 private:
 
     /** replace tagName with copy of given string
      *  @param c new tag name
      */
-    void updateTagName(const char *c);
+    void updateTagName(OFStringView c);
 
     /** replace privateCreator with copy of given string
      *  @param c new private creator identifier
      */
-    void updatePrivateCreator(const char *c);
+    void updatePrivateCreator(OFStringView c);
+
+    // initialize vr and errorFlag, templated constructors call this method
+    void initTagFields();
 
     /// VR of this attribute tag
     DcmVR vr;
 
     /// name of this attribute tag, remains NULL unless getTagName() is called
-    char *tagName;
+    OFStringView tagName;
 
     /// private creator identifier, remains NULL unless setPrivateCreator() is
     /// called
-    char *privateCreator;
+    OFStringView privateCreator;
 
     /// current error code, EC_Normal if a valid VR for the tag is known
     OFCondition errorFlag;

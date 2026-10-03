@@ -86,7 +86,7 @@ public:
    *  data in this object (which is not recommended).
    *  @return 0 upon success, an error code otherwise.
    */
-  int start();
+  int start(const char *thread_name = NULL);
 
   /** blocks the calling thread until the thread referenced by the OFThread
    *  object terminates. Several threads cannot wait for the same thread to
@@ -149,6 +149,8 @@ protected:
    */
   static unsigned long self();
 
+  const OFString& getThreadName() const { return m_strThreadName; }
+
 private:
 
   /** this method implements the thread that is run by calling the start
@@ -171,6 +173,8 @@ private:
 #else
   unsigned long theThread;
 #endif
+
+  OFString m_strThreadName;
 
   /** unimplemented private copy constructor */
   OFThread(const OFThread& arg);
@@ -277,7 +281,7 @@ public:
    *  and then atomically decreases the counter.
    *  @return 0 upon success, an error code otherwise.
    */
-  int wait();
+  int wait(int interval = -1);
 
   /** atomically decreases the counter if it is larger than zero,
    *  otherwise returns OFSemaphore::busy.

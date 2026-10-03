@@ -2798,8 +2798,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::storeRequest (
             /* this is one of the known SR Storage SOP Classes */
             OFString string;
             OFString description = "unknown SR";
-            const char *name = dcmFindNameOfUID(SOPClassUID);
-            if (name != NULL)
+            OFStringView name = dcmFindNameOfUID(SOPClassUID);
+            if (!name.empty())
                 description = name;
             if (dset->findAndGetOFString(DCM_VerificationFlag, string) == EC_Normal)
             {
@@ -3280,8 +3280,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::makeNewStoreFileName(
     OFString filename;
     char prefix[12];
 
-    const char *m = dcmSOPClassUIDToModality(SOPClassUID);
-    if (m==NULL) m = "XX";
+    OFStringView m = dcmSOPClassUIDToModality(SOPClassUID);
+    if (m.empty()) m = "XX";
     OFStandard::snprintf(prefix, sizeof(prefix), "%s_", m);
     // unsigned int seed = fnamecreator.hashString(SOPInstanceUID);
 

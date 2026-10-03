@@ -37,6 +37,8 @@ BEGIN_EXTERN_C
 #endif
 END_EXTERN_C
 
+#include <tiffio.hxx>
+
 #if TIFFLIB_VERSION < 20050912
 #error TIFF library versions prior to 3.7.4 are not supported by DCMTK
 #endif
@@ -57,14 +59,12 @@ DiTIFFPlugin::~DiTIFFPlugin()
 
 int DiTIFFPlugin::write(
   DiImage *image,
-  FILE *stream,
+  STD_NAMESPACE ostream& stream,
   const unsigned long frame) const
 {
   int result = 0;
-  if ((image != NULL) && (stream != NULL))
+  if ((image != NULL) && (stream.good()))
   {
-    int stream_fd = fileno(stream);
-
 
 #ifdef _WIN32
 
@@ -135,7 +135,7 @@ int DiTIFFPlugin::write(
 
         OFBool OK = OFTrue;
         unsigned char *bytedata = OFstatic_cast(unsigned char *, data);
-        TIFF *tif = TIFFFdOpen(stream_fd, "TIFF", "w");
+        TIFF *tif = TIFFStreamOpen("StreamWrite", &stream);
         if (tif)
         {
           /* Set TIFF parameters. */

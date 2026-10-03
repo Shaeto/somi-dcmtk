@@ -182,15 +182,20 @@ void DcmFindSCUDefaultCallback::callback(
     }
 
     /* should we send a cancel back ?? */
-    if (cancelAfterNResponses_ == responseCount)
-    {
-        DCMNET_INFO("Sending Cancel Request (MsgID " << request->MessageID
-            << ", PresID " << OFstatic_cast(unsigned int, presId_) << ")");
-        OFCondition cond = DIMSE_sendCancelRequest(assoc_, presId_, request->MessageID);
-        if (cond.bad())
+    /* NS-SOMI workaround: drop connection if c-find-cancel was ignored */
+    if (cancelAfterNResponses_ > 0) {
+        if (cancelAfterNResponses_ == responseCount)
         {
-            OFString temp_str;
-            DCMNET_ERROR("Cancel Request Failed: " << DimseCondition::dump(temp_str, cond));
+            DCMNET_INFO("Sending Cancel Request, MsgID: " << request->MessageID << ", PresID: " << presId_);
+            OFCondition cond = DIMSE_sendCancelRequest(assoc_, presId_, request->MessageID);
+            if (cond.bad())
+            {
+                OFString temp_str;
+                DCMNET_ERROR("Cancel Request Failed: " << DimseCondition::dump(temp_str, cond));
+            }
+        } else if (cancelAfterNResponses_ < (responseCount-10)) {
+           // wtf? c-find-cancel was ignored
+           ASC_dropAssociation(assoc_);
         }
     }
 }
@@ -476,7 +481,7 @@ OFCondition DcmFindSCU::addPresentationContext(
     ** transmission (apart from deflated transfer syntax aka zlib).
     */
 
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
     switch (preferredTransferSyntax) {

@@ -382,6 +382,9 @@ main(int argc, char *argv[])
                                                         "0=uncompressed, 1=fastest, 9=best compression");
 #endif
 
+    // add TLS specific command line options if (and only if) we are compiling with OpenSSL
+    tlsOptions.addTLSCommandlineOptions(cmd);
+
     /* evaluate command line */
     prepareCmdLineArgs(argc, argv, OFFIS_CONSOLE_APPLICATION);
     if (app.parseCommandLine(cmd, argc, argv))
@@ -407,6 +410,12 @@ main(int argc, char *argv[])
           // print OpenSSL version if (and only if) we are compiling with OpenSSL
           tlsOptions.printLibraryVersion();
           return EXITCODE_NO_ERROR;
+        }
+        // check if the command line contains the --list-ciphers option
+        if (tlsOptions.listOfCiphersRequested(cmd))
+        {
+            tlsOptions.printSupportedCiphersuites(app, COUT);
+            return 0;
         }
       }
 
@@ -737,6 +746,8 @@ main(int argc, char *argv[])
         dcmZlibCompressionLevel.set(OFstatic_cast(int, opt_compressionLevel));
       }
 #endif
+      // evaluate (most of) the TLS command line options (if we are compiling with OpenSSL)
+      tlsOptions.parseArguments(app, cmd);
 
       /* finally parse filenames */
       int paramCount = cmd.getParamCount();
@@ -820,6 +831,12 @@ main(int argc, char *argv[])
     if (cond.bad()) {
         OFLOG_FATAL(movescuLogger, DimseCondition::dump(temp_str, cond));
         exit(EXITCODE_CANNOT_CREATE_ASSOC_PARAMETERS);
+    }
+    /* create a secure transport layer if requested and OpenSSL is available */
+    cond = tlsOptions.createTransportLayer(net, params, app, cmd);
+    if (cond.bad()) {
+        OFLOG_FATAL(movescuLogger, DimseCondition::dump(temp_str, cond));
+        return 1;
     }
     ASC_setAPTitles(params, opt_ourTitle, opt_peerTitle, NULL);
 
@@ -990,7 +1007,7 @@ addPresentationContext(T_ASC_Parameters *params,
     ** transmission.
     */
 
-    const char *transferSyntaxes[] = { NULL, NULL, NULL, NULL };
+    OFStringView transferSyntaxes[4];
     int numTransferSyntaxes = 0;
 
     switch (opt_out_networkTransferSyntax) {
@@ -1049,13 +1066,11 @@ addPresentationContext(T_ASC_Parameters *params,
 static OFCondition
 acceptSubAssoc(T_ASC_Network *aNet, T_ASC_Association **assoc, OFBool secureConnection)
 {
-    const char *knownAbstractSyntaxes[] = {
+    OFStringView knownAbstractSyntaxes[] = {
         UID_VerificationSOPClass
     };
-    const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 10
-                                       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 20
-                                       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 30
-                                       NULL, NULL, NULL, NULL, NULL, NULL };                         // +6
+    OFStringView transferSyntaxes[36];
+
     int numTransferSyntaxes;
     OFString temp_str;
 
@@ -1121,6 +1136,30 @@ acceptSubAssoc(T_ASC_Network *aNet, T_ASC_Association **assoc, OFBool secureConn
         case EXS_JPEG2000:
           /* we prefer JPEG2000 Lossy */
           transferSyntaxes[0] = UID_JPEG2000TransferSyntax;
+          transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+          transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+          transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+          numTransferSyntaxes = 4;
+          break;
+        case EXS_HighThroughputJPEG2000LosslessOnly:
+          /* we prefer HTJ2K Lossless */
+          transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax;
+          transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+          transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+          transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+          numTransferSyntaxes = 4;
+          break;
+        case EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly:
+          /* we prefer HTJ2K Lossless Compression */
+          transferSyntaxes[0] = UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax;
+          transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+          transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+          transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+          numTransferSyntaxes = 4;
+          break;
+        case EXS_HighThroughputJPEG2000:
+          /* we prefer HTJ2K */
+          transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionTransferSyntax;
           transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
           transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
           transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;

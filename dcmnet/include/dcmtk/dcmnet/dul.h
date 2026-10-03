@@ -450,6 +450,18 @@ DUL_InitializeNetwork(
   options,
   DUL_NETWORKKEY ** network);
 
+// NS-SOMI
+DCMTK_DCMNET_EXPORT OFCondition
+DUL_InitializeNetwork(
+  const char *mode,
+  DcmTransportLayer *layer,
+  int takeoverOwnership,
+  DcmTransportConnection *connection,
+  int timeout,
+  unsigned long
+  options,
+  DUL_NETWORKKEY ** network);
+
 DCMTK_DCMNET_EXPORT OFCondition
 DUL_ReceiveAssociationRQ(
   DUL_NETWORKKEY ** network,
@@ -503,8 +515,8 @@ DUL_AssociationParameter(DUL_ASSOCIATIONKEY ** association,
 DCMTK_DCMNET_EXPORT OFCondition
 DUL_MakePresentationCtx(DUL_PRESENTATIONCONTEXT ** ctx,
          DUL_SC_ROLE proposedSCRole, DUL_SC_ROLE acceptedSCRole,
-DUL_PRESENTATIONCONTEXTID ctxID, unsigned char reason, const char *abstractSyntax,
-      const char *transferSyntax, ...);
+DUL_PRESENTATIONCONTEXTID ctxID, unsigned char reason, OFNullableStringView abstractSyntax,
+      OFNullableStringView transferSyntax, ...);
 DCMTK_DCMNET_EXPORT OFString& DUL_DumpParams(OFString& str, DUL_ASSOCIATESERVICEPARAMETERS * params);
 DCMTK_DCMNET_EXPORT OFString& DUL_DumpConnectionParameters(OFString& str, DUL_ASSOCIATIONKEY *association);
 

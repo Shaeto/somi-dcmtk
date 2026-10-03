@@ -1789,6 +1789,23 @@ class DCMTK_DCMIMGLE_EXPORT DicomImage
                     const int bits = 0,
                     const unsigned long frame = 0);
 
+    /** write pixel data to raw PPM file (specified by open C++ stream).
+     *  pixel data is written in binary format.
+     *  This method does not work if original YCbCr color model is retained
+     *  (see CIF_KeepYCbCrColorModel).
+     *
+     ** @param  stream  open C++ output stream (binary mode required!)
+     *  @param  bits    number of bits used for output of pixel data
+     *                  (default: full resolution, max: 8;
+     *                   MI_PastelColor = -1 for true color pastel mode, EXPERIMENTAL)
+     *  @param  frame   index of frame used for output (default: first frame = 0)
+     *
+     ** @return true if successful, false otherwise
+     */
+    int writeRawPPM(STD_NAMESPACE ostream& stream,
+                    const int bits = 0,
+                    const unsigned long frame = 0);
+
     /** write pixel data to BMP file (specified by open C stream).
      *  pixel data is written in palette or truecolor mode.
      *  This method does not work if original YCbCr color model is retained
@@ -1802,6 +1819,22 @@ class DCMTK_DCMIMGLE_EXPORT DicomImage
      ** @return true if successful, false otherwise
      */
     int writeBMP(FILE *stream,
+                 const int bits = 0,
+                 const unsigned long frame = 0);
+
+    /** write pixel data to BMP file (specified by open C++ stream).
+     *  pixel data is written in palette or truecolor mode.
+     *  This method does not work if original YCbCr color model is retained
+     *  (see CIF_KeepYCbCrColorModel).
+     *
+     ** @param  stream  open C++ output stream (binary mode required!)
+     *  @param  bits    number of bits used for output of pixel data
+     *                  (8, 24 or 32, default (0): 8 for monochrome and 24 for color images)
+     *  @param  frame   index of frame used for output (default: first frame = 0)
+     *
+     ** @return true if successful, false otherwise
+     */
+    int writeBMP(STD_NAMESPACE ostream& stream,
                  const int bits = 0,
                  const unsigned long frame = 0);
 
@@ -1831,7 +1864,7 @@ class DCMTK_DCMIMGLE_EXPORT DicomImage
      ** @return true if successful, false otherwise
      */
     int writePluginFormat(const DiPluginFormat *plugin,
-                          FILE *stream,
+                          STD_NAMESPACE ostream& stream,
                           const unsigned long frame = 0);
 
     /** write pixel data to pluggable image format file (specified by filename).

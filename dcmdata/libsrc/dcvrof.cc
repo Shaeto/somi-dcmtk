@@ -120,7 +120,7 @@ OFCondition DcmOtherFloat::writeXML(STD_NAMESPACE ostream &out,
         if (getLengthField() > 0)
         {
             /* encode binary data as Base64 */
-            if (flags & DCMTypes::XF_encodeBase64)
+            if (flags & DCMTypes::XF_encodeBase64 || (flags & DCMTypes::XF_smallEncodeBase64 && getLengthField() <= 1024))
             {
                 out << "<InlineBinary>";
                 /* the Native DICOM Model requires little endian byte ordering */
@@ -190,9 +190,7 @@ OFCondition DcmOtherFloat::writeJson(STD_NAMESPACE ostream &out,
     /* for an empty value field, we do not need to do anything */
     if (getLengthField() > 0)
     {
-        /* adjust byte order to little endian */
-        Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-        result = format.writeBinaryAttribute(out, getTag(), getLengthField(), byteValues);
+        result = format.writeBinaryAttribute(out, *this);
     }
 
     /* write JSON Closer */

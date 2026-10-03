@@ -625,7 +625,7 @@ static void prepareTS(E_TransferSyntax ts,
       DcmXfer xfer(ts);
       if (xfer.usesEncapsulatedFormat())
       {
-        syntaxes.push_back(xfer.getXferID());
+        syntaxes.push_back(OFString(xfer.getXferID()));
       }
       /* We prefer explicit transfer syntaxes.
        * If we are running on a Little Endian machine we prefer

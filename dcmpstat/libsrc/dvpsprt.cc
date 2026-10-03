@@ -149,7 +149,7 @@ DVPSAssociationNegotiationResult DVPSPrintSCP::negotiateAssociation(T_ASC_Networ
         dropAssoc = OFTrue;
         result = DVPSJ_error;
     } else {
-      const char *abstractSyntaxes[] =
+      OFStringView abstractSyntaxes[] =
       {
         UID_VerificationSOPClass,
         UID_BasicGrayscalePrintManagementMetaSOPClass,
@@ -160,7 +160,7 @@ DVPSAssociationNegotiationResult DVPSPrintSCP::negotiateAssociation(T_ASC_Networ
       int numAbstractSyntaxes = 3;
       if (supportPresentationLUT) numAbstractSyntaxes = 4;
 
-      const char* transferSyntaxes[] = { NULL, NULL, NULL };
+      OFStringView transferSyntaxes[3];
       int numTransferSyntaxes = 0;
       if (implicitOnly)
       {
@@ -184,8 +184,8 @@ DVPSAssociationNegotiationResult DVPSPrintSCP::negotiateAssociation(T_ASC_Networ
       /* accept presentation contexts */
       cond = ASC_acceptContextsWithPreferredTransferSyntaxes(
         assoc->params,
-        (const char**)abstractSyntaxes, numAbstractSyntaxes,
-        (const char**)transferSyntaxes, numTransferSyntaxes);
+        abstractSyntaxes, numAbstractSyntaxes,
+        transferSyntaxes, numTransferSyntaxes);
       errorCond(cond, "Cannot accept presentation contexts:");
 
     }

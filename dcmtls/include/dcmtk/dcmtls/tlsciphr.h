@@ -167,7 +167,11 @@ enum DcmTLSCipherKeyExchange
   TKE_DH,
 
   /// TLS 1.3 key exchange (always based on Diffie-Hellman)
-  TKE_TLSv13
+  TKE_TLSv13,
+
+  /// The TLS13_GOST profile supports three basic key exchange modes that are defined
+  /// in [RFC8446]: Ephemeral Elliptic Curve Diffie-Hellman (ECDHE), PSK-only, and PSK with ECDHE.
+  TKE_TLSv13_GOST
 };
 
 
@@ -191,8 +195,13 @@ enum DcmTLSCipherAuthentication
   TCA_RSA,
 
   /// TLS 1.3 authentication, supports ECDH and RSA
-  TCA_TLSv13
+  TCA_TLSv13,
 
+  /// GOST R 34.11-2012
+  TCA_GOSTR341112,
+
+  /// In accordance with [RFC8446], authentication can be performed via a signature with a certificate or via a symmetric PSK.
+  TCA_TLSv13_GOST
 };
 
 
@@ -219,7 +228,16 @@ enum DcmTLSCipherEncryption
   TCE_Camellia,
 
   /// ChaCha20-Poly1305 in Galois/Counter Mode (GCM)
-  TCE_ChaCha20
+  TCE_ChaCha20,
+
+  /// GOST 28147-89 [RFC5830]
+  TCE_GOST28147,
+
+  /// Kuznyechik [RFC7801]
+  TCE_Kuznyechik,
+
+  /// Magma [RFC8891]
+  TCE_Magma
 };
 
 
@@ -243,8 +261,13 @@ enum DcmTLSCipherMAC
   TCM_AEAD,
 
   /// Cipher Block Chaining Message Authentication Code (CBC-MAC)
-  TCM_CBC_MAC
+  TCM_CBC_MAC,
 
+  /// gost28147IMIT MAC algorithm
+  TCM_GOST_MAC,
+
+  /// GOST R 34.11-2012 algorithm [RFC6986]
+  TCM_GOSTR341112
 };
 
 /** This enum describes the block cipher mode of operation used in a certain
@@ -264,8 +287,17 @@ enum DcmTLSCipherMode
   TKM_GCM,
 
   /// Counter and CBC-MAC Mode
-  TKM_CCM
+  TKM_CCM,
 
+  /// counter encryption mode (CNT) defined in Section 6 of [RFC5830],
+  /// with the CryptoPro key meshing algorithm defined in [RFC4357] as the ENC function.
+  TKM_CNT_IMIT,
+
+  /// CTR-ACPKM encryption mode defined in [RFC8645] as the ENC function
+  TKM_CTR_ACPKM,
+
+  /// Multilinear Galois Mode (MGM)
+  TKM_MGM
 };
 
 
@@ -331,7 +363,7 @@ public:
    */
   void clearTLSProfile();
 
-  /** adds a TLS 1.0-1.2 ciphersuite to the list of ciphersuites for TLS negotiation.
+  /** adds a TLS 1.0-1.3 ciphersuite to the list of ciphersuites for TLS negotiation.
    *  It is the responsibility of the user to ensure that the added ciphersuite
    *  does not break the rules of the selected profile. Use with care!
    *  @param suite TLS ciphersuite name, in the official TLS name form.

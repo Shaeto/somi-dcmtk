@@ -28,6 +28,9 @@
 #include "dcmtk/dcmdata/dcpxitem.h"
 #include "dcmtk/dcmdata/dcjson.h"
 
+#include "dcmtk/dcmdata/dcistrma.h"    /* for class DcmInputStream */
+#include "dcmtk/dcmdata/dcswap.h"
+
 //
 // class DcmRepresentationEntry
 //
@@ -829,12 +832,46 @@ DcmPixelData::read(
         /* create a DcmXfer object based on the transfer syntax which was passed */
         DcmXfer ixferSyn(ixfer);
 
+        // novoscript: additional protection - encapsulated pixels must contain items
+#if 0 // subject for removal, leave it here just for history
+        OFBool isEncapsulatedPixels = OFFalse;
+
+        if (inStream.avail()>=4 && ixferSyn.isEncapsulated()) {
+            Uint16 groupTag = 0xffff;
+            Uint16 elementTag = 0xffff;
+            const E_ByteOrder byteOrder = ixferSyn.getByteOrder();
+
+            if (byteOrder != EBO_unknown) {
+                inStream.mark();
+                inStream.read(&groupTag, 2);
+                inStream.read(&elementTag, 2);
+                inStream.putback();
+
+                swapIfNecessary(gLocalByteOrder, byteOrder, &groupTag, 2, 2);
+                swapIfNecessary(gLocalByteOrder, byteOrder, &elementTag, 2, 2);
+                // tag has been read
+                DcmTag newTag(groupTag, elementTag);
+
+                if (newTag.getXTag() == DCM_Item) {
+                    isEncapsulatedPixels = OFTrue;
+                }
+            }
+        }
+
+        /* determine if the pixel data is captured in native or encapsulated format.
+         * We only derive this information from the length field which is set to
+         * undefined length for encapsulated data because even in compressed transfer
+         * syntaxes the Icon Image Sequence may contain an uncompressed image.
+         */
+        if (getLengthField() == DCM_UndefinedLength || isEncapsulatedPixels)
+#else
         /* determine if the pixel data is captured in native or encapsulated format.
          * We only derive this information from the length field which is set to
          * undefined length for encapsulated data because even in compressed transfer
          * syntaxes the Icon Image Sequence may contain an uncompressed image.
          */
         if (getLengthField() == DCM_UndefinedLength)
+#endif
         {
             /* the pixel data is captured in encapsulated (e.g. compressed) format */
 
@@ -1333,7 +1370,7 @@ OFCondition DcmPixelData::writeJson(STD_NAMESPACE ostream &out,
             Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
 
             // write as bulk data
-            OFCondition status = format.writeBulkData(out, getTag(), getLengthField(), byteValues);
+            OFCondition status = format.writeBulkData(out, *this);
 
             // write JSON Closer
             writeJsonCloser(out, format);
@@ -1341,6 +1378,8 @@ OFCondition DcmPixelData::writeJson(STD_NAMESPACE ostream &out,
         }
         else if (current != repListEnd)
         {
+// NS-SOMI +++ выключаем ограничения на многокадровые изображения
+#if 0
             // Current pixel data representation is encapsulated.
             // Access the parent item to check the number of frames
             DcmItem *parentItem = getParentItem();
@@ -1359,6 +1398,7 @@ OFCondition DcmPixelData::writeJson(STD_NAMESPACE ostream &out,
                 DCMDATA_WARN("Encapsulated multi-frame images cannot be represented in JSON");
                 return EC_CannotWriteJSONMultiframe;
             }
+#endif // NS-SOMI ---
 
             // (*current)->pixSeq is not NULL at this point, we have checked this earlier in this method
             DcmPixelSequence *currentPixelSequence = (*current)->pixSeq;

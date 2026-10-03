@@ -30,6 +30,7 @@
 #include "dcmtk/ofstd/oftypes.h"      /* for OFBool */
 #include "dcmtk/ofstd/ofdeprec.h"     /* for OFdeprecated */
 #include "dcmtk/ofstd/ofstream.h"     /* for ostream */
+#include "dcmtk/ofstd/oferror.h"      /* for OFerror_code */
 #include "dcmtk/dcmnet/dndefine.h"    /* for DCMTK_DCMNET_EXPORT */
 #include "dcmtk/dcmnet/dntypes.h"     /* for DcmNativeSocketType */
 
@@ -143,6 +144,11 @@ public:
    */
   virtual unsigned long getPeerCertificate(void *buf, unsigned long bufLen) = 0;
 
+  /** obtain number of readable bytes
+   *  @returns number of bytes which are available for immediate read or -1 if check failed
+   */
+  virtual int getDataSizeAvailable() = 0;
+
   /** checks if data is available to be read on the transport connection.
    *  Abstract method.
    *  @param timeout maximum number of seconds to wait if no data is available.
@@ -150,6 +156,20 @@ public:
    *  @returns OFTrue if data is available, OFFalse otherwise.
    */
   virtual OFBool networkDataAvailable(int timeout) = 0;
+
+  /** checks whether the transport connection is ready for write.
+   *  Abstract method.
+   *  @param timeout maximum number of seconds to wait if not ready.
+   *     If this parameter is 0, the function does not block.
+   *  @returns true if transport is ready for write, false otherwise.
+   */
+  virtual OFBool networkReadyForWrite(int timeout) = 0;
+
+  /** obtains result code for last transport operation
+   *  Abstract method.
+   *  @returns result code for I/O operation.
+   */
+  virtual OFerror_code getLastErrorCode() = 0;
 
   /** returns OFTrue if this connection is a transparent TCP connection,
    *  OFFalse if the connection is a secure connection.
@@ -181,6 +201,18 @@ public:
    */
   OFdeprecated void dumpConnectionParameters(STD_NAMESPACE ostream& out);
 
+  /** returns a connection network statistics
+   *  @param bytesReceived point to output variable storing number of bytes received
+   *  @param bytesSent point to output variable storing number of bytes sent
+   */
+  void getPeerStatistics(uint64_t *bytesReceived, uint64_t *bytesSent) const;
+
+  /** determines the current address to which the transport connection is bound
+   * @param str the string for address name
+   * @return EC_Normal if successful, an error code otherwise.
+   */
+  virtual OFCondition getConnectionAddressName(OFString& str) = 0;
+
   /** indicates which of the specified transport connections is ready for
    *  reading. If none of the specified transport connections is ready
    *  for reading, this method blocks up to the specified timeout interval
@@ -208,6 +240,12 @@ protected:
    *  @param socket file descriptor
    */
   void setSocket(DcmNativeSocketType socket) { theSocket = socket; }
+
+  /** updates a connection network statistics
+   *  @param bytesReceived number of bytes received since last call
+   *  @param bytesSent number of bytes sent since last call
+   */
+  void updatePeerStatistics(uint64_t bytesReceived, uint64_t bytesSent);
 
 private:
 
@@ -255,6 +293,10 @@ private:
 
   /// the socket file descriptor/handle used by the transport connection.
   DcmNativeSocketType theSocket;
+
+  /// network statistics
+  uint64_t m_bytesReceived;
+  uint64_t m_bytesSent;
 
   /** a flag that must be set in the parent process after a fork()
    *  if the TLS connection is handled by the child process. This
@@ -348,12 +390,31 @@ public:
    */
   virtual unsigned long getPeerCertificate(void *buf, unsigned long bufLen);
 
+  /** obtain number of readable bytes
+   *  @returns number of bytes which are available for immediate read or -1 if check failed
+   */
+  virtual int getDataSizeAvailable();
+
   /** checks if data is available to be read on the transport connection.
    *  @param timeout maximum number of seconds to wait if no data is available.
    *     If this parameter is 0, the function does not block.
    *  @returns OFTrue if data is available, OFFalse otherwise.
    */
   virtual OFBool networkDataAvailable(int timeout);
+
+  /** checks whether the transport connection is ready for write.
+   *  Abstract method.
+   *  @param timeout maximum number of seconds to wait if not ready.
+   *     If this parameter is 0, the function does not block.
+   *  @returns true if transport is ready for write, false otherwise.
+   */
+  virtual OFBool networkReadyForWrite(int timeout);
+
+  /** obtains result code for last TCP I/O operation
+   *  Abstract method.
+   *  @returns result code for TCP I/O operation.
+   */
+  virtual OFerror_code getLastErrorCode();
 
   /** returns OFTrue if this connection is a transparent TCP connection,
    *  OFFalse if the connection is a secure connection.
@@ -365,6 +426,12 @@ public:
    *  @return reference to string
    */
   virtual OFString& dumpConnectionParameters(OFString& str);
+
+  /** determines the current address to which the transport connection is bound
+   * @param str the string for address name
+   * @return EC_Normal if successful, an error code otherwise.
+   */
+  virtual OFCondition getConnectionAddressName(OFString& str);
 
 private:
 

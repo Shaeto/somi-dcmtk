@@ -138,6 +138,17 @@ int DcmTLSTransportLayer_certificateValidationCallback(int ok, X509_STORE_CTX *s
         DcmTLSTransportLayer *tlayer = OFreinterpret_cast(DcmTLSTransportLayer *, SSL_get_ex_data(ssl, DcmTLSTransportLayer::contextStoreIndex));
         if (tlayer)
         {
+          int depth = X509_STORE_CTX_get_error_depth(storeContext);
+          // if it is zero it occurred in the end entity certificate
+          if (depth == 0) {
+            // check if the certificate is authenticated
+            if (tlayer->authenticatePeerCertificate(cert, storeContext).bad())
+            {
+              DCMTLS_ERROR("Peer provided certificate not authenticated against TLS layer settings. Refusing TLS connection.");
+              return 0;
+            }
+          }
+
           // check if the hash key used in the peer certificate is on our "blacklist" of weak hash key algorithms
           const char *hash = tlayer->checkHashKeyIsTooInSecure(cert);
           if (hash)
@@ -421,7 +432,12 @@ DcmTLSTransportLayer::DcmTLSTransportLayer(T_ASC_NetworkRole networkRole, const 
                            // will fail unless RSA-PSS is also offered as a signature algorithm.
                            NID_sha256, EVP_PKEY_RSA_PSS, NID_sha384, EVP_PKEY_RSA_PSS, NID_sha512, EVP_PKEY_RSA_PSS,
                            NID_sha256, EVP_PKEY_DSA,     NID_sha384, EVP_PKEY_DSA,     NID_sha512, EVP_PKEY_DSA,
-                           NID_sha256, EVP_PKEY_EC,      NID_sha384, EVP_PKEY_EC,      NID_sha512, EVP_PKEY_EC};
+                           NID_sha256, EVP_PKEY_EC,      NID_sha384, EVP_PKEY_EC,      NID_sha512, EVP_PKEY_EC,
+#if defined(NID_id_GostR3410_2012_256)
+                           NID_id_GostR3411_2012_256, NID_id_GostR3410_2012_256,
+                           NID_id_GostR3411_2012_512, NID_id_GostR3410_2012_512,
+#endif
+                          };
 
       if (0 == SSL_CTX_set1_sigalgs(transportLayerContext, slist, sizeof(slist)/sizeof(int)))
       {
@@ -605,6 +621,56 @@ OFBool DcmTLSTransportLayer::setTempDHParameters(const char *filename)
   return OFFalse;
 }
 
+OFBool DcmTLSTransportLayer::setTempDHParameters0(void *dhparams)
+{
+  if ((dhparams==NULL)||(transportLayerContext==NULL)) return OFFalse;
+
+#ifdef HAVE_OPENSSL_PROTOTYPE_SSL_CTX_SET0_TMP_DH_PKEY
+  EVP_PKEY *dh = OFstatic_cast(EVP_PKEY *, dhparams);
+  if (dh)
+  {
+    // check BCP 195 recommendation: With a key exchange based on modular
+    // exponential (MODP) Diffie-Hellman groups ("DHE" cipher suites),
+    // DH key lengths of at least 2048 bits are RECOMMENDED.
+    if (EVP_PKEY_bits(dh) < 2048)
+    {
+      DCMTLS_WARN("Key length of Diffie-Hellman parameter file too short: RFC 9325 recommends at least 2048 bits, but the key in structure is only "
+        << EVP_PKEY_bits(dh) << " bits.");
+      if (ciphersuites.getTLSProfile() == TSP_Profile_BCP195_Extended)
+      {
+        // Extended BCP 195 profile: Reject DH parameter set, because it has less than 2048 bits
+        // This will cause the default DH parameter set (which is large enough) to be used
+        return OFFalse;
+      }
+    }
+    SSL_CTX_set0_tmp_dh_pkey(transportLayerContext, dh); // transfers ownership of "dh" to transportLayerContext
+    return OFTrue;
+  }
+#else
+  DH *dh = OFstatic_cast(DH *, dhparams);
+  if (dh)
+  {
+    // check BCP 195 recommendation: With a key exchange based on modular
+    // exponential (MODP) Diffie-Hellman groups ("DHE" cipher suites),
+    // DH key lengths of at least 2048 bits are RECOMMENDED.
+    if (DH_bits(dh) < 2048)
+    {
+      DCMTLS_WARN("Key length of Diffie-Hellman parameter file too short: RFC 9325 recommends at least 2048 bits, but the key in file '"
+        << filename << "' is only " << DH_bits(dh) << " bits.");
+      if (ciphersuites.getTLSProfile() == TSP_Profile_BCP195_Extended)
+      {
+        // Extended BCP 195 profile: Reject DH parameter set, because it has less than 2048 bits
+        // This will cause the default DH parameter set (which is large enough) to be used
+        return OFFalse;
+      }
+    }
+    SSL_CTX_set_tmp_dh(transportLayerContext,dh);
+    return OFTrue;
+  }
+#endif
+  return OFFalse;
+}
+
 void DcmTLSTransportLayer::setPrivateKeyPasswd(const char *thePasswd)
 {
   if (thePasswd) privateKeyPasswd = thePasswd;
@@ -660,10 +726,23 @@ OFCondition DcmTLSTransportLayer::activateCipherSuites()
 
   if (transportLayerContext)
   {
-    if (!SSL_CTX_set_cipher_list(transportLayerContext, cslist.c_str()))
-    {
-      return convertOpenSSLError(ERR_get_error(), OFTrue);
+    // NS-SOMI +++
+    // set the list of TLS <= 1.2 ciphersuites if we have any.
+    // If that list is empty we set minimal TLS version to 1.3
+    if (cslist.length() > 0) {
+      if (!SSL_CTX_set_cipher_list(transportLayerContext, cslist.c_str()))
+      {
+        return convertOpenSSLError(ERR_get_error(), OFTrue);
+      }
+    } else {
+      // TLS 1.2 cipher suites is empty
+      if ((!ciphersuites.isTLS13Enabled()) || certificateTypeIsDSA)
+        // TLS 1.3 is disabled
+        return EC_IllegalCall;
+      if (SSL_CTX_set_min_proto_version(transportLayerContext, TLS1_3_VERSION) != 1)
+        return convertOpenSSLError(ERR_get_error(), OFTrue);
     }
+    // NS-SOMI ---
 
     // set the list of TLS 1.3 ciphersuites if we have any.
     // If that list is empty, the default list remains active
@@ -686,7 +765,8 @@ OFCondition DcmTLSTransportLayer::activateCipherSuites()
     // under certain circumstances (e.g. if SNI is enabled).
     if ((! ciphersuites.isTLS13Enabled()) || certificateTypeIsDSA)
     {
-      SSL_CTX_set_max_proto_version(transportLayerContext, TLS1_2_VERSION);
+      if (SSL_CTX_set_max_proto_version(transportLayerContext, TLS1_2_VERSION) != 1)
+        return convertOpenSSLError(ERR_get_error(), OFTrue);
     }
   } else return EC_IllegalCall;
 
@@ -710,6 +790,21 @@ DcmTLSTransportLayer::~DcmTLSTransportLayer()
   clear();
 }
 
+OFCondition DcmTLSTransportLayer::setPrivateKey(EVP_PKEY *pkey)
+{
+  if (!pkey)
+    return EC_IllegalCall;
+
+  if (transportLayerContext)
+  {
+    if (0 >= SSL_CTX_use_PrivateKey(transportLayerContext, pkey))
+    {
+      return convertOpenSSLError(ERR_get_error(), OFTrue);
+    }
+  } else return EC_IllegalCall;
+  return EC_Normal;
+}
+
 OFCondition DcmTLSTransportLayer::setPrivateKeyFile(const char *fileName, DcmKeyFileFormat fileType)
 {
   if (transportLayerContext)
@@ -722,6 +817,140 @@ OFCondition DcmTLSTransportLayer::setPrivateKeyFile(const char *fileName, DcmKey
   return EC_Normal;
 }
 
+OFCondition DcmTLSTransportLayer::setCertificate(X509 *certificate, DcmTLSSecurityProfile profile)
+{
+  if (!transportLayerContext)
+    return EC_IllegalCall;
+
+  if (!certificate)
+    return EC_IllegalCall;
+
+  // check the key length and hash key against RFC 9325 recommendations.
+  int result = 0;
+  int rsabits = 0;
+  int ecdsabits = 0;
+  int certificateType = 0;
+  OFBool enforceRSALengthServer = OFFalse;
+  OFBool enforceRSALengthClient = OFFalse;
+  OFBool enforceECDSALength = OFFalse;
+  OFBool enforceHashLength = OFFalse;
+  OFBool refuseDSAcert = OFFalse;
+  OFString certName = "external";
+
+  switch (profile)
+  {
+    case TSP_Profile_BCP_195_RFC_8996_Modified:
+      enforceRSALengthClient = OFTrue; // refuse certificate if we are a client and the RSA key is shorter than 2048 bits
+      enforceECDSALength = OFTrue; // refuse certificate if the ECDSA key is shorter than 256 bits
+      enforceHashLength = OFTrue; // refuse certificate if hash is not SHA-256 or better
+      /* fallthrough */
+    case TSP_Profile_BCP_195_RFC_8996:
+      enforceRSALengthServer = OFTrue; // refuse certificate if we are a server and the RSA key is shorter than 2048 bits
+      refuseDSAcert = OFTrue; // refuse DSA certificates because they prevent the use of TLS 1.3
+      break;
+    default:
+      break;
+  }
+
+  // reset certificate type flag
+  certificateTypeIsDSA = OFFalse;
+
+  EVP_PKEY *pubkey = X509_get_pubkey(certificate); // creates a copy of the public key
+  if (pubkey)
+  {
+    certificateType = EVP_PKEY_base_id(pubkey);
+    if (certificateType == EVP_PKEY_RSA)
+    {
+      rsabits = EVP_PKEY_bits(pubkey); // RSA public key size, in bits
+    }
+    if (certificateType == EVP_PKEY_EC)
+    {
+      ecdsabits = EVP_PKEY_bits(pubkey); // ECDSA public key size, in bits
+    }
+    EVP_PKEY_free(pubkey);
+  }
+
+  if ((rsabits > 0) && (rsabits < 2048))
+  {
+    if (enforceRSALengthServer && (role != NET_REQUESTOR))
+    {
+      DCMTLS_FATAL("Key length of RSA public key too short: RFC 9325 requires at least 2048 bits for server RSA keys, but the key in certificate '"
+        << certName << "' is only " << rsabits << " bits.");
+      return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+    }
+    if (enforceRSALengthClient)
+    {
+      DCMTLS_FATAL("Key length of RSA public key too short: TLS profile requires at least 2048 bits for RSA keys, but the key in certificate '"
+        << certName << "' is only " << rsabits << " bits.");
+      return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+    }
+    DCMTLS_WARN("Key length of RSA public key too short: RFC 9325 recommends at least 2048 bits for RSA keys, but the key in certificate '"
+      << certName << "' is only " << rsabits << " bits.");
+  }
+
+  if ((ecdsabits > 0) && (ecdsabits < 256))
+  {
+    if (enforceECDSALength)
+    {
+      DCMTLS_FATAL("Key length of ECDSA public key too short: TLS profile requires at least 256 bits for ECDSA keys, but the key in certificate '"
+        << certName << "' is only " << ecdsabits << " bits.");
+      return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+    }
+    if (ecdsabits < 224)
+    {
+      DCMTLS_WARN("Key length of ECDSA public key too short: RFC 9325 recommends at least 224 bits for ECDSA keys, but the key in certificate '"
+        << certName << "' is only " << ecdsabits << " bits.");
+    }
+  }
+
+  if (certificateType == EVP_PKEY_DSA)
+  {
+    if (refuseDSAcert)
+    {
+      DCMTLS_FATAL("DSA certificate '" << certName << "' not permitted in the selected TLS profile because it prevents the use of TLS 1.3.");
+      return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+    }
+    else
+    {
+      DCMTLS_WARN("Use of DSA certificate not recommended because it prevents the use of TLS 1.3, which does not support this certificate type.");
+      certificateTypeIsDSA = OFTrue;
+    }
+  }
+
+  // check if the hash key used in the peer certificate is on our "blacklist" of weak hash key algorithms
+  const char *hash = checkHashKeyIsTooInSecure(certificate);
+  if (hash)
+  {
+    DCMTLS_ERROR("Weak certificate hash key: certificate file '" << certName << "' uses '" << hash << "'.");
+    return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+  }
+
+  // check if the hash key used in the peer certificate is on our "whitelist" of strong hash key algorithms
+  hash = checkHashKeyIsSecure(certificate);
+  if (hash)
+  {
+    if (enforceHashLength)
+    {
+      DCMTLS_FATAL("Weak certificate hash key: TLS profile requires SHA-256 (or better) for certificates, but certificate '"
+        << certName << "' uses '" << hash << "'.");
+      return DCMTLS_EC_FailedToLoadCertificate(certName.c_str());
+    }
+    else
+    {
+      DCMTLS_WARN("Possibly weak certificate hash key: RFC 9325 recommends the use of SHA-256 (or better) for certificates, but certificate '"
+        << certName << "' uses '" << hash << "'.");
+    }
+  }
+
+  // copy certificate into the SSL context
+  result = SSL_CTX_use_certificate(transportLayerContext, certificate);
+
+  if (result <= 0)
+  {
+    return convertOpenSSLError(ERR_get_error(), OFTrue);
+  }
+  return EC_Normal;
+}
 
 OFCondition DcmTLSTransportLayer::setCertificateFile(const char *fileName, DcmKeyFileFormat fileType, DcmTLSSecurityProfile profile)
 {
@@ -913,6 +1142,21 @@ OFCondition DcmTLSTransportLayer::setCRLverification(DcmTLSCRLVerification crlmo
   return EC_IllegalCall;
 }
 
+OFCondition DcmTLSTransportLayer::addTrustedCertificate(X509 *certificate)
+{
+  if (!transportLayerContext)
+    return EC_IllegalCall;
+
+  if (!certificate)
+    return EC_IllegalCall;
+
+  if (!X509_STORE_add_cert(SSL_CTX_get_cert_store(transportLayerContext), certificate))
+  {
+    return convertOpenSSLError(ERR_get_error(), OFTrue);
+  }
+  return EC_Normal;
+}
+
 OFCondition DcmTLSTransportLayer::addTrustedCertificateFile(const char *fileName, DcmKeyFileFormat fileType)
 {
   if (transportLayerContext)
@@ -927,6 +1171,21 @@ OFCondition DcmTLSTransportLayer::addTrustedCertificateFile(const char *fileName
       return convertOpenSSLError(ERR_get_error(), OFTrue);
     }
   } else return EC_IllegalCall;
+  return EC_Normal;
+}
+
+OFCondition DcmTLSTransportLayer::addCertificateRevocationList(X509_CRL *crl)
+{
+  if (!transportLayerContext)
+    return EC_IllegalCall;
+
+  if (!crl)
+    return EC_IllegalCall;
+
+  if (!X509_STORE_add_crl(SSL_CTX_get_cert_store(transportLayerContext), crl))
+  {
+    return convertOpenSSLError(ERR_get_error(), OFTrue);
+  }
   return EC_Normal;
 }
 
@@ -950,6 +1209,20 @@ OFCondition DcmTLSTransportLayer::addTrustedCertificateDir(const char *pathName,
       return convertOpenSSLError(ERR_get_error(), OFTrue);
     }
   } else return EC_IllegalCall;
+  return EC_Normal;
+}
+
+OFCondition DcmTLSTransportLayer::addTrustedClientCertificate(X509 *certificate)
+{
+  if (!transportLayerContext)
+    return EC_IllegalCall;
+
+  if (!certificate)
+    return EC_IllegalCall;
+
+  if (!SSL_CTX_add_client_CA(transportLayerContext, certificate))
+    return EC_IllegalParameter;
+
   return EC_Normal;
 }
 
@@ -1112,6 +1385,7 @@ OFString DcmTLSTransportLayer::dumpX509Certificate(X509 *peerCertificate)
           certPubKeyType = "DH";
           break;
         default:
+          int pkt_nid = EVP_PKEY_get_id(pubkey);
           if (pkt_nid > 0 && pkt_nid != NID_undef)
           {
             const char *pubkeyalg = OBJ_nid2sn(pkt_nid);
@@ -1312,6 +1586,13 @@ X509 *DcmTLSTransportLayer::loadCertificateFile(const char *fileName, DcmKeyFile
     BIO_free(in);
   }
   return result;
+}
+
+OFCondition DcmTLSTransportLayer::authenticatePeerCertificate([[maybe_unused]] const X509 *certificate,
+  [[maybe_unused]] const X509_STORE_CTX *storeContext)
+{
+    // By default, we consider all certificates to be authenticated.
+    return EC_Normal;
 }
 
 OFCondition DcmTLSTransportLayer::verifyClientCertificate(const char *fileName, DcmKeyFileFormat fileType)

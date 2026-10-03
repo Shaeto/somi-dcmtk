@@ -757,7 +757,7 @@ static int dcmchkMetaHeader(
                 nErrs++;
             }
         }
-        if (!dcmFindNameOfUID(metaHeaderClassUID.c_str())) {
+        if (dcmFindNameOfUID(metaHeaderClassUID).empty()) {
             OFLOG_WARN(dcmpschkLogger, MSGe_wrongAtt << OFendl
                 << "   Unknown SOP Class" << OFendl
                 << "   Affected attribute: " << OFendl

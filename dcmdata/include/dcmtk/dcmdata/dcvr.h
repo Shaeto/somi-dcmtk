@@ -99,6 +99,12 @@ extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnsigned64bitVeryLongVRGen
  */
 extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnknownVRConversion; /* default OFFalse */
 
+/** Global flag to enable/disable the automatic re-conversion of defined
+ *  length UN pixel data elements read in an explicit VR transfer syntax, if the real
+ *  VR is defined in the data dictionary.
+ */
+extern DCMTK_DCMDATA_EXPORT OFGlobal<OFBool> dcmEnableUnknownPixelDataVRConversion; /* default OFFalse */
+
 
 /** Global function that enables the generation of "new" value representations,
  *  i.e. the ones that have been introduced after the first edition of the DICOM
@@ -117,7 +123,7 @@ DCMTK_DCMDATA_EXPORT void dcmDisableGenerationOfNewVRs();
  *  NB: The order of entries has to conform to the order in DcmVRDict (see dcmvr.cc)!
  *      If not an error message is reported and the program aborts (only in DEBUG mode).
  */
-enum DcmEVR
+enum DcmEVR : Uint8
 {
     /// application entity title
     EVR_AE,
@@ -308,7 +314,7 @@ public:
      *  use only are mapped to an unknown VR.  See setVR() for more details.
      *  @param vrName symbolic name of value representation
      */
-    DcmVR(const char* vrName)
+    explicit DcmVR(const char* vrName)
     : vr(EVR_UNKNOWN)
     {
       setVR(vrName);

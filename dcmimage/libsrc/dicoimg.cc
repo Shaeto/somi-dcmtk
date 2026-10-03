@@ -691,6 +691,27 @@ int DiColorImage::writeRawPPM(FILE *stream,
     return 0;
 }
 
+int DiColorImage::writeRawPPM(STD_NAMESPACE ostream& stream,
+                              const unsigned long frame,
+                              const int bits)
+{
+    if (RGBColorModel)
+    {
+        if ((stream.good()) && (bits <= MAX_RAWPPM_BITS))
+        {
+            getOutputData(frame, bits);
+            if ((OutputData != NULL) && (OutputData->getData() != NULL))
+            {
+                stream << "P6\n" << Columns << " " << Rows << "\n" << DicomImageClass::maxval(bits) << "\n";
+                const size_t count = OFstatic_cast(size_t, OutputData->getCount());
+                if (stream.write(OFreinterpret_cast(const char*, OutputData->getData()), OutputData->getItemSize() * count).good())
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 
 int DiColorImage::writeBMP(FILE *stream,
                            const unsigned long frame,

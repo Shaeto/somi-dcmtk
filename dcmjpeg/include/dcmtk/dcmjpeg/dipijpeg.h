@@ -63,7 +63,7 @@ class DCMTK_DCMJPEG_EXPORT DiJPEGPlugin
      *  @return true if successful, false otherwise
      */
     virtual int write(DiImage *image,
-                      FILE *stream,
+                      STD_NAMESPACE ostream& stream,
                       const unsigned long frame = 0) const;
 
     /** set quality value for JPEG compression

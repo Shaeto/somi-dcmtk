@@ -196,7 +196,7 @@ OFCondition DSRReferencedInstanceList::writeXML(STD_NAMESPACE ostream &stream,
             stream << "<value>" << OFendl;
             stream << "<sopclass uid=\"" << item->SOPClassUID << "\">";
             /* retrieve name of SOP class (if known) */
-            stream << dcmFindNameOfUID(item->SOPClassUID.c_str(), "" /* empty value as default */);
+            stream << dcmFindNameOfUID(item->SOPClassUID, "" /* empty value as default */);
             stream << "</sopclass>" << OFendl;
             stream << "<instance uid=\"" << item->InstanceUID << "\"/>" << OFendl;
             if (flags & DSRTypes::XF_codeComponentsAsAttribute)

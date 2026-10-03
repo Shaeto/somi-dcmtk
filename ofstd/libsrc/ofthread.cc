@@ -68,6 +68,10 @@ extern "C" {
 
 #endif /* WITH_THREADS */
 
+#ifdef HAVE_SYS_PRCTL_H
+#include <sys/prctl.h>
+#endif
+
 #include "dcmtk/ofstd/ofthread.h"
 #include "dcmtk/ofstd/ofconsol.h"
 #include "dcmtk/ofstd/ofstring.h"
@@ -95,6 +99,11 @@ unsigned int __stdcall thread_stub(void *arg)
 #else
 void *thread_stub(void *arg)
 {
+#ifdef HAVE_SYS_PRCTL_H
+  if (OFstatic_cast(OFThread *, arg)->getThreadName().length()) {
+    prctl(PR_SET_NAME, OFstatic_cast(OFThread *, arg)->getThreadName().c_str(), 0, 0, 0);
+  }
+#endif
   OFstatic_cast(OFThread *, arg)->run();
   return NULL; // thread terminates
 }
@@ -127,8 +136,11 @@ OFThread::~OFThread()
 #endif
 }
 
-int OFThread::start()
+int OFThread::start(const char *thread_name)
 {
+  if (thread_name)
+    m_strThreadName = thread_name;
+
 #ifdef WINDOWS_INTERFACE
   unsigned int tid = 0;
   theThreadHandle = _beginthreadex(NULL, 0, thread_stub, OFstatic_cast(void *, this), 0, &tid);
@@ -433,6 +445,7 @@ OFSemaphore::OFSemaphore(unsigned int /* numResources */ )
   sem_t *sem = new sem_t;
   if (sem)
   {
+    memset(sem, 0, sizeof( sem_t ));
     if (sem_init(sem, 0, numResources) == -1) delete sem;
     else theSemaphore = sem;
   }
@@ -473,10 +486,10 @@ OFBool OFSemaphore::initialized() const
 #endif
 }
 
-int OFSemaphore::wait()
+int OFSemaphore::wait(int interval)
 {
 #ifdef WINDOWS_INTERFACE
-  if (WaitForSingleObject(OFthread_cast(HANDLE, theSemaphore), INFINITE) == WAIT_OBJECT_0) return 0;
+  if (WaitForSingleObject(OFthread_cast(HANDLE, theSemaphore), interval > 0 ? interval : INFINITE) == WAIT_OBJECT_0) return 0;
   else return OFstatic_cast(int, GetLastError());
 #elif defined(DARWIN_INTERFACE)
   if (theSemaphore)
@@ -487,7 +500,24 @@ int OFSemaphore::wait()
 #elif defined(POSIX_INTERFACE)
   if (theSemaphore)
   {
-    if (sem_wait(OFthread_cast(sem_t *, theSemaphore))) return errno; else return 0;
+    if (interval <= 0) {
+      if (sem_wait(OFthread_cast(sem_t *, theSemaphore))) return errno; else return 0;
+    } else {
+      struct timespec ts;
+      struct timespec abs_ts;
+
+      clock_gettime(CLOCK_REALTIME, &ts);
+
+      abs_ts.tv_sec = ts.tv_sec + (interval / 1000);
+      abs_ts.tv_nsec = ts.tv_nsec + (interval % 1000) * 1000000;
+
+      // Correct for wrap
+      if (abs_ts.tv_nsec > 1000000000) {
+        abs_ts.tv_nsec -= 1000000000;
+        abs_ts.tv_sec += 1;
+      }
+      if (sem_timedwait(OFthread_cast(sem_t *, theSemaphore), &abs_ts)) return errno; else return 0;
+    }
   } else return EINVAL;
 #elif defined(SOLARIS_INTERFACE)
   if (theSemaphore) return sema_wait(OFthread_cast(sema_t *, theSemaphore)); else return EINVAL;
@@ -596,16 +626,22 @@ OFMutex::OFMutex()
   theMutex = OFstatic_cast(void *, critSec);
 #endif
 #elif defined(POSIX_INTERFACE)
+  pthread_mutexattr_t _attr;
+
+  pthread_mutexattr_init(&_attr);
+  pthread_mutexattr_settype(&_attr, PTHREAD_MUTEX_RECURSIVE);
+
   pthread_mutex_t *mtx = new pthread_mutex_t;
   if (mtx)
   {
-    if (pthread_mutex_init(mtx, NULL)) delete mtx;
+    if (pthread_mutex_init(mtx, &_attr)) delete mtx;
     else theMutex = mtx;
   }
 #elif defined(SOLARIS_INTERFACE)
   mutex_t *mtx = new mutex_t;
   if (mtx)
   {
+	#pragma message("TODO: we need recursive mutexes for Solaris!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
     if (mutex_init(mtx, USYNC_THREAD, NULL)) delete mtx;
     else theMutex = mtx;
   }

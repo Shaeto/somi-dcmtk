@@ -150,7 +150,6 @@ void DVSignatureHandler::printSignatureItemPosition(DcmStack& stack, STD_NAMESPA
   DcmObject *elem = NULL;
   DcmSequenceOfItems *sq = NULL;
   unsigned long sqCard=0;
-  const char *tagname = NULL;
   unsigned long m=0;
   char buf[30];
   OFBool printed = OFFalse;
@@ -181,8 +180,8 @@ void DVSignatureHandler::printSignatureItemPosition(DcmStack& stack, STD_NAMESPA
           if (printed) os << ". ";
           sq = (DcmSequenceOfItems *)elem;
           DcmTag currentTag(elem->getTag());
-          tagname = currentTag.getTagName();
-          if (tagname) os << tagname; else
+          OFStringView tagname = currentTag.getTagName();
+          if (!tagname.empty()) os << tagname; else
           {
             OFStandard::snprintf(buf, sizeof(buf), "(%04x,%04x)", elem->getTag().getGroup(), elem->getTag().getElement());
             os << buf;
@@ -234,7 +233,6 @@ void DVSignatureHandler::updateDigitalSignatureInformation(DcmItem& /*dataset*/,
   unsigned long l=0;
   Uint16 macID = 0;
   DcmTagKey tagkey;
-  const char *tagName = NULL;
   OFBool nextline;
 
   const char *htmlEndl     = "</td></tr>\n";
@@ -309,8 +307,8 @@ void DVSignatureHandler::updateDigitalSignatureInformation(DcmItem& /*dataset*/,
             	if (nextline) os << htmlLine2; else nextline=OFTrue;
             	os << tagkey << " ";
             	tag = tagkey;
-            	tagName = tag.getTagName();
-            	if (tagName) os << tagName;
+            	OFStringView tagName = tag.getTagName();
+            	if (!tagName.empty()) os << tagName;
             	os << htmlEndl;
             }
           }

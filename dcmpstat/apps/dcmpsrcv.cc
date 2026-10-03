@@ -250,12 +250,12 @@ static OFBool negotiateAssociation(
           result = OFFalse;
       } else {
 
-        const char *nonStorageSyntaxes[] =
+        OFStringView nonStorageSyntaxes[] =
         {
           UID_VerificationSOPClass,
         };
 
-        const char* transferSyntaxes[] = { NULL, NULL, NULL };
+        OFStringView transferSyntaxes[3];
         int numTransferSyntaxes = 0;
         if (opt_networkImplicitVROnly)
         {
@@ -279,15 +279,15 @@ static OFBool negotiateAssociation(
         /*  accept any of the non-storage syntaxes */
         cond = ASC_acceptContextsWithPreferredTransferSyntaxes(
           (*assoc)->params,
-          (const char**)nonStorageSyntaxes, DIM_OF(nonStorageSyntaxes),
-          (const char**)transferSyntaxes, numTransferSyntaxes);
+          nonStorageSyntaxes, DIM_OF(nonStorageSyntaxes),
+          transferSyntaxes, numTransferSyntaxes);
         errorCond(cond, "Cannot accept presentation contexts:");
 
         /*  accept any of the storage syntaxes */
         cond = ASC_acceptContextsWithPreferredTransferSyntaxes(
           (*assoc)->params,
           dcmAllStorageSOPClassUIDs, numberOfDcmAllStorageSOPClassUIDs,
-          (const char**)transferSyntaxes, numTransferSyntaxes);
+          transferSyntaxes, numTransferSyntaxes);
         errorCond(cond, "Cannot accept presentation contexts:");
       }
 
@@ -569,10 +569,10 @@ static OFCondition storeSCP(
         if (context.status == STATUS_Success) operationStatus = DVPSIPCMessage::statusOK;
         else operationStatus = DVPSIPCMessage::statusWarning;
       }
-      const char *sopClassName = dcmFindNameOfUID(request->AffectedSOPClassUID);
-      const char *successName = "failed";
+      OFStringView sopClassName = dcmFindNameOfUID(request->AffectedSOPClassUID);
+      OFStringView successName = "failed";
       if (operationStatus == DVPSIPCMessage::statusOK) successName = "successful";
-      if (sopClassName==NULL) sopClassName = request->AffectedSOPClassUID;
+      if (sopClassName.empty()) sopClassName = request->AffectedSOPClassUID;
 
       out << "DICOM C-STORE receipt " << successName << ": " << OFendl
           << "\tSOP class UID          : " << sopClassName << OFendl

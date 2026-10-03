@@ -19,7 +19,6 @@
  *
  */
 
-
 #include "dcmtk/config/osconfig.h"
 
 #include "dcmtk/ofstd/oftime.h"

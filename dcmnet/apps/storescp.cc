@@ -97,7 +97,7 @@ static void executeCommand( const OFString &cmd );
 static void cleanChildren(pid_t pid, OFBool synch);
 static OFCondition acceptUnknownContextsWithPreferredTransferSyntaxes(
          T_ASC_Parameters * params,
-         const char* transferSyntaxes[],
+         OFStringView transferSyntaxes[],
          int transferSyntaxCount,
          T_ASC_SC_ROLE acceptedRole = ASC_SC_ROLE_DEFAULT);
 
@@ -1109,15 +1109,12 @@ static OFCondition acceptAssociation(T_ASC_Network *net, DcmAssociationConfigura
   PRIVATE_STORESCP_VARIABLES
 #endif
 
-  const char* knownAbstractSyntaxes[] =
+  OFStringView knownAbstractSyntaxes[] =
   {
     UID_VerificationSOPClass
   };
 
-  const char* transferSyntaxes[] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 10
-                                     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 20
-                                     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   // 30
-                                     NULL, NULL, NULL, NULL, NULL, NULL };                         // +6
+  OFStringView transferSyntaxes[36];
   int numTransferSyntaxes = 0;
 
   // try to receive an association. Here we either want to use blocking or
@@ -1274,6 +1271,30 @@ static OFCondition acceptAssociation(T_ASC_Network *net, DcmAssociationConfigura
     case EXS_JPEG2000:
       /* we prefer JPEG2000 Lossy */
       transferSyntaxes[0] = UID_JPEG2000TransferSyntax;
+      transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+      transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+      transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+      numTransferSyntaxes = 4;
+      break;
+    case EXS_HighThroughputJPEG2000LosslessOnly:
+      /* we prefer HTJ2K Lossless */
+      transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionLosslessOnlyTransferSyntax;
+      transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+      transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+      transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+      numTransferSyntaxes = 4;
+      break;
+    case EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly:
+      /* we prefer HTJ2K Lossless compression */
+      transferSyntaxes[0] = UID_HighThroughputJPEG2000RPCLImageCompressionLosslessOnlyTransferSyntax;
+      transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
+      transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
+      transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
+      numTransferSyntaxes = 4;
+      break;
+    case EXS_HighThroughputJPEG2000:
+      /* we prefer HTJ2K */
+      transferSyntaxes[0] = UID_HighThroughputJPEG2000ImageCompressionTransferSyntax;
       transferSyntaxes[1] = UID_LittleEndianExplicitTransferSyntax;
       transferSyntaxes[2] = UID_BigEndianExplicitTransferSyntax;
       transferSyntaxes[3] = UID_LittleEndianImplicitTransferSyntax;
@@ -2773,7 +2794,7 @@ findPresentationContextID(LST_HEAD * head,
  */
 static OFCondition acceptUnknownContextsWithTransferSyntax(
   T_ASC_Parameters * params,
-  const char* transferSyntax,
+  OFNullableStringView transferSyntax,
   T_ASC_SC_ROLE acceptedRole)
 {
   OFCondition cond = EC_Normal;
@@ -2798,7 +2819,7 @@ static OFCondition acceptUnknownContextsWithTransferSyntax(
       /* check the transfer syntax */
       for (k = 0; (k < OFstatic_cast(int, pc.transferSyntaxCount)) && !accepted; k++)
       {
-        if (strcmp(pc.proposedTransferSyntaxes[k], transferSyntax) == 0)
+        if (OFStringView(pc.proposedTransferSyntaxes[k]) == transferSyntax)
         {
           accepted = OFTrue;
         }
@@ -2851,7 +2872,7 @@ static OFCondition acceptUnknownContextsWithTransferSyntax(
  */
 static OFCondition acceptUnknownContextsWithPreferredTransferSyntaxes(
   T_ASC_Parameters * params,
-  const char* transferSyntaxes[], int transferSyntaxCount,
+  OFStringView transferSyntaxes[], int transferSyntaxCount,
   T_ASC_SC_ROLE acceptedRole)
 {
   OFCondition cond = EC_Normal;

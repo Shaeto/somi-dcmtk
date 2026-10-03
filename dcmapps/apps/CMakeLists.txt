@@ -4,5 +4,10 @@ foreach(PROGRAM dcm2img dcmtk)
 endforeach()
 
 # make sure executables are linked to the corresponding libraries
-DCMTK_TARGET_LINK_MODULES(dcm2img dcmjpeg dcmjpls)
+if (WITH_LIBGROK)
+  target_compile_definitions(dcm2img PRIVATE BUILD_DCM2IMG_AS_DCM2KIMG)
+  DCMTK_TARGET_LINK_MODULES(dcm2img dcmjpeg dcmjpls dcmjp2k)
+else()
+  DCMTK_TARGET_LINK_MODULES(dcm2img dcmjpeg dcmjpls)
+endif()
 DCMTK_TARGET_LINK_MODULES(dcmtk ofstd)

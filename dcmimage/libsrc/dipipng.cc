@@ -53,16 +53,32 @@ DiPNGPlugin::~DiPNGPlugin()
 {
 }
 
+static void user_write_data(png_structp png_ptr, png_bytep data, png_size_t length) {
+    std::ostream *to = reinterpret_cast< std::ostream * >(png_get_io_ptr(png_ptr));
+    assert(to);
+    if (!to->write(reinterpret_cast< char * >(data), length)) {
+	png_error(png_ptr, "Error writing.");
+    }
+}
+
+static void user_flush_data(png_structp png_ptr) {
+    std::ostream *to = reinterpret_cast< std::ostream * >(png_get_io_ptr(png_ptr));
+    assert(to);
+    if (!to->flush()) {
+	png_error(png_ptr, "Error flushing.");
+    }
+}
+
 #include DCMTK_DIAGNOSTIC_PUSH
 #include DCMTK_DIAGNOSTIC_IGNORE_VISUAL_STUDIO_OBJECT_DESTRUCTION_WARNING
 
 int DiPNGPlugin::write(
   DiImage *image,
-  FILE *stream,
+  STD_NAMESPACE ostream& stream,
   const unsigned long frame) const
 {
   volatile int result = 0;  // gcc -W requires volatile here because of longjmp
-  if ((image != NULL) && (stream != NULL))
+  if ((image != NULL) && (stream.good()))
   {
     /* create bitmap with 8 or 16 bits per sample */
     const int bit_depth = bitsPerSample;
@@ -125,8 +141,8 @@ int DiPNGPlugin::write(
           break;
       }
 
-      // init png io structure
-      png_init_io( png_ptr, stream );
+      // initialize custom read/write functions to utilize the output stream
+      png_set_write_fn(png_ptr, &stream, user_write_data, user_flush_data);
 
       // set write mode
       png_set_IHDR( png_ptr, info_ptr, width, height, bit_depth, color_type,

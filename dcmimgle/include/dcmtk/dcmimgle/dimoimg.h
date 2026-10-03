@@ -784,6 +784,18 @@ class DCMTK_DCMIMGLE_EXPORT DiMonoImage
                     const unsigned long frame,
                     const int bits);
 
+    /** write pixel data to raw PPM file
+     *
+     ** @param  stream  open C++ output stream
+     *  @param  frame   index of frame used for output
+     *  @param  bits    number of bits used for output of pixel data
+     *
+     ** @return true if successful, false otherwise
+     */
+    int writeRawPPM(STD_NAMESPACE ostream& stream,
+                    const unsigned long frame,
+                    const int bits);
+
     /** write pixel data to BMP file
      *
      ** @param  stream  open C output stream

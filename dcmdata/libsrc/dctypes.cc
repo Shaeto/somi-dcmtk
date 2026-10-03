@@ -43,6 +43,7 @@ const size_t DCMTypes::XF_embedDocumentType     = 1 << 4;
 const size_t DCMTypes::XF_omitDataElementName   = 1 << 5;
 const size_t DCMTypes::XF_convertNonASCII       = 1 << 6;
 const size_t DCMTypes::XF_useNativeModel        = 1 << 7;
+const size_t DCMTypes::XF_smallEncodeBase64	= 1 << 20;
 
 /* character set conversion flags */
 const size_t DCMTypes::CF_transliterate         = 1 << 0;

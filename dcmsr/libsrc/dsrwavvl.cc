@@ -104,8 +104,8 @@ OFCondition DSRWaveformReferenceValue::print(STD_NAMESPACE ostream &stream,
     if (!(flags & DSRTypes::PF_printSOPClassUID))
     {
         /* look up name of known SOP classes */
-        const char *className = dcmFindNameOfUID(SOPClassUID.c_str());
-        if (className != NULL)
+        OFStringView className = dcmFindNameOfUID(SOPClassUID);
+        if (!className.empty())
             sopClassString = className;
     }
     /* and then, print it */
@@ -208,7 +208,7 @@ OFCondition DSRWaveformReferenceValue::renderHTML(STD_NAMESPACE ostream &docStre
     }
     docStream << "\">";
     /* retrieve name of SOP class (if known) */
-    docStream << dcmFindNameOfUID(SOPClassUID.c_str(), "unknown waveform");
+    docStream << dcmFindNameOfUID(SOPClassUID, "unknown waveform");
     docStream << "</a>";
     /* render (optional) channel list */
     if (!isShort(flags))

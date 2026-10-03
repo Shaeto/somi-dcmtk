@@ -175,9 +175,7 @@ OFCondition DcmOther64bitVeryLong::writeJson(STD_NAMESPACE ostream &out,
     /* for an empty value field, we do not need to do anything */
     if (getLengthField() > 0)
     {
-        /* adjust byte order to little endian */
-        Uint8 *byteValues = OFstatic_cast(Uint8 *, getValue(EBO_LittleEndian));
-        result = format.writeBinaryAttribute(out, getTag(), getLengthField(), byteValues);
+        result = format.writeBinaryAttribute(out, *this);
     }
 
     /* write JSON Closer */

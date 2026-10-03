@@ -266,6 +266,47 @@ ASC_initializeNetwork(T_ASC_NetworkRole role,
     return EC_Normal;
 }
 
+// NS-SOMI
+OFCondition
+ASC_initializeNetwork(T_ASC_NetworkRole role,
+                      DcmTransportLayer *layer,
+                      int takeoverOwnership,
+                      DcmTransportConnection *connection,
+                      int timeout,
+                      T_ASC_Network ** network,
+                      unsigned long options)
+{
+    const char *mode;
+
+    DUL_NETWORKKEY * netkey;
+
+    switch (role) {
+    case NET_ACCEPTOR:
+        mode = DUL_AEACCEPTOR;
+        break;
+    case NET_REQUESTOR:
+        mode = DUL_AEREQUESTOR;
+        break;
+    case NET_ACCEPTORREQUESTOR:
+        mode = DUL_AEBOTH;
+        break;
+    default:
+        mode = "unknown";
+        break;
+    }
+
+    OFCondition cond = DUL_InitializeNetwork(mode, layer, takeoverOwnership, connection, timeout, DUL_ORDERBIGENDIAN | options, &netkey);
+    if (cond.bad()) return cond;
+
+    *network = (T_ASC_Network *) malloc(sizeof(T_ASC_Network));
+    if (*network == NULL) return EC_MemoryExhausted;
+    (*network)->role = role;
+    (*network)->acceptorPort = -1;
+    (*network)->network = netkey;
+
+    return EC_Normal;
+}
+
 OFCondition
 ASC_dropNetwork(T_ASC_Network ** network)
 {
@@ -653,8 +694,8 @@ OFCondition
 ASC_addPresentationContext(
     T_ASC_Parameters * params,
     T_ASC_PresentationContextID presentationContextID,
-    const char* abstractSyntax,
-    const char* transferSyntaxList[],
+    OFNullableStringView abstractSyntax,
+    OFStringView transferSyntaxList[],
     int transferSyntaxListCount,
     T_ASC_SC_ROLE proposedRole)
 {
@@ -853,7 +894,7 @@ OFCondition
 ASC_acceptPresentationContext(
     T_ASC_Parameters * params,
     T_ASC_PresentationContextID presentationContextID,
-    const char* transferSyntax,
+    OFNullableStringView transferSyntax,
     T_ASC_SC_ROLE acceptedRole,
     const OFBool alwaysAcceptDefaultRole)
 {
@@ -919,7 +960,7 @@ ASC_acceptPresentationContext(
             proposedContext->proposedSCRole, ascRole2dulRole(acceptedRole),
             presentationContextID, ASC_P_ACCEPTANCE,
             proposedContext->abstractSyntax,
-            (char*)transferSyntax, NULL);
+            transferSyntax, NULL);
         if (cond.bad()) return cond;
 
         lst = params->DULparams.acceptedPresentationContext;
@@ -1051,7 +1092,7 @@ ASC_findAcceptedPresentationContext(
 T_ASC_PresentationContextID
 ASC_findAcceptedPresentationContextID(
     T_ASC_Association *assoc,
-    const char* abstractSyntax)
+    OFNullableStringView abstractSyntax)
 {
     DUL_PRESENTATIONCONTEXT *pc;
     LST_HEAD **l;
@@ -1065,7 +1106,7 @@ ASC_findAcceptedPresentationContextID(
     (void)LST_Position(l, (LST_NODE*)pc);
     while (pc && !found)
     {
-        found = ( (strcmp(pc->abstractSyntax, abstractSyntax) == 0) && (pc->result == ASC_P_ACCEPTANCE) );
+        found = ( (OFNullableStringView(pc->abstractSyntax) == abstractSyntax) && (pc->result == ASC_P_ACCEPTANCE) );
         if (!found) pc = (DUL_PRESENTATIONCONTEXT*) LST_Next(l);
     }
     if (found) return pc->presentationContextID;
@@ -1077,14 +1118,14 @@ ASC_findAcceptedPresentationContextID(
 T_ASC_PresentationContextID
 ASC_findAcceptedPresentationContextID(
     T_ASC_Association *assoc,
-    const char* abstractSyntax,
-    const char * transferSyntax)
+    OFNullableStringView abstractSyntax,
+    OFNullableStringView transferSyntax)
 {
     DUL_PRESENTATIONCONTEXT *pc;
     LST_HEAD **l;
     OFBool found = OFFalse;
 
-    if ( (transferSyntax == NULL) || (abstractSyntax == NULL) )
+    if ( (transferSyntax.empty()) || (abstractSyntax.empty()) )
       return 0;
     if (assoc->params->DULparams.acceptedPresentationContext == NULL)
       return 0;
@@ -1097,7 +1138,7 @@ ASC_findAcceptedPresentationContextID(
     (void)LST_Position(l, (LST_NODE*)pc);
     while (pc && !found)
     {
-        found = (strcmp(pc->abstractSyntax, abstractSyntax) == 0) && (pc->result == ASC_P_ACCEPTANCE) && (strcmp(pc->acceptedTransferSyntax, transferSyntax) == 0);
+        found = ((OFNullableStringView(pc->abstractSyntax) == abstractSyntax) && (pc->result == ASC_P_ACCEPTANCE) && (OFNullableStringView(pc->acceptedTransferSyntax) == transferSyntax));
         if (!found) pc = (DUL_PRESENTATIONCONTEXT*) LST_Next(l);
     }
     if (found) return pc->presentationContextID;
@@ -1108,7 +1149,7 @@ ASC_findAcceptedPresentationContextID(
     (void)LST_Position(l, (LST_NODE*)pc);
     while (pc && !found)
     {
-        found =  (strcmp(pc->abstractSyntax, abstractSyntax) == 0)
+        found = (OFStringView(pc->abstractSyntax) == abstractSyntax)
           && (pc->result == ASC_P_ACCEPTANCE)
           && ((strcmp(pc->acceptedTransferSyntax, UID_LittleEndianExplicitTransferSyntax) == 0)
            || (strcmp(pc->acceptedTransferSyntax, UID_BigEndianExplicitTransferSyntax) == 0));
@@ -1122,7 +1163,7 @@ ASC_findAcceptedPresentationContextID(
     (void)LST_Position(l, (LST_NODE*)pc);
     while (pc && !found)
     {
-        found = (strcmp(pc->abstractSyntax, abstractSyntax) == 0)
+        found = (OFStringView(pc->abstractSyntax) == abstractSyntax)
                 && (pc->result == ASC_P_ACCEPTANCE)
                 && (strcmp(pc->acceptedTransferSyntax, UID_LittleEndianImplicitTransferSyntax) == 0);
         if (!found) pc = (DUL_PRESENTATIONCONTEXT*) LST_Next(l);
@@ -1139,8 +1180,8 @@ ASC_findAcceptedPresentationContextID(
 OFCondition
 ASC_acceptContextsWithTransferSyntax(
     T_ASC_Parameters * params,
-    const char* transferSyntax,
-    int abstractSyntaxCount, const char* abstractSyntaxes[],
+    OFNullableStringView transferSyntax,
+    int abstractSyntaxCount, OFStringView abstractSyntaxes[],
     T_ASC_SC_ROLE acceptedRole)
 {
     OFCondition cond = EC_Normal;
@@ -1163,11 +1204,11 @@ ASC_acceptContextsWithTransferSyntax(
         abstractOK = OFFalse;
         accepted = OFFalse;
         for (j = 0; j < abstractSyntaxCount && !accepted; j++) {
-            if (strcmp(pc.abstractSyntax, abstractSyntaxes[j]) == 0) {
+            if (OFStringView(pc.abstractSyntax) == abstractSyntaxes[j]) {
                 abstractOK = OFTrue;
                 /* check the transfer syntax */
                 for (k = 0; (k < (int)pc.transferSyntaxCount) && !accepted; k++) {
-                    if (strcmp(pc.proposedTransferSyntaxes[k], transferSyntax) == 0) {
+                    if (OFStringView(pc.proposedTransferSyntaxes[k]) == transferSyntax) {
                         accepted = OFTrue;
                     }
                 }
@@ -1220,8 +1261,8 @@ ASC_acceptContextsWithTransferSyntax(
 OFCondition
 ASC_acceptContextsWithPreferredTransferSyntaxes(
     T_ASC_Parameters * params,
-    const char* abstractSyntaxes[], int abstractSyntaxCount,
-    const char* transferSyntaxes[], int transferSyntaxCount,
+    OFStringView abstractSyntaxes[], int abstractSyntaxCount,
+    OFStringView transferSyntaxes[], int transferSyntaxCount,
     T_ASC_SC_ROLE acceptedRole)
 {
     int i;
@@ -1456,8 +1497,8 @@ ASC_dumpPresentationContext(T_ASC_PresentationContext * p)
         outstream << "(--Invalid Result/Reason--)" << OFendl;
     }
 
-    const char* l_as = dcmFindNameOfUID(p->abstractSyntax);
-    if (l_as) {
+    OFStringView l_as = dcmFindNameOfUID(p->abstractSyntax);
+    if (!l_as.empty()) {
         outstream << "    Abstract Syntax: =" << l_as  << OFendl;
     } else {
         outstream << "    Abstract Syntax: " <<  p->abstractSyntax << OFendl;
@@ -1472,8 +1513,8 @@ ASC_dumpPresentationContext(T_ASC_PresentationContext * p)
     }
 
     if (p->resultReason == ASC_P_ACCEPTANCE) {
-        const char* ts = dcmFindNameOfUID(p->acceptedTransferSyntax);
-        if (ts) {
+        OFStringView ts = dcmFindNameOfUID(p->acceptedTransferSyntax);
+        if (!ts.empty()) {
             outstream << "    Accepted Transfer Syntax: =" << ts << OFendl;
         } else {
             outstream << "    Accepted Transfer Syntax: "
@@ -1484,8 +1525,8 @@ ASC_dumpPresentationContext(T_ASC_PresentationContext * p)
     if (p->resultReason == ASC_P_NOTYETNEGOTIATED) {
         outstream << "    Proposed Transfer Syntax(es):" << OFendl;
         for (i = 0; i < (int)p->transferSyntaxCount; i++) {
-            const char* ts = dcmFindNameOfUID(p->proposedTransferSyntaxes[i]);
-            if (ts) {
+            OFStringView ts = dcmFindNameOfUID(p->proposedTransferSyntaxes[i]);
+            if (!ts.empty()) {
                 outstream << "      =" << ts << OFendl;
             } else {
                 outstream << "      " << p->proposedTransferSyntaxes[i] << OFendl;

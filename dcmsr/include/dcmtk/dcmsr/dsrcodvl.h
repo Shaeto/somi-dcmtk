@@ -671,7 +671,7 @@ class DCMTK_DCMSR_EXPORT DSRCodedEntryValue
      ** @return status, EC_Normal if successful, an error code otherwise
      */
     OFCondition readItem(DcmItem &dataset,
-                         const char *moduleName,
+                         OFStringView moduleName,
                          const size_t flags);
 
     /** write code to dataset.
