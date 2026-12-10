@@ -17,9 +17,9 @@ dcm2xml [options] dcmfile-in [xmlfile-out]
 The \b dcm2xml utility converts the contents of a DICOM file (file format or
 raw data set) to XML (Extensible Markup Language).  There are two output
 formats.  The first one is specific to DCMTK with its DTD (Document Type
-Definition) described in the file <em>dcm2xml.dtd</em>.  The second one refers
-to the "Native DICOM Model" which is specified for the DICOM Application
-Hosting service found in DICOM part 19.
+Definition) described in the file \fileref{file_dcm2xml_dtd,dcm2xml.dtd}.
+The second one refers to the "Native DICOM Model" which is specified for the
+DICOM Application Hosting service found in DICOM part 19.
 
 If \b dcm2xml reads a raw data set (DICOM data without a file format
 meta-header) it will attempt to guess the transfer syntax by examining the
@@ -248,7 +248,7 @@ might be printed to the output.  Please note that in this context element values
 with a VR of OD, OF, OL and OV are not regarded as "binary data".
 
 Multiple values (i.e. where the DICOM value multiplicity is greater than 1)
-are separated by a backslash "\" (except for Base64 encoded data).  The "len"
+are separated by a backslash (\\), except for Base64 encoded data.  The "len"
 attribute indicates the number of bytes for the particular value field as
 stored in the DICOM data set, i.e. it might deviate from the XML encoded value
 length e.g. because of non-significant padding that has been removed.  If this
@@ -348,7 +348,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcm2xml_command_line COMMAND LINE
 
@@ -400,11 +401,12 @@ replace any built-in tables.
 
 \section dcm2xml_files FILES
 
-<em>\<datadir\>/dcm2xml.dtd</em> - Document Type Definition (DTD) file
+<em>\<datadir\>/</em>\fileref{file_dcm2xml_dtd,dcm2xml.dtd} - Document Type
+Definition (DTD) file
 
 \section dcm2xml_see_also SEE ALSO
 
-<b>xml2dcm</b>(1), <b>dcmconv</b>(1)
+\ref xml2dcm "xml2dcm"(1), \ref dcmconv "dcmconv"(1)
 
 \section dcm2xml_copyright COPYRIGHT
 

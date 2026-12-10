@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2024, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -40,7 +40,7 @@ struct T_DIMSE_C_FindRSP;
 // include this file in doxygen documentation
 
 /** @file dfindscu.h
- *  @brief Service Class User (SCU) for C-FIND.
+ *  @brief Service Class User (SCU) for C-FIND
  */
 
 
@@ -53,7 +53,8 @@ enum DcmFindSCUExtractMode
   /// extract each C-FIND-RSP dataset to a DICOM file.
   FEM_dicomFile,
   /// extract each C-FIND-RSP dataset to an XML file.
-  /// See "dcm2xml.dtd" for XML format (starts with top-level element "data-set").
+  /// See \ref file_dcm2xml_dtd "dcm2xml.dtd" for XML format (starts with top-level
+  /// element "data-set").
   /// The DICOM specific character set is mapped to an appropriate XML encoding
   /// (if possible), i.e. no character set conversion takes place.
   FEM_xmlFile,
@@ -194,10 +195,11 @@ private:
 };
 
 
-/** This class implements a complete DICOM C-FIND SCU, including association set-up, execution of the
+/** Class implementing a complete DICOM C-FIND SCU. It covers association set-up, execution of the
  *  C-FIND transaction including processing of results, and closing of the association. By default,
  *  incoming C-FIND-RSP messages will be displayed on console and, optionally, the attached dataset
- *  is stored in files. By providing a user-defined callback, other types of processing are possible.
+ *  is stored in files.
+ *  By providing a user-defined callback, other types of processing are possible.
  */
 class DCMTK_DCMNET_EXPORT DcmFindSCU
 {
@@ -320,8 +322,9 @@ public:
   static OFBool writeToFile(const char* ofname, DcmDataset *dataset);
 
   /** static helper function that writes the content of the given dataset into
-   *  an XML file (see "dcm2xml.dtd", starts with top-level element "data-set").
-   *  This method also tries to determine the character encoding of the dataset.
+   *  an XML file (see \ref file_dcm2xml_dtd "dcm2xml.dtd", starts with top-level
+   *  element "data-set").  This method also tries to determine the character
+   *  encoding of the dataset.
    *  @param ofname filename to write.
    *  @param dataset dataset to store in file.
    *  @return EC_Normal if successful, an error code otherwise.

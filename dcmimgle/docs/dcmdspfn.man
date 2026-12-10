@@ -159,7 +159,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmdspfn_command_line COMMAND LINE
 
@@ -185,17 +186,21 @@ longish and confusing command lines (an example is provided in file
 
 \section dcmdspfn_files FILES
 
-<em>\<datadir\>/camera.lut</em> - sample characteristics file of a camera
-\n<em>\<datadir\>/monitor.lut</em> - sample characteristics file of a monitor
-\n<em>\<datadir\>/printer.lut</em> - sample characteristics file of a printer
-\n<em>\<datadir\>/scanner.lut</em> - sample characteristics file of a scanner
+<em>\<datadir\>/</em>\fileref{file_camera_lut,camera.lut} - sample
+characteristics file of a camera
+\n<em>\<datadir\>/</em>\fileref{file_monitor_lut,monitor.lut} - sample
+characteristics file of a monitor
+\n<em>\<datadir\>/</em>\fileref{file_printer_lut,printer.lut} - sample
+characteristics file of a printer
+\n<em>\<datadir\>/</em>\fileref{file_scanner_lut,scanner.lut} - sample
+characteristics file of a scanner
 
 \section dcmdspfn_see_also SEE ALSO
 
-<b>dconvlum</b>(1), <b>dcod2lum</b>(1)
+\ref dconvlum "dconvlum"(1), \ref dcod2lum "dcod2lum"(1)
 
 \section dcmdspfn_copyright COPYRIGHT
 
-Copyright (C) 1999-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 1999-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

@@ -25,6 +25,7 @@ DCMTK_ADD_LIBRARY(dcmdata
   dcistrma.cc
   dcistrmb.cc
   dcistrmf.cc
+  dcistrmh.cc
   dcistrms.cc
   dcistrmz.cc
   dcitem.cc
@@ -56,6 +57,7 @@ DCMTK_ADD_LIBRARY(dcmdata
   dcswap.cc
   dctag.cc
   dctagkey.cc
+  dctagnam.cc
   dctypes.cc
   dcuid.cc
   dcvr.cc

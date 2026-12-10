@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1993-2022, OFFIS e.V.
+ *  Copyright (C) 1993-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -35,6 +35,12 @@ struct DB_SmallDcmElmt;
 struct IdxRecord;
 struct DB_ElementList;
 class DcmQueryRetrieveConfig;
+
+// include this file in doxygen documentation
+
+/** @file dcmqrdbi.h
+ *  @brief definitions for class DcmQueryRetrieveIndexDatabaseHandle
+ */
 
 /* ENSURE THAT DBVERSION IS INCREMENTED WHENEVER ONE OF THE INDEX FILE STRUCTS IS MODIFIED */
 
@@ -92,7 +98,7 @@ enum DVIFhierarchyStatus
 #define DB_UpperMaxBytesPerStudy        0x40000000L
 
 
-/** This class maintains database handles based on the classical "index.dat" file.
+/** Class maintaining database handles based on the classical "index.dat" file.
  *  A database handle maintains a connection to a database and encapsulates database support for
  *  store, find and move/get operations.
  */
@@ -292,7 +298,7 @@ public:
    */
   OFCondition DB_unlock();
 
-  /** Get next Index record that is in use (i.e. references a non-empty a filename)
+  /** Get next Index record that is in use (i.e.\ references a non-empty a filename)
    *  @param idx pointer to index number, updated upon successful return
    *  @param idxRec pointer to index record structure
    *  @return EC_Normal upon success, an error code otherwise
@@ -440,7 +446,7 @@ public:
 
   /** this method creates a new database handle instance on the heap and returns
    *  a pointer to it, along with a result that indicates if the instance was
-   *  successfully initialized, i.e. connected to the database
+   *  successfully initialized, i.e.\ connected to the database
    *  @param callingAETitle calling aetitle
    *  @param calledAETitle called aetitle
    *  @param result result returned in this variable

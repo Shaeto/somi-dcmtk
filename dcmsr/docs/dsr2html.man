@@ -325,7 +325,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dsr2html_command_line COMMAND LINE
 
@@ -377,15 +378,17 @@ replace any built-in tables.
 
 \section dsr2html_files FILES
 
-<em>\<datadir\>/report.css</em> - Sample Cascading Stylesheet file for HTML
-\n<em>\<datadir\>/reportx.css</em> - Sample Cascading Stylesheet file for XHTML
+<em>\<datadir\>/</em>\fileref{file_report_css,report.css} - Sample Cascading
+Stylesheet file for HTML
+\n<em>\<datadir\>/</em>\fileref{file_reportx_css,reportx.css} - Sample Cascading
+Stylesheet file for XHTML
 
 \section dsr2html_see_also SEE ALSO
 
-<b>dcmconv</b>(1)
+\ref dcmconv "dcmconv"(1)
 
 \section dsr2html_copyright COPYRIGHT
 
-Copyright (C) 2000-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 2000-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

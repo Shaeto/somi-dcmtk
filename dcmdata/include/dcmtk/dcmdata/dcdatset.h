@@ -28,11 +28,19 @@
 #include "dcmtk/dcmdata/dcitem.h"
 
 
+// include this file in doxygen documentation
+
+/** @file dcdatset.h
+ *  @brief definitions for class DcmDataset
+ */
+
+
 // forward declarations
 class DcmJsonFormat;
 class DcmInputStream;
 class DcmOutputStream;
 class DcmRepresentationParameter;
+class DcmFileHandle;
 
 
 /** a class handling the DICOM dataset format (files without meta header)
@@ -94,7 +102,7 @@ class DCMTK_DCMDATA_EXPORT DcmDataset
      */
     virtual OFCondition clear();
 
-    /** remove all elements with an invalid group number, i.e. 0x0000 to 0x0003,
+    /** remove all elements with an invalid group number, i.e.\ 0x0000 to 0x0003,
      *  0x0005, 0x0007 and 0xFFFF in case of a data set.  For sequence items, also
      *  group 0x0006 is disallowed.  For command sets, only group 0x0000 is allowed,
      *  i.e. the elements from all other groups are removed.
@@ -320,6 +328,52 @@ class DCMTK_DCMDATA_EXPORT DcmDataset
                                  const Uint32 maxReadLength = DCM_MaxReadLength,
                                  const DcmTagKey &stopParsingAtElement = DCM_UndefinedTagKey);
 
+    /** load object from a DICOM file using a file handle.
+     *  This method only supports DICOM objects stored as a dataset, i.e. without meta header.
+     *  Use DcmFileFormat::loadFile() to load files with meta header.
+     *  @param fileHandle reference counted handle to an open file to be loaded.
+     *    whenever elements in the file are skipped, a reference to the same single
+     *    handle will be stored instead of the filename. It is the responsibility of
+     *    the caller to keep the file open as long as this object is in use.
+     *  @param readXfer transfer syntax used to read the data (auto detection if EXS_Unknown).
+     *    Please note that the given transfer syntax is not used for DICOM files, as the meta
+     *    header already specifies the transfer syntax of the dataset (unless it is ignored).
+     *  @param groupLength flag, specifying how to handle the group length tags
+     *  @param maxReadLength maximum number of bytes to be read for an element value.
+     *    Element values with a larger size are not loaded until their value is retrieved
+     *    (with getXXX()) or loadAllDataIntoMemory() is called.
+     *  @return status, EC_Normal if successful, an error code otherwise
+     */
+    virtual OFCondition loadFile(DcmFileHandle &fileHandle,
+                                 const E_TransferSyntax readXfer = EXS_Unknown,
+                                 const E_GrpLenEncoding groupLength = EGL_noChange,
+                                 const Uint32 maxReadLength = DCM_MaxReadLength);
+
+    /** load object from a DICOM file, up to the attribute tag stopParsingAtElement,
+     *  using a file handle.
+     *  This method only supports DICOM objects stored as a dataset, i.e. without meta header.
+     *  Use DcmFileFormat::loadFile() to load files with meta header.
+     *  @param fileHandle reference counted handle to an open file to be loaded.
+     *    whenever elements in the file are skipped, a reference to the same single
+     *    handle will be stored instead of the filename. It is the responsibility of
+     *    the caller to keep the file open as long as this object is in use.
+     *  @param readXfer transfer syntax used to read the data (auto detection if EXS_Unknown).
+     *    Please note that the given transfer syntax is not used for DICOM files, as the meta
+     *    header already specifies the transfer syntax of the dataset (unless it is ignored).
+     *  @param groupLength flag, specifying how to handle the group length tags
+     *  @param maxReadLength maximum number of bytes to be read for an element value.
+     *    Element values with a larger size are not loaded until their value is retrieved
+     *    (with getXXX()) or loadAllDataIntoMemory() is called.
+     *  @param stopParsingAtElement parsing of the input stream is stopped when
+     *                       this tag key or any higher tag is encountered.
+     *  @return status, EC_Normal if successful, an error code otherwise
+     */
+    virtual OFCondition loadFileUntilTag(DcmFileHandle &fileHandle,
+                                 const E_TransferSyntax readXfer = EXS_Unknown,
+                                 const E_GrpLenEncoding groupLength = EGL_noChange,
+                                 const Uint32 maxReadLength = DCM_MaxReadLength,
+                                 const DcmTagKey &stopParsingAtElement = DCM_UndefinedTagKey);
+
     /** save object to a DICOM file.
      *  This method only supports DICOM objects stored as a dataset, i.e. without meta header.
      *  Use DcmFileFormat::saveFile() to save files with meta header.
@@ -385,7 +439,7 @@ class DCMTK_DCMDATA_EXPORT DcmDataset
     /** mode specifying whether the SpecificCharacterSet (0008,0005) element should be
      *  checked by convertCharacterSet() or not, i.e.\ whether this element might be
      *  present on this dataset-level.
-     *  @return always returns OFTrue, i.e.\ SpecificCharacterSet should be checked
+     *  @return always returns OFTrue, i.e. SpecificCharacterSet should be checked
      */
     virtual OFBool checkForSpecificCharacterSet() const { return OFTrue; }
 

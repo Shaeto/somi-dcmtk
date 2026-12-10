@@ -557,6 +557,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::DB_IdxRemove(int idx)
     OFCondition cond = EC_Normal;
 
     DB_lseek (handle_ -> pidx, OFstatic_cast(long, DBHEADERSIZE + SIZEOF_STUDYDESC + OFstatic_cast(long, idx) * SIZEOF_IDXRECORD), SEEK_SET) ;
+    /* clear the whole record, so that no uninitialized memory is written to the index file */
+    memset(OFstatic_cast(void *, &rec), 0, sizeof(rec));
     DB_IdxInitRecord (&rec, 0) ;
 
     rec. filename [0] = '\0' ;
@@ -632,6 +634,19 @@ static OFCondition DB_FreeElementList (DB_ElementList *lst)
     }
     delete lst;
     return (cond);
+}
+
+/*******************
+ *    Free a counter list
+ */
+
+static void DB_FreeCounterList (DB_CounterList *lst)
+{
+    while (lst != NULL) {
+        DB_CounterList *curlst = lst;
+        lst = lst->next;
+        free (curlst);
+    }
 }
 
 /*******************
@@ -1362,6 +1377,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startFindRequest(
     if (handle_->findRequestConverter && handle_->findRequestConverter.getSourceCharacterSet() != handle_->findRequestCharacterSet)
         handle_->findRequestConverter.clear();
 
+    /* free what a previous request might have left behind */
+    DB_FreeElementList (handle_->findRequestList) ;
     handle_->findRequestList = NULL ;
 
     int elemCount = OFstatic_cast(int, findRequestIdentifiers->card());
@@ -1375,6 +1392,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startFindRequest(
             if (elem.ValueLength == 0) {
                 elem.PValueField = NULL ;
             } else if ((elem.PValueField = OFstatic_cast(char*, malloc(OFstatic_cast(size_t, elem.ValueLength+1)))) == NULL) {
+                DB_FreeElementList (handle_->findRequestList) ;
+                handle_->findRequestList = NULL ;
                 status->setStatus(STATUS_FIND_Refused_OutOfResources);
                 return (QR_EC_IndexDatabaseError) ;
             } else {
@@ -1417,6 +1436,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startFindRequest(
                 else {
                     if (elem. PValueField)
                         free (elem. PValueField) ;
+                    DB_FreeElementList (handle_->findRequestList) ;
+                    handle_->findRequestList = NULL ;
 #ifdef DEBUG
                     DCMQRDB_DEBUG("DB_startFindRequest () : Illegal query level (" << level << ")");
 #endif
@@ -1432,6 +1453,10 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startFindRequest(
 
                     plist = new DB_ElementList ;
                     if (plist == NULL) {
+                        if (elem. PValueField)
+                            free (elem. PValueField) ;
+                        DB_FreeElementList (handle_->findRequestList) ;
+                        handle_->findRequestList = NULL ;
                         status->setStatus(STATUS_FIND_Refused_OutOfResources);
                         return (QR_EC_IndexDatabaseError) ;
                     }
@@ -2051,6 +2076,13 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startMoveRequest(
     **** of query identifiers
     ***/
 
+    /* free what a previous request might have left behind */
+    DB_FreeElementList (handle_->findRequestList) ;
+    handle_->findRequestList = NULL ;
+    DB_FreeCounterList (handle_->moveCounterList) ;
+    handle_->moveCounterList = NULL ;
+    handle_->NumberRemainOperations = 0 ;
+
     int elemCount = (int)(moveRequestIdentifiers->card());
     for (int elemIndex=0; elemIndex<elemCount; elemIndex++) {
 
@@ -2062,6 +2094,8 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startMoveRequest(
             if (elem.ValueLength == 0) {
                 elem.PValueField = NULL ;
             } else if ((elem.PValueField = (char*)malloc((size_t)(elem.ValueLength+1))) == NULL) {
+                DB_FreeElementList (handle_->findRequestList) ;
+                handle_->findRequestList = NULL ;
                 status->setStatus(STATUS_MOVE_Failed_UnableToProcess);
                 return (QR_EC_IndexDatabaseError) ;
             } else {
@@ -2103,6 +2137,9 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startMoveRequest(
                                   strlen (IMAGE_LEVEL_STRING)) == 0)
                     handle_->queryLevel = IMAGE_LEVEL ;
                 else {
+                    free (elem. PValueField) ;
+                    DB_FreeElementList (handle_->findRequestList) ;
+                    handle_->findRequestList = NULL ;
 #ifdef DEBUG
                     DCMQRDB_DEBUG("DB_startMoveRequest : STATUS_MOVE_Failed_UnableToProcess");
 #endif
@@ -2119,6 +2156,10 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startMoveRequest(
 
                 plist = new DB_ElementList ;
                 if (plist == NULL) {
+                    if (elem. PValueField)
+                        free (elem. PValueField) ;
+                    DB_FreeElementList (handle_->findRequestList) ;
+                    handle_->findRequestList = NULL ;
                     status->setStatus(STATUS_FIND_Refused_OutOfResources);
                     return (QR_EC_IndexDatabaseError) ;
                 }
@@ -2212,7 +2253,16 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::startMoveRequest(
         if (MatchFound) {
             pidxlist = (DB_CounterList *) malloc (sizeof( DB_CounterList ) ) ;
             if (pidxlist == NULL) {
+                DB_FreeCounterList (handle_->moveCounterList) ;
+                handle_->moveCounterList = NULL ;
+                handle_->NumberRemainOperations = 0 ;
+                handle_->idxCounter = -1 ;
+                DB_FreeElementList (handle_->findRequestList) ;
+                handle_->findRequestList = NULL ;
                 status->setStatus(STATUS_FIND_Refused_OutOfResources);
+
+                DB_unlock();
+
                 return (QR_EC_IndexDatabaseError) ;
             }
 
@@ -2295,6 +2345,9 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::nextMoveResponse(
 #ifdef DEBUG
         DCMQRDB_DEBUG("DB_nextMoveResponse : STATUS_MOVE_Failed_UnableToProcess");
 #endif
+        DB_FreeCounterList (handle_->moveCounterList) ;
+        handle_->moveCounterList = NULL ;
+        handle_->NumberRemainOperations = 0 ;
         status->setStatus(STATUS_MOVE_Failed_UnableToProcess);
 
         DB_unlock();
@@ -2322,13 +2375,9 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::nextMoveResponse(
 
 OFCondition DcmQueryRetrieveIndexDatabaseHandle::cancelMoveRequest (DcmQueryRetrieveDatabaseStatus *status)
 {
-    DB_CounterList *plist ;
-
-    while (handle_->moveCounterList) {
-        plist  = handle_->moveCounterList ;
-        handle_->moveCounterList = handle_->moveCounterList->next ;
-        free (plist) ;
-    }
+    DB_FreeCounterList (handle_->moveCounterList) ;
+    handle_->moveCounterList = NULL ;
+    handle_->NumberRemainOperations = 0 ;
 
     status->setStatus(STATUS_MOVE_Cancel_SubOperationsTerminatedDueToCancelIndication);
 
@@ -2436,8 +2485,12 @@ int DcmQueryRetrieveIndexDatabaseHandle::deleteOldestStudy(StudyDescRecord *pStu
      * use an unpadded counter as their last component.
      */
     if ( 0 == strcmp(idxRec. StudyInstanceUID, pStudyDesc[oldestStudy].StudyInstanceUID) ) {
-        DB_IdxRemove (idx) ;
-        deleteImageFile(idxRec.filename);
+        /* keep the file if its index record cannot be removed */
+        if (DB_IdxRemove (idx).good())
+            deleteImageFile(idxRec.filename);
+        else
+            DCMQRDB_ERROR("deleteOldestStudy: cannot remove index record " << idx
+                << ", keeping file: " << idxRec.filename);
     }
     idx++ ;
     }
@@ -2479,14 +2532,15 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::deleteOldestImages(StudyDescRec
     while ( DB_IdxGetNext(&(handle_ -> idxCounter), &idxRec) == EC_Normal ) {
         /* exact match, see the comment in deleteOldestStudy() */
         if ( 0 == strcmp(idxRec. StudyInstanceUID, StudyUID) ) {
-            StudyArray[nbimages]. idxCounter = handle_ -> idxCounter ;
-            StudyArray[nbimages]. RecordedDate = idxRec. RecordedDate ;
-            StudyArray[nbimages++]. ImageSize = idxRec. ImageSize ;
             if (nbimages == MAX_NUMBER_OF_IMAGES) {
                 // too many images in this study, bail out
                 DCMQRDB_ERROR("maximum number of images per study (" << MAX_NUMBER_OF_IMAGES << ") exceeded");
+                free(StudyArray);
                 return QR_EC_IndexDatabaseError;
             }
+            StudyArray[nbimages]. idxCounter = handle_ -> idxCounter ;
+            StudyArray[nbimages]. RecordedDate = idxRec. RecordedDate ;
+            StudyArray[nbimages++]. ImageSize = idxRec. ImageSize ;
         }
     }
 
@@ -2522,14 +2576,23 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::deleteOldestImages(StudyDescRec
         break;
     }
 
+    // Remove the index record before the file, as deleteOldestStudy() does.
+    // If the record cannot be read, its file name is undefined; if it cannot
+    // be removed, deleting the file would leave a dangling record. In both
+    // cases stop here, which keeps index, files and study descriptor in sync.
     IdxRecord idxRemoveRec ;
-    DB_IdxRead (StudyArray[s]. idxCounter, &idxRemoveRec) ;
+    if ( DB_IdxRead (StudyArray[s]. idxCounter, &idxRemoveRec).bad() ||
+         DB_IdxRemove (StudyArray[s]. idxCounter).bad() ) {
+        DCMQRDB_ERROR("deleteOldestImages: cannot read or remove index record "
+            << StudyArray[s]. idxCounter << ", freed only " << DeletedSize
+            << " of " << RequiredSize << " required bytes");
+        break;
+    }
 #ifdef DEBUG
     DCMQRDB_DEBUG("Removing file : " << idxRemoveRec. filename);
 #endif
     deleteImageFile(idxRemoveRec.filename);
 
-    DB_IdxRemove (StudyArray[s]. idxCounter) ;
     pStudyDesc[StudyNum].NumberofRegistratedImages -= 1 ;
     pStudyDesc[StudyNum].StudySize -= StudyArray[s]. ImageSize ;
     DeletedSize += StudyArray[s++]. ImageSize ;
@@ -2692,17 +2755,21 @@ OFCondition DcmQueryRetrieveIndexDatabaseHandle::removeDuplicateImage(
 #ifdef DEBUG
         DCMQRDB_DEBUG("--- Removing Existing DB Image Record: " << idxRec.filename);
 #endif
-        /* remove the idx record  */
-        DB_IdxRemove (idx);
-        /* only remove the image file if it is different than that
-         * being entered into the database.
-         */
-        if (strcmp(idxRec.filename, newImageFileName) != 0) {
-            deleteImageFile(idxRec.filename);
+        /* remove the idx record, keep file and study info if that fails */
+        if (DB_IdxRemove (idx).bad()) {
+            DCMQRDB_ERROR("removeDuplicateImage: cannot remove index record " << idx
+                << ", keeping file: " << idxRec.filename);
+        } else {
+            /* only remove the image file if it is different than that
+             * being entered into the database.
+             */
+            if (strcmp(idxRec.filename, newImageFileName) != 0) {
+                deleteImageFile(idxRec.filename);
+            }
+            /* update the study info */
+            pStudyDesc[studyIdx].NumberofRegistratedImages--;
+            pStudyDesc[studyIdx].StudySize -= idxRec.ImageSize;
         }
-        /* update the study info */
-        pStudyDesc[studyIdx].NumberofRegistratedImages--;
-        pStudyDesc[studyIdx].StudySize -= idxRec.ImageSize;
     }
     idx++;
     }
@@ -3050,6 +3117,7 @@ void DcmQueryRetrieveIndexDatabaseHandle::printIndexFile (char *storeArea)
 
     handle.DB_unlock();
 
+    free(pStudyDesc);
 }
 
 /************************
@@ -3261,6 +3329,7 @@ DcmQueryRetrieveIndexDatabaseHandle::~DcmQueryRetrieveIndexDatabaseHandle()
       DB_FreeElementList (handle_ -> findRequestList);
       DB_FreeElementList (handle_ -> findResponseList);
       DB_FreeUidList (handle_ -> uidList);
+      DB_FreeCounterList (handle_ -> moveCounterList);
 
       delete handle_;
     }

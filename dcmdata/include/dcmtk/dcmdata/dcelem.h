@@ -35,6 +35,12 @@ class DcmJsonFormat;
 class DcmFileCache;
 class DcmItem;
 
+// include this file in doxygen documentation
+
+/** @file dcelem.h
+ *  @brief definitions for class DcmElement
+ */
+
 /** abstract base class for all DICOM elements
  */
 class DCMTK_DCMDATA_EXPORT DcmElement
@@ -74,7 +80,7 @@ class DCMTK_DCMDATA_EXPORT DcmElement
     DcmElement &operator=(const DcmElement &obj);
 
     /** comparison operator that compares the normalized value of this element
-     *  with a given element of the same type (e.g. an DcmUnsignedShort with a
+     *  with a given element of the same type (e.g.\ an DcmUnsignedShort with a
      *  DcmUnsignedShort). The tag of the element is also considered as the first
      *  component that is compared, followed by the object types (VR, i.e. DCMTK'S EVR).
      *  DcmElement's default implementation does only compare the tag and EVR while
@@ -975,7 +981,7 @@ class DCMTK_DCMDATA_EXPORT DcmElement
      *  attribute is multi-valued, all other values remain untouched.
      *  Only works for fixed-size VRs, not for strings.
      *  @param value new value to be inserted
-     *  @param position position for insert operation. Value: pos <= getVM(), i.e.\ a value
+     *  @param position position for insert operation. Value: pos <= getVM(), i.e. a value
      *    can be appended to the end of the current element or inserted within the existing
      *    value field.
      *  @param num number of bytes for each value in the value field.
@@ -1071,6 +1077,29 @@ class DCMTK_DCMDATA_EXPORT DcmElement
 
   private:
 
+    /** This function reads the data value of an attribute from a stream
+     *  that cannot (yet) deliver all value bytes, e.g.\ a buffered network
+     *  stream that is fed fragment by fragment, a stdin stream, a deflated
+     *  stream or a truncated file. The value is staged in a buffer that
+     *  grows with the data that actually arrives instead of allocating
+     *  the full declared value length in advance, so that a small crafted
+     *  or truncated input cannot trigger a huge allocation. Only when the
+     *  value is complete it is transferred to fValue; until then the
+     *  element behaves as if the value had not been loaded yet.
+     *  Whether and from which value size this mechanism is used is
+     *  controlled by the incremental load threshold of the input stream,
+     *  see DcmInputStream::setIncrementalLoadThreshold().
+     *  @param readStream The stream which contains the information.
+     *  @param minAllocation minimum size of the staging buffer in bytes.
+     *    Values up to this size are thus read into a buffer of their final
+     *    size right away.
+     *  @return status, EC_Normal if the value was read completely,
+     *    EC_StreamNotifyClient if more data is required, an error code
+     *    otherwise
+     */
+    OFCondition loadValueIncrementally(DcmInputStream *readStream,
+                                       Uint32 minAllocation);
+
     /// current byte order of attribute value in memory
     E_ByteOrder fByteOrder;
 
@@ -1079,6 +1108,14 @@ class DCMTK_DCMDATA_EXPORT DcmElement
 
     /// value of the element
     Uint8 *fValue;
+
+    /// staging buffer for a value that is currently being loaded
+    /// incrementally by loadValueIncrementally(); only non-NULL while
+    /// such a load is in progress
+    Uint8 *fPartialValue;
+
+    /// number of bytes allocated for fPartialValue
+    Uint32 fPartialValueSize;
 };
 
 /** Checks whether left hand side element is smaller than right hand side

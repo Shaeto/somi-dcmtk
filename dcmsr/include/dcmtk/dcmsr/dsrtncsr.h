@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2000-2018, OFFIS e.V.
+ *  Copyright (C) 2000-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -45,6 +45,13 @@ class DSRTreeNode;
  *---------------------*/
 
 /** Class implementing a tree node cursor.
+ *  Most of the methods that change the position of the cursor return the ID of the new
+ *  current node if successful, and 0 otherwise.  If a navigation method like gotoNext()
+ *  or goUp() fails, the cursor remains unchanged.  If a search method like gotoNode() or
+ *  iterate() fails, e.g. because the end of the tree is reached without finding the
+ *  node, the cursor might have been moved and might even be invalid (see isValid()).  In
+ *  this case, the cursor should be set to a well-defined position (e.g. the root node of
+ *  the tree) before it is used again.
  ** @tparam  T  template type used for the tree node pointers
  */
 template<typename T = DSRTreeNode>
@@ -52,6 +59,11 @@ class DSRTreeNodeCursor
 {
 
   public:
+
+    /** type used for the unique identifier of a tree node (node ID).
+     *  This is a shortcut for DSRTypes::NodeID.
+     */
+    typedef DSRTypes::NodeID NodeID;
 
     /** default constructor
      */
@@ -99,8 +111,9 @@ class DSRTreeNodeCursor
     virtual OFBool isValid() const;
 
     /** count number of children of the current node.
-     *  This method iterates over all children of the current node, either on all
-     *  sub-levels or on the first child level only.
+     *  This method either iterates over all children of the current node on all
+     *  sub-levels, or returns the number of children on the first child level only
+     *  (without iterating over them).
      ** @param  searchIntoSub  flag indicating whether to search into sub-trees
      *                         ("deep search") or on the first child level only
      ** @return number of children of the current node, 0 if none
@@ -165,84 +178,94 @@ class DSRTreeNodeCursor
      *  Please note that the first node might be identical to the current node.
      ** @return ID of the first node if successful, 0 otherwise
      */
-    virtual size_t gotoFirst();
+    virtual NodeID gotoFirst();
 
     /** goto last node on the same level (last sibling).
      *  Please note that the last node might be identical to the current node.
      ** @return ID of the last node if successful, 0 otherwise
      */
-    virtual size_t gotoLast();
+    virtual NodeID gotoLast();
 
     /** goto previous node on the same level (preceding sibling)
      ** @return ID of the previous node if successful, 0 otherwise
      */
-    virtual size_t gotoPrevious();
+    virtual NodeID gotoPrevious();
 
     /** goto next node on the same level (following sibling)
      ** @return ID of the next node if successful, 0 otherwise
      */
-    virtual size_t gotoNext();
+    virtual NodeID gotoNext();
 
     /** goto parent node (one level up)
      ** @return ID of the parent node if successful, 0 otherwise
      */
-    virtual size_t goUp();
+    virtual NodeID goUp();
 
     /** goto first child node (one level down)
      ** @return ID of the first child node if successful, 0 otherwise
      */
-    virtual size_t goDown();
+    virtual NodeID goDown();
 
     /** @copydoc goUp()
      */
-    virtual size_t gotoParent();
+    virtual NodeID gotoParent();
 
     /** @copydoc goDown()
      */
-    virtual size_t gotoChild();
+    virtual NodeID gotoChild();
 
-    /** iterate over all nodes (starting from current position!)
+    /** iterate over all nodes (starting from current position!).
+     *  If there is no next node, 0 is returned and the cursor might be invalid (see
+     *  class description).
      ** @param  searchIntoSub  flag indicating whether to search into sub-trees
      *                         ("deep search") or on the current level only
      ** @return ID of the next node if successful, 0 otherwise
      */
-    virtual size_t iterate(const OFBool searchIntoSub = OFTrue);
+    virtual NodeID iterate(const OFBool searchIntoSub = OFTrue);
 
     /** set cursor to specified node.  Starts search from current position.
+     *  If the node cannot be found, the cursor might have been moved and might even be
+     *  invalid (see class description).
      ** @param  searchID  ID of the node to set the cursor to
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    size_t gotoNode(const size_t searchID);
+    NodeID gotoNode(const NodeID searchID);
 
     /** set cursor to specified node.  Starts search from current position.
+     *  If the node cannot be found, the cursor might have been moved (see class
+     *  description).
      ** @param  position   position string of the node to set the cursor to.
      *                     (the format is e.g. "1.2.3" for the third child of the
      *                     second child of the first node - see getPosition()).
      *  @param  separator  character used to separate the figures (default: '.')
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    size_t gotoNode(const OFString &position,
+    NodeID gotoNode(const OFString &position,
                     const char separator = '.');
 
     /** set cursor to specified node.  Starts search from current position.
+     *  If the node cannot be found, the cursor might have been moved and might even be
+     *  invalid (see class description).
      ** @param  annotation  annotation of the node to set the cursor to
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    size_t gotoNode(const DSRTreeNodeAnnotation &annotation);
+    NodeID gotoNode(const DSRTreeNodeAnnotation &annotation);
 
     /** set cursor to specified node.  Starts search from current position.
      *  This method requires that T implements the comparison operator "not equal".
+     *  If the node cannot be found, the cursor might have been moved and might even
+     *  be invalid (see class description).
      ** @param  nodeValue  value of the node to set the cursor to
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    size_t gotoNode(const T &nodeValue);
+    NodeID gotoNode(const T &nodeValue);
 
     /** get current node ID.
      *  The node ID uniquely identifies a content item in the document tree.  Most of
      *  the navigation methods above do return this ID too.
      ** @return ID of the current node if valid, 0 otherwise
      */
-    inline size_t getNodeID() const;
+    inline NodeID getNodeID() const;
 
     /** get current level.
      *  The level starts with 1 for the root node, then 2 for its child nodes, etc.
@@ -300,7 +323,7 @@ class DSRTreeNodeCursor
      ** @param  node  node to which the cursor should be set
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    size_t setCursor(T *node);
+    NodeID setCursor(T *node);
 
     /** get pointer to first child node
      ** @return pointer to first child node (if any), NULL otherwise
@@ -402,14 +425,20 @@ size_t DSRTreeNodeCursor<T>::countChildNodes(const OFBool searchIntoSub) const
     size_t count = 0;
     if (NodeCursor != NULL)
     {
-        /* do we have any children at all? */
-        DSRTreeNodeCursor<T> cursor(NodeCursor->getDown());
-        if (cursor.isValid())
+        if (searchIntoSub)
         {
-            /* iterate over all child nodes */
-            do {
-                ++count;
-            } while (cursor.iterate(searchIntoSub));
+            /* do we have any children at all? */
+            DSRTreeNodeCursor<T> cursor(NodeCursor->getDown());
+            if (cursor.isValid())
+            {
+                /* iterate over all child nodes */
+                do {
+                    ++count;
+                } while (cursor.iterate(searchIntoSub));
+            }
+        } else {
+            /* the number of child nodes on the first level is stored in the node */
+            count = NodeCursor->getChildCount();
         }
     }
     return count;
@@ -499,15 +528,25 @@ const T *DSRTreeNodeCursor<T>::getNextNode() const
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoFirst()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoFirst()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
-        while (NodeCursor->getPrev() != NULL)
+        /* use type 'T' since class DSRTreeNode is only forward declared here */
+        const T *parent = OFstatic_cast(const T *, NodeCursor->getUp());
+        /* go directly to the first sibling if the level has been entered via the parent */
+        if ((parent != NULL) && !NodeCursorStack.empty() && (NodeCursorStack.top() == parent))
         {
-            NodeCursor = NodeCursor->getPrev();
-            --Position;
+            NodeCursor = OFstatic_cast(T *, parent->getDown());
+            Position -= OFstatic_cast(size_t, Position) - 1;
+        } else {
+            /* otherwise, iterate over all preceding siblings (e.g. on the top level) */
+            while (NodeCursor->getPrev() != NULL)
+            {
+                NodeCursor = NodeCursor->getPrev();
+                --Position;
+            }
         }
         nodeID = NodeCursor->getIdent();
     }
@@ -516,15 +555,25 @@ size_t DSRTreeNodeCursor<T>::gotoFirst()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoLast()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoLast()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
-        while (NodeCursor->getNext() != NULL)
+        /* use type 'T' since class DSRTreeNode is only forward declared here */
+        const T *parent = OFstatic_cast(const T *, NodeCursor->getUp());
+        /* go directly to the last sibling if the level has been entered via the parent */
+        if ((parent != NULL) && !NodeCursorStack.empty() && (NodeCursorStack.top() == parent))
         {
-            NodeCursor = NodeCursor->getNext();
-            ++Position;
+            NodeCursor = OFstatic_cast(T *, parent->getLast());
+            Position += parent->getChildCount() - OFstatic_cast(size_t, Position);
+        } else {
+            /* otherwise, iterate over all following siblings (e.g. on the top level) */
+            while (NodeCursor->getNext() != NULL)
+            {
+                NodeCursor = NodeCursor->getNext();
+                ++Position;
+            }
         }
         nodeID = NodeCursor->getIdent();
     }
@@ -533,9 +582,9 @@ size_t DSRTreeNodeCursor<T>::gotoLast()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoPrevious()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoPrevious()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         if (NodeCursor->getPrev() != NULL)
@@ -550,9 +599,9 @@ size_t DSRTreeNodeCursor<T>::gotoPrevious()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoNext()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoNext()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         if (NodeCursor->getNext() != NULL)
@@ -567,9 +616,9 @@ size_t DSRTreeNodeCursor<T>::gotoNext()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::goUp()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::goUp()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         if (!NodeCursorStack.empty())
@@ -589,9 +638,9 @@ size_t DSRTreeNodeCursor<T>::goUp()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::goDown()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::goDown()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         if (NodeCursor->getDown() != NULL)
@@ -607,23 +656,23 @@ size_t DSRTreeNodeCursor<T>::goDown()
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoParent()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoParent()
 {
     return goUp();
 }
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoChild()
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoChild()
 {
     return goDown();
 }
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::iterate(const OFBool searchIntoSub)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::iterate(const OFBool searchIntoSub)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         /* perform "deep search", if specified */
@@ -667,9 +716,9 @@ size_t DSRTreeNodeCursor<T>::iterate(const OFBool searchIntoSub)
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoNode(const size_t searchID)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoNode(const NodeID searchID)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (searchID > 0)
     {
         if (NodeCursor != NULL)
@@ -684,10 +733,10 @@ size_t DSRTreeNodeCursor<T>::gotoNode(const size_t searchID)
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoNode(const OFString &position,
-                                      const char separator)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoNode(const OFString &position,
+                                                const char separator)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (!position.empty())
     {
         if (NodeCursor != NULL)
@@ -731,9 +780,9 @@ size_t DSRTreeNodeCursor<T>::gotoNode(const OFString &position,
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoNode(const DSRTreeNodeAnnotation &annotation)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoNode(const DSRTreeNodeAnnotation &annotation)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (!annotation.isEmpty())
     {
         if (NodeCursor != NULL)
@@ -748,9 +797,9 @@ size_t DSRTreeNodeCursor<T>::gotoNode(const DSRTreeNodeAnnotation &annotation)
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::gotoNode(const T &nodeValue)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::gotoNode(const T &nodeValue)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         nodeID = NodeCursor->getIdent();
@@ -762,9 +811,9 @@ size_t DSRTreeNodeCursor<T>::gotoNode(const T &nodeValue)
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::getNodeID() const
+DSRTypes::NodeID DSRTreeNodeCursor<T>::getNodeID() const
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
         nodeID = NodeCursor->getIdent();
     return nodeID;
@@ -833,9 +882,9 @@ void DSRTreeNodeCursor<T>::setCursor(const DSRTreeNodeCursor<T> &cursor)
 
 
 template<typename T>
-size_t DSRTreeNodeCursor<T>::setCursor(T *node)
+DSRTypes::NodeID DSRTreeNodeCursor<T>::setCursor(T *node)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     NodeCursor = node;
     if (NodeCursor != NULL)
         nodeID = NodeCursor->getIdent();

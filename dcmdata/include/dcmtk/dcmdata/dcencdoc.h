@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2018-2025, OFFIS e.V.
+ *  Copyright (C) 2018-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -33,8 +33,8 @@ class OFCommandLine;
 class OFConsoleApplication;
 class DcmItem;
 
-/** This class handles common functions for the conversion of
- *  documents into encapsulated DICOM SOP instances.
+/** Class handling common functions for the conversion of documents into
+ *  encapsulated DICOM SOP instances.
  */
 class DCMTK_DCMDATA_EXPORT DcmEncapsulatedDocument
 {
@@ -67,7 +67,6 @@ public:
      *  passed to the constructor.
      *  @param cmd a reference to an OFCommandLine object used to parse
      *    the command line argument give to the calling application.
-     *  @return none.
      */
     void addCommandlineOptions(OFCommandLine& cmd) const;
 
@@ -76,7 +75,6 @@ public:
      *    calling application.
      *  @param cmd a reference to an OFCommandLine object used to parse
      *    the command line argument give to the calling application.
-     *  @return none.
      */
     void parseArguments(OFConsoleApplication& app, OFCommandLine& cmd);
 

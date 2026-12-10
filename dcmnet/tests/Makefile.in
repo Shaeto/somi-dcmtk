@@ -25,7 +25,8 @@ LIBDIRS = -L$(top_srcdir)/libsrc -L$(ofstddir)/libsrc -L$(oflogdir)/libsrc \
 LOCALLIBS = -ldcmnet -ldcmdata -loflog -lofstd -loficonv $(ZLIBLIBS) \
 	$(TCPWRAPPERLIBS) $(CHARCONVLIBS) $(MATHLIBS)
 
-objs = tests.o tdump.o tdimse.o tassocleak.o tparseassoc.o tpool.o tscuscp.o tscusession.o
+objs = tests.o tdump.o tdimse.o tassocleak.o tparseassoc.o tpool.o tscuscp.o \
+	tscusession.o tasccfg.o
 progs = tests
 
 
@@ -53,6 +54,6 @@ distclean:
 
 
 dependencies:
-	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) *.cc  > $(DEP)
+	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) `ls $(objs:.o=.cc) 2>/dev/null`  > $(DEP)
 
 include $(DEP)

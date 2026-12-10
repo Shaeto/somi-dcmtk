@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2011-2025, OFFIS e.V.
+ *  Copyright (C) 2011-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This code is inspired by quicktest.
@@ -62,7 +62,7 @@ static OFLogger testLogger = OFLog::getLogger("dcmtk.test");
 #endif
 
 /** @file oftest.h
- *  A simple framework for writing and running test cases.
+ *  @brief simple framework for writing and running test cases
  */
 
 /** A single test case which can be run */
@@ -83,6 +83,7 @@ public:
 
     /** Constructor
      *  @param testName the name of this test case
+     *  @param flag flags of this test case (see E_Flags)
      */
     OFTestTest(const OFString& testName, int flag)
       : testName_(testName)
@@ -191,6 +192,9 @@ public:
 
     /** Run a list of test cases. The results will be printed on the console.
      *  @param tests tests to execute
+     *  @param module name of the module the tests belong to (used for the
+     *    output, might be NULL)
+     *  @return number of failed tests (limited to 254)
      */
     int runTests(const OFList<OFTestTest*>& tests, const char *module)
     {

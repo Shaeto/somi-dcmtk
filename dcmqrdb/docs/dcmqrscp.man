@@ -370,6 +370,18 @@ other network options:
           set max receive pdu to n bytes
           (default: use value from configuration file)
 
+  -mel  --max-element-length  [n]umber of bytes: integer (opt. K/M/G suffix)
+          restrict max element length of received data
+          to n bytes (default: unrestricted)
+
+  -ilt  --incr-load-threshold  [n]umber of bytes: integer (opt. K/M/G suffix)
+          read element values larger than n bytes
+          in growing chunks (default: 65536)
+
+  -nil  --no-incr-load
+          never read element values in chunks, always
+          allocate the full declared length up front
+
   -dhl  --disable-host-lookup
           disable hostname lookup
 
@@ -1201,7 +1213,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmqrscp_command_line COMMAND LINE
 
@@ -1253,15 +1266,17 @@ replace any built-in tables.
 
 \section dcmqrscp_files FILES
 
-<em>\<docdir\>/dcmqrcnf.txt</em> - configuration information
-\n<em>\<docdir\>/dcmqrset.txt</em> - setup information
-\n<em>\<etcdir\>/dcmqrscp.cfg</em> - example configuration file
-\n<em>\<etcdir\>/dcmqrprf.cfg</em> - example configuration file for association
-profiles
+<em>\<docdir\>/</em>\fileref{file_dcmqrcnf,dcmqrcnf.txt} -
+configuration information
+\n<em>\<docdir\>/</em>\fileref{file_dcmqrset,dcmqrset.txt} - setup information
+\n<em>\<etcdir\>/</em>\fileref{file_dcmqrscp_cfg,dcmqrscp.cfg} - example
+configuration file
+\n<em>\<etcdir\>/</em>\fileref{file_dcmqrprf_cfg,dcmqrprf.cfg} - example
+configuration file for association profiles
 
 \section dcmqrscp_see_also SEE ALSO
 
-<b>dcmqridx</b>(1), <b>dcmqrti</b>(1)
+\ref dcmqridx "dcmqridx"(1), \ref dcmqrti "dcmqrti"(1)
 
 \section dcmqrscp_copyright COPYRIGHT
 

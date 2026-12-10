@@ -1,6 +1,6 @@
 /*!
 
-\page mod_dcmwlm dcmwlm: a modality worklist database server
+\page mod_dcmwlm dcmwlm: a Modality Worklist database server
 
 This module contains classes which provide support for applications that
 implement the DICOM Modality Worklist Management Service as an SCP. SCPs
@@ -14,21 +14,25 @@ The main interface classes are:
 \li \b WlmDataSourceFileSystem
 \li \b WlmFileSystemInteractionManager
 
-\section Tools
+\section dcmwlm_tools Tools
 
 This module contains the following command line tool:
 \li \ref wlmscpfs
 
-\section Files
+\section dcmwlm_files Files
 
 The following file provides further documentation:
 \li \ref file_wlmsetup
 
-\section Examples
+The following sample files are also available:
+\li \ref file_wlistdb_readme
+\li \ref file_wlistqry_readme
+
+\section dcmwlm_examples Examples
 
 For an example of how to use the main interface classes of this module, see
-file 'wlmscpfs.cc' (containing the main function of the corresponding tool) and
-file 'wlcefs.cc' (making use of the WlmActivityManager class that manages all
+file \c wlmscpfs.cc (containing the main function of the corresponding tool) and
+file \c wlcefs.cc (making use of the WlmActivityManager class that manages all
 activities a corresponding SCP has to manage).
 
 */
@@ -37,3 +41,9 @@ activities a corresponding SCP has to manage).
     \page file_wlmsetup wlmsetup.txt file
     \verbinclude wlmsetup.txt
 */
+
+//! \page file_wlistdb_readme wlistdb/*/*.dump files (see README)
+//! \details \verbinclude dcmwlm/data/wlistdb/README
+
+//! \page file_wlistqry_readme wlistqry/*.dump files (see README)
+//! \details \verbinclude dcmwlm/data/wlistqry/README

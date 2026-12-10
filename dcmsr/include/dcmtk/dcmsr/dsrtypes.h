@@ -234,6 +234,12 @@ extern DCMTK_DCMSR_EXPORT const OFConditionConst SR_EC_CannotProcessIncludedTemp
 /// error: maximum nesting level exceeded, e.g. for content items
 extern DCMTK_DCMSR_EXPORT const OFConditionConst SR_EC_MaximumNestingLevelExceeded;
 
+/// error: cannot create unique node ID, i.e. the maximum number of nodes has been reached
+extern DCMTK_DCMSR_EXPORT const OFConditionConst SR_EC_CannotCreateUniqueNodeID;
+
+/// normal: the SR IOD does not prescribe a particular root template
+extern DCMTK_DCMSR_EXPORT const OFConditionConst SR_EC_NoRootTemplate;
+
 ///@}
 
 
@@ -274,7 +280,9 @@ class DCMTK_DCMSR_EXPORT DSRTypes
     /// do not abort on content item errors (e.g. missing value type specific attributes)
     static const size_t RF_ignoreContentItemErrors;
 
-    /// do not abort when detecting an invalid content item, skip invalid sub-tree instead
+    /// do not abort when detecting an invalid content item, skip it and its sub-tree.
+    /// By-reference relationships to a skipped content item become invalid, and the
+    /// references to the following content items are updated accordingly.
     static const size_t RF_skipInvalidContentItems;
 
     /// show the currently processed content item (e.g. "1.2.3")
@@ -596,6 +604,8 @@ class DCMTK_DCMSR_EXPORT DSRTypes
     {
         /// internal type used to indicate an error
         VT_invalid,
+        /// internal type used to indicate an unknown value type (e.g. defined term)
+        VT_unknown,
         /// DICOM Value Type: TEXT
         VT_Text,
         /// DICOM Value Type: CODE
@@ -877,6 +887,12 @@ class DCMTK_DCMSR_EXPORT DSRTypes
         /// add new node below current one (before first child)
         AM_belowCurrentBeforeFirstChild
     };
+
+    /** type used for the unique identifier of a tree node (node ID).
+     *  The node ID is created automatically when a new node is created.  The value 0
+     *  is used to indicate an invalid node ID, e.g. if no more IDs can be created.
+     */
+    typedef size_t NodeID;
 
 
   // --- destructor ---
@@ -1171,6 +1187,14 @@ class DCMTK_DCMSR_EXPORT DSRTypes
      ** @return status, OFTrue if SR document type is supported, OFFalse otherwise
      */
     static OFBool isDocumentTypeSupported(const E_DocumentType documentType);
+
+    /** check whether specified value type is an internal type, i.e.\ no DICOM value type.
+     *  The internal types are DSRTypes::VT_invalid, DSRTypes::VT_unknown,
+     *  DSRTypes::VT_byReference and DSRTypes::VT_includedTemplate.
+     ** @param  valueType  value type to be checked
+     ** @return OFTrue if value type is an internal type, OFFalse otherwise
+     */
+    static OFBool isInternalValueType(const E_ValueType valueType);
 
     /** get current date in DICOM "DA" format. (YYYYMMDD)
      ** @param  dateString  string used to store the current date.
@@ -1586,6 +1610,17 @@ class DCMTK_DCMSR_EXPORT DSRTypes
                                                 const char *readValue = NULL,
                                                 const char *action = "Reading");
 
+    /** print a warning message that an unknown/unsupported value of a DICOM attribute has
+     *  been determined.  The name of the attribute is looked up in the data dictionary and
+     *  printed together with its tag, followed by the value in quotation marks (if any).
+     ** @param  tagKey     DICOM tag of the attribute with the unknown/unsupported value
+     *  @param  readValue  value that has been read (optional)
+     *  @param  action     text describing the current action (default: "Reading"), "Processing" if NULL
+     */
+    static void printUnknownValueWarningMessage(const DcmTagKey &tagKey,
+                                                const char *readValue = NULL,
+                                                const char *action = "Reading");
+
     /** write string value to XML output stream.
      *  The output looks like this: "<" tagName ">" stringValue "</" tagName ">"
      ** @param  stream           output stream to which the XML document is written
@@ -1643,7 +1678,7 @@ class DCMTK_DCMSR_EXPORT DSRTypes
     static size_t createHTMLFootnote(STD_NAMESPACE ostream &docStream,
                                      STD_NAMESPACE ostream &footnoteStream,
                                      size_t &footnoteNumber,
-                                     const size_t nodeID,
+                                     const NodeID nodeID,
                                      const size_t flags = 0);
 
     /** append one output stream to another.

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1996-2024, OFFIS e.V.
+ *  Copyright (C) 1996-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,6 +28,13 @@
 #include "dcmtk/dcmimgle/dimoimg.h"
 #include "dcmtk/dcmimgle/didispfn.h"
 #include "dcmtk/dcmimgle/diutils.h"
+
+
+// include this file in doxygen documentation
+
+/** @file dcmimage.h
+ *  @brief definitions for class DicomImage (main interface of dcmimgle/dcmimage)
+ */
 
 
 /*------------------------*
@@ -634,7 +641,8 @@ class DCMTK_DCMIMGLE_EXPORT DicomImage
      ** @param  thresh  threshold value specifying percentage of histogram border which
      *                  shall be ignored (default: 5%).
      *
-     ** @return true if successful, false otherwise
+     ** @return true if successful, false otherwise (e.g. if the value range of the pixel data
+     *          is too large for computing a histogram)
      */
     inline int setHistogramWindow(const double thresh = 0.05)
     {

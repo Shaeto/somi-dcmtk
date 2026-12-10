@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2022, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -31,8 +31,13 @@
 #include "dcmtk/ofstd/ofmap.h"    /* for class OFMap */
 #include "dcmtk/dcmnet/dccfuidh.h" /* for class DcmUIDHandler */
 
+// include this file in doxygen documentation
 
-/** this helper class is a presentation context list entry.
+/** @file dccfpcmp.h
+ *  @brief definitions for class DcmPresentationContextMap
+ */
+
+/** helper class representing a presentation context list entry.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmPresentationContextItem
@@ -107,7 +112,7 @@ private:
 typedef OFList<DcmPresentationContextItem> DcmPresentationContextList;
 
 
-/** this helper class maintains a map of presentation context lists.
+/** helper class maintaining a map of presentation context lists.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmPresentationContextMap

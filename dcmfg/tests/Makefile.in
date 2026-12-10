@@ -37,6 +37,7 @@ test_objs = t_concatenation_creator.o \
 	t_fginterface.o \
 	t_frame_content.o \
 	t_irradiation_event_identification.o \
+	t_real_world_value_mapping.o \
 	tests.o
 
 objs = $(test_objs)
@@ -67,6 +68,6 @@ distclean:
 
 
 dependencies:
-	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) *.cc  > $(DEP)
+	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) `ls $(objs:.o=.cc) 2>/dev/null`  > $(DEP)
 
 include $(DEP)

@@ -34,8 +34,8 @@
 #include "dcmtk/dcmnet/scpcfg.h"
 #include "dcmtk/dcmnet/assoc.h"
 
-/** Base class for implementing an SCP pool with one thread listening for
- *  incoming TCP/IP connections and spawning a number of SCP worker threads
+/** Base class for implementing an SCP pool. The pool has one thread listening
+ *  for incoming TCP/IP connections and spawning a number of SCP worker threads
  *  that handle the incoming DICOM association on that connection. This base
  *  class is abstract.
  *  @remark This class is only available if DCMTK is compiled with thread
@@ -45,8 +45,9 @@ class DCMTK_DCMNET_EXPORT DcmBaseSCPPool
 {
 public:
 
-  /** Abstract base class that handles forwarding the configuration and
-   *  T_ASC_Association to the actual worker class for each worker thread.
+  /** Abstract base class for the worker classes of the worker threads.
+   *  It handles forwarding the configuration and T_ASC_Association to the
+   *  actual worker class for each worker thread.
    */
   class DCMTK_DCMNET_EXPORT DcmBaseSCPWorker : public OFThread
   {
@@ -160,7 +161,7 @@ public:
   /** Listen for incoming association requests. For each incoming request, a
    *  new worker thread is started if the number of maximum threads is not
    *  reached yet, otherwise the request is refused ("local limit exceeded").
-   *  Errors while handling a single connection request (e.g.\ temporary
+   *  Errors while handling a single connection request (e.g. temporary
    *  resource shortage when creating a worker thread) lead to a refusal of
    *  that request ("temporary congestion") but do not stop the server.
    *  The method only returns after stopAfterCurrentAssociations() has been
@@ -184,7 +185,7 @@ public:
 
   /** Request the pool to stop listening for incoming requests. The listen
    *  loop will exit when the current call waiting for a connection request
-   *  returns (see listen() about blocking vs.\ non-blocking mode). Workers
+   *  returns (see listen() about blocking vs. non-blocking mode). Workers
    *  that are still handling an association finish their work; the
    *  destructor waits for all of them to terminate.
    */
@@ -232,7 +233,7 @@ protected:
   void notifyWorkerDone(DcmBaseSCPWorker* thread,
                         OFCondition result);
 
-  /** Initialize network, i.e. create an instance of T_ASC_Network and set
+  /** Initialize network, i.e.\ create an instance of T_ASC_Network and set
    *  transport layer if it is enabled.
    *  @param network The T_ASC_Network pointer to create the instance
    *  @return EC_Normal if there were no errors during initialization.

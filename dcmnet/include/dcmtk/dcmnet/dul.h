@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2024, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were partly developed by
@@ -149,9 +149,13 @@ enum T_ASC_ProtocolFamily
  */
 extern DCMTK_DCMNET_EXPORT OFGlobal<T_ASC_ProtocolFamily> dcmIncomingProtocolFamily;
 
+/// opaque type of a network key (handle for the network layer)
 typedef void DUL_NETWORKKEY;
+/// opaque type of an association key (handle for an association)
 typedef void DUL_ASSOCIATIONKEY;
+/// presentation context ID
 typedef unsigned char DUL_PRESENTATIONCONTEXTID;
+/// callback function called after a new process has been created
 typedef void (*DUL_CREATEPROCESS_CALLBACK)(void *);
 
 /** pure virtual base class for DUL mode callbacks
@@ -282,6 +286,7 @@ typedef enum {
 #define DUL_PRESENTATION_REJECT_ABSTRACT_SYNTAX 3
 #define DUL_PRESENTATION_REJECT_TRANSFER_SYNTAX 4
 
+/// list of transfer syntax UIDs
 typedef OFList<char *> DUL_TRANSFERSYNTAXLIST;
 
 typedef struct {
@@ -300,6 +305,7 @@ typedef struct {
     char transferSyntax[DUL_LEN_UID + 1];
 }   DUL_TRANSFERSYNTAX;
 
+/// parameters of an A-ABORT or A-ASSOCIATE-RJ PDU
 typedef struct dul_abortitems {
     unsigned char result;
     unsigned char source;
@@ -552,15 +558,15 @@ DCMTK_DCMNET_EXPORT unsigned long DUL_getPeerCertificate(DUL_ASSOCIATIONKEY *dul
  */
 
 /** this function returns true if the current process was created by the
- *  DICOM network layer during receipt of a TCP transport connection, i.e.
- *  in receiveTransportConnectionTCP().
+ *  DICOM network layer during receipt of a TCP transport connection,
+ *  i.e.\ in receiveTransportConnectionTCP().
  *  @return true if current process is a forked child of a multi-process server
  */
 DCMTK_DCMNET_EXPORT OFBool DUL_processIsForkedChild();
 
 /** this function marks the current process as a child created by the
- *  DICOM network layer during receipt of a TCP transport connection, i.e.
- *  in receiveTransportConnectionTCP(). The call is not reversible - use with care.
+ *  DICOM network layer during receipt of a TCP transport connection,
+ *  i.e.\ in receiveTransportConnectionTCP(). The call is not reversible - use with care.
  */
 DCMTK_DCMNET_EXPORT void DUL_markProcessAsForkedChild();
 
@@ -584,7 +590,7 @@ DCMTK_DCMNET_EXPORT OFCondition DUL_readSocketHandleAsForkedChild();
  *     The content of this parameter is ignored on Posix platforms but required
  *     on Win32, where the child process is created with CreateProcess and the
  *     command line parameters have to be passed from parent to child.
- *  @param pointer to a callback function that will be called on Windows
+ *  @param cb pointer to a callback function that will be called on Windows
  *     when a child process has been created using CreateProcessA().
  */
 DCMTK_DCMNET_EXPORT void DUL_requestForkOnTransportConnectionReceipt(int argc, char *argv[], DUL_CREATEPROCESS_CALLBACK cb = NULL);

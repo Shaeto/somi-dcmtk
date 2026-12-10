@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2019, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -36,7 +36,7 @@ struct stack_st_X509; // this is STACK_OF(X509) in OpenSSL
 typedef struct x509_store_st X509_STORE;
 typedef struct x509_store_ctx_st X509_STORE_CTX;
 
-/** a class representing X.509 public key certificates.
+/** a class for verifying X.509 public key certificates.
  *  @remark this class is only available if DCMTK is compiled with
  *  OpenSSL support enabled.
  */
@@ -62,7 +62,7 @@ public:
    *  only be accepted as intermediate CAs (not as root CA) and will undergo
    *  additional scrutiny (e.g. check of the purpose extension, if present).
    *  @param fileName path to the certificate file
-   *  @param filetype file format: X509_FILETYPE_PEM or X509_FILETYPE_ASN1
+   *  @param fileType file format: X509_FILETYPE_PEM or X509_FILETYPE_ASN1
    *  @return SI_EC_Normal if successful, an error code otherwise
    */
   virtual OFCondition addUntrustedCertificateFile(const char *fileName, int fileType);

@@ -66,6 +66,8 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
 
     // allow access to getConceptNamePtr()
     friend class DSRContentItem;
+    // allow access to the flags of the content item and to removeSkippedChildNodes()
+    friend class DSRDocumentSubTree;
 
   public:
 
@@ -86,7 +88,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
      *  because the new tree node is not (yet) part of a document tree.  Furthermore, the
      *  following member variables of this class are also not copied but initialized with
      *  their respective default values:
-     *  - ReferenceTarget
+     *  - Flags (except for the flag indicating that the content item is marked)
      *  - MACParameters
      *  - DigitalSignatures
      *
@@ -265,7 +267,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
      */
     inline OFBool isMarked() const
     {
-        return MarkFlag;
+        return isFlagSet(NF_marked);
     }
 
     /** mark/unmark the current content item.
@@ -274,7 +276,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
      */
     inline void setMark(const OFBool flag)
     {
-        MarkFlag = flag;
+        setFlag(NF_marked, flag);
     }
 
     /** check whether the current content item is target of a by-reference relationship
@@ -282,7 +284,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
      */
     inline OFBool isReferenceTarget() const
     {
-        return ReferenceTarget;
+        return isFlagSet(NF_referenceTarget);
     }
 
     /** specify whether the current content item is target of a by-reference relationship
@@ -290,7 +292,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
      */
     inline void setReferenceTarget(const OFBool isTarget = OFTrue)
     {
-        ReferenceTarget = isTarget;
+        setFlag(NF_referenceTarget, isTarget);
     }
 
     /** check whether the current content item has any children
@@ -310,9 +312,9 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     }
 
     /** get ID of the current tree node
-     ** @return ID of the current tree node (should never be 0)
+     ** @return ID of the current tree node, 0 if no unique ID could be created
      */
-    inline size_t getNodeID() const
+    inline NodeID getNodeID() const
     {
         return getIdent();
     }
@@ -546,9 +548,9 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     }
 
     /** get unique identifier of this node
-     ** @return unique identifier of this node
+     ** @return unique identifier of this node, 0 if no unique identifier could be created
      */
-    inline size_t getIdent() const
+    inline NodeID getIdent() const
     {
         return DSRTreeNode::getIdent();
     }
@@ -653,6 +655,14 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     void writeXMLItemEnd(STD_NAMESPACE ostream &stream,
                          const size_t flags) const;
 
+  // --- reading and writing of the SR Document Content Module and its macros ---
+
+    // Please note that the structure of the following methods is based on Supplement 23
+    // (Final Text, April 2000), which introduced SR to the DICOM standard.  Since then,
+    // the structure has changed in some details, e.g. the Content Template Sequence and
+    // the Continuity of Content Attribute are now part of the Container Macro, and the
+    // Document Content Macro is now included before the Document Relationship Macro.
+
     /** read SR document content module
      ** @param  dataset            DICOM dataset from which the data should be read
      *  @param  constraintChecker  checks relationship content constraints of the associated IOD
@@ -672,10 +682,13 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     OFCondition writeSRDocumentContentModule(DcmItem &dataset,
                                              DcmStack *markedItems);
 
-    /** read document relationship macro
+    /** read document relationship macro.
+     *  Please note that the Content Sequence (i.e. the child nodes) is not read by this
+     *  method, since the content item itself should be read first (see
+     *  readContentSequence()).
      ** @param  dataset            DICOM dataset from which the data should be read
      *  @param  constraintChecker  checks relationship content constraints of the associated IOD
-     *  @param  posString          location of the current content item (e.g.\ "1.2.3")
+     *  @param  posString          location of the current content item (e.g. "1.2.3")
      *  @param  flags              flag used to customize the reading process (see DSRTypes::RF_xxx)
      ** @return status, EC_Normal if successful, an error code otherwise
      */
@@ -684,7 +697,10 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
                                               const OFString &posString,
                                               const size_t flags);
 
-    /** write document relationship macro
+    /** write document relationship macro.
+     *  Please note that the Content Sequence (i.e. the child nodes) is not written by
+     *  this method, since the content item itself should be written first (see
+     *  writeContentSequence()).
      ** @param  dataset      DICOM dataset to which the data should be written
      *  @param  markedItems  optional stack where pointers to all 'marked' content items
      *                       (DICOM datasets/items) are added to during the write process.
@@ -696,7 +712,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     /** read document content macro
      ** @param  dataset            DICOM dataset from which the data should be read
      *  @param  constraintChecker  checks various constraints of the associated IOD
-     *  @param  posString          location of the current content item (e.g.\ "1.2.3")
+     *  @param  posString          location of the current content item (e.g. "1.2.3")
      *  @param  flags              flag used to customize the reading process (see DSRTypes::RF_xxx)
      ** @return status, EC_Normal if successful, an error code otherwise
      */
@@ -714,7 +730,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
     /** read content sequence
      ** @param  dataset            DICOM dataset from which the data should be read
      *  @param  constraintChecker  checks relationship content constraints of the associated IOD
-     *  @param  posString          location of the current content item (e.g.\ "1.2.3")
+     *  @param  posString          location of the current content item (e.g. "1.2.3")
      *  @param  flags              flag used to customize the reading process (see DSRTypes::RF_xxx)
      ** @return status, EC_Normal if successful, an error code otherwise
      */
@@ -722,6 +738,27 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
                                     const DSRIODConstraintChecker *constraintChecker,
                                     const OFString &posString,
                                     const size_t flags);
+
+    /** delete all child nodes of this node (incl.\ their sub-trees).
+     *  This method is used when a content item is skipped while reading.  Usually, a
+     *  skipped content item has no child nodes, since they are only read if the content
+     *  item itself is valid.  However, if reading a child node fails in a way that cannot
+     *  be skipped (e.g. no more node identifiers available), some child nodes might have
+     *  already been read.  These are deleted immediately, so a skipped content item never
+     *  has any child nodes.
+     */
+    void deleteChildNodes();
+
+    /** remove all child nodes that were skipped while reading.
+     *  When reading a document with DSRTypes::RF_skipInvalidContentItems, invalid
+     *  content items are not removed immediately but only marked as skipped, since the
+     *  positions of the following content items are needed for resolving by-reference
+     *  relationships.  This method removes these marked content items in a single pass
+     *  through the tree.  Please note that a skipped content item never has any child
+     *  nodes (see deleteChildNodes()).
+     ** @return number of removed content items
+     */
+    size_t removeSkippedChildNodes();
 
     /** write content sequence
      ** @param  dataset      DICOM dataset to which the data should be written
@@ -787,12 +824,42 @@ class DCMTK_DCMSR_EXPORT DSRDocumentTreeNode
 
   private:
 
-    /// flag indicating whether the content item is marked (e.g.\ used for digital signatures).
-    /// The default value is OFFalse.
-    OFBool             MarkFlag;
-    /// flag indicating whether the content item is referenced (by-reference relationship).
-    /// The default value is OFFalse.
-    OFBool             ReferenceTarget;
+  // --- flags for the content item (node flags, NF_xxx), see member variable 'Flags' ---
+
+    /// content item is marked (e.g. used for digital signatures)
+    static const size_t NF_marked;
+
+    /// content item is target of a by-reference relationship
+    static const size_t NF_referenceTarget;
+
+    /// content item is skipped while reading, i.e. removed afterwards (e.g. if invalid)
+    static const size_t NF_skipped;
+
+    /** check whether the given flag is set for the content item
+     ** @param  flag  flag to be checked (see NF_xxx)
+     ** @return OFTrue if the flag is set, OFFalse otherwise
+     */
+    inline OFBool isFlagSet(const size_t flag) const
+    {
+        return (Flags & flag) > 0;
+    }
+
+    /** set or reset the given flag for the content item
+     ** @param  flag   flag to be set or reset (see NF_xxx)
+     *  @param  value  set flag if OFTrue, reset it otherwise
+     */
+    inline void setFlag(const size_t flag,
+                        const OFBool value)
+    {
+        if (value)
+            Flags |= flag;
+        else
+            Flags &= ~flag;
+    }
+
+    /// flags for the content item (see NF_xxx).
+    /// The default value is 0, i.e. no flag set.
+    size_t             Flags;
 
     /// relationship type to the parent node (associated DICOM VR=CS, mandatory)
     E_RelationshipType RelationshipType;

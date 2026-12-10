@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2015-2025, Open Connections GmbH
+ *  Copyright (C) 2015-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -34,6 +34,30 @@ class IODFloatingPointImagePixelModule;
 template <typename>
 class IODImagePixelModule;
 
+/** Helper template for checking whether the type T is part of the
+ *  template parameter pack Types (used by DcmIODImage).
+ */
+template <typename T, typename... Types>
+struct DcmIODImageHasType : std::false_type
+{
+};
+
+/** Specialization of DcmIODImageHasType for the case that T is the first type
+ *  of the parameter pack.
+ */
+template <typename T, typename... Types>
+struct DcmIODImageHasType<T, T, Types...> : std::true_type
+{
+};
+
+/** Specialization of DcmIODImageHasType for the case that T is not the first
+ *  type of the parameter pack. The check continues with the other types.
+ */
+template <typename T, typename T0, typename... Types>
+struct DcmIODImageHasType<T, T0, Types...> : DcmIODImageHasType<T, Types...>::type
+{
+};
+
 /** Class for managing common image IOD attributes. At the moment support for
  *  the palette-related attributes and the smallest/largest image pixel value
  *  attributes is still missing. Also, pixel data must be handled separately.
@@ -43,26 +67,7 @@ class IODImagePixelModule;
  *  Modules supported on top of DcmIODCommon: General Image Module and
  *  Image Pixel Module.
  */
-#ifdef HAVE_CXX11
-template <typename T, typename... Types>
-struct DcmIODImageHasType : std::false_type
-{
-};
-
-template <typename T, typename... Types>
-struct DcmIODImageHasType<T, T, Types...> : std::true_type
-{
-};
-
-template <typename T, typename T0, typename... Types>
-struct DcmIODImageHasType<T, T0, Types...> : DcmIODImageHasType<T, Types...>::type
-{
-};
-
 template <typename... Types>
-#else
-template <OFVARIADIC_DECLARE_TEMPLATE_PARAMETER_PACK_WITH_DEFAULTS(T)>
-#endif
 class DcmIODImage : public DcmIODCommon
 {
 
@@ -72,13 +77,11 @@ public:
      */
     typedef DcmIODImage IODImage;
 
-    /** A good comment would be nice, but I have nothing in mind
+    /** Type of the image pixel module that is used by this IOD. It is a
+     *  variant of the pixel modules that are given as template parameters,
+     *  e.g. the Image Pixel Module for a particular pixel data type.
      */
-#ifdef HAVE_CXX11
     using IODImagePixelModuleType = IODImagePixelVariant<Types...>;
-#else
-    typedef IODImagePixelVariant<OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)> IODImagePixelModuleType;
-#endif
 
     /** Constructor, creates new DcmIODImage instance with integer-based pixel data.
      */
@@ -91,7 +94,7 @@ public:
     }
 
     /** Constructor, constructs new DcmIODImage instance with integer, float or
-     *  double based Image Pixel Module (i. e. Image Pixel Module, Floating Point
+     *  double based Image Pixel Module (i.e.\ Image Pixel Module, Floating Point
      *  Image Pixel Module or the Double Floating Point Image Pixel Module), based
      *  on the provided Image Pixel module type.
      */
@@ -110,7 +113,7 @@ public:
     {
     }
 
-    /** Set whether attribute values should be checked on writing, i.e. if writing
+    /** Set whether attribute values should be checked on writing, i.e.\ if writing
      *  should fail if attribute values violate their VR, VM, character set or value length.
      *  A missing but required value is always considered an error, independent of this setting.
      *  If set to OFFalse, writing will always succeed, even if attribute value constraints
@@ -210,12 +213,7 @@ public:
 
 private:
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<DcmIODImageHasType<T, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<T, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value != ~OFstatic_cast(size_t,0)), OFCondition>::type
-#endif
     readFloatingPointDoubleImagePixel(DcmItem& dataset)
     {
         if (dataset.tagExists(DCM_DoubleFloatPixelData))
@@ -224,24 +222,14 @@ private:
     }
 
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<!DcmIODImageHasType<T, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<T, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value == ~OFstatic_cast(size_t,0)), OFCondition>::type
-#endif
     readFloatingPointDoubleImagePixel(DcmItem& dataset)
     {
         return readFloatingPointImagePixel<IODFloatingPointImagePixelModule>(dataset);
     }
 
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<DcmIODImageHasType<T, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<T, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value != ~OFstatic_cast(size_t,0)), OFCondition>::type
-#endif
     readFloatingPointImagePixel(DcmItem& dataset)
     {
         if (dataset.tagExists(DCM_FloatPixelData))
@@ -250,12 +238,7 @@ private:
     }
 
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<!DcmIODImageHasType<T, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<T, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value == ~OFstatic_cast(size_t,0)), OFCondition>::type
-#endif
     readFloatingPointImagePixel(DcmItem& dataset)
     {
         return readIntegerImagePixel(dataset);
@@ -285,13 +268,7 @@ private:
     }
 
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<DcmIODImageHasType<IODImagePixelModule<T>, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<IODImagePixelModule<T>, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value != ~OFstatic_cast(size_t,0)),
-                    OFCondition>::type
-#endif
     readImagePixel(DcmItem& dataset)
     {
         return OFget<IODImagePixelModule<T> >(&(m_ImagePixel = IODImagePixelModule<T>(getData(), getRules())))
@@ -299,13 +276,7 @@ private:
     }
 
     template <typename T>
-#ifdef HAVE_CXX11
     typename std::enable_if<!DcmIODImageHasType<IODImagePixelModule<T>, Types...>::value, OFCondition>::type
-#else
-    OFTypename
-        OFenable_if<(OFvariadic_find_type<IODImagePixelModule<T>, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>::value == ~OFstatic_cast(size_t,0)),
-                    OFCondition>::type
-#endif
     readImagePixel(DcmItem& dataset)
     {
         // Avoid compiler warning about unused parameter

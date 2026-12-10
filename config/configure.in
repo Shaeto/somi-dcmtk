@@ -1,5 +1,5 @@
 dnl Process this file with autoconf to produce a configure script.
-AC_INIT(dcmtk, 3.7.0, [bugs@dcmtk.org], [dcmtk-3.7.0], [https://www.dcmtk.org/])
+AC_INIT(dcmtk, 3.7.1, [bugs@dcmtk.org], [dcmtk-3.7.1], [https://www.dcmtk.org/])
 AC_PREREQ(2.60)
 AC_CONFIG_SRCDIR(Makefile.in)
 AC_CONFIG_HEADERS(include/dcmtk/config/osconfig.h)
@@ -10,7 +10,7 @@ dnl -------------------------------------------------------
 dnl Additional Package Information
 dnl -------------------------------------------------------
 
-PACKAGE_VERSION_NUMBER=370
+PACKAGE_VERSION_NUMBER=371
 PACKAGE_VERSION_SUFFIX="+"
 PACKAGE_DATE="DEV"
 AC_DEFINE_UNQUOTED(PACKAGE_VERSION_NUMBER,${PACKAGE_VERSION_NUMBER},[Define to the version number of this package.])
@@ -97,7 +97,21 @@ AH_TOP([#ifndef OSCONFIG_H
 #define HAVE_WINDOWS_H 1
 #define HAVE_WINSOCK_H 1
 #define ENVIRONMENT_PATH_SEPARATOR ';'
-#endif])
+#endif
+
+/* The C++11 STL header files are assumed to be present */
+#define HAVE_STL_ALGORITHM 1
+#define HAVE_STL_ATOMIC 1
+#define HAVE_STL_LIST 1
+#define HAVE_STL_MAP 1
+#define HAVE_STL_MEMORY 1
+#define HAVE_STL_STACK 1
+#define HAVE_STL_STRING 1
+#define HAVE_STL_SYSTEM_ERROR 1
+#define HAVE_STL_TUPLE 1
+#define HAVE_STL_TYPE_TRAITS 1
+#define HAVE_STL_VECTOR 1
+])
 
 AH_BOTTOM([#if defined(HAVE_CXX11) && defined(__cplusplus) && __cplusplus < 201103L
 #error \
@@ -134,8 +148,8 @@ fi
 if test "${CXXFLAGS}set" = set ; then
 	case "$CXX" in
 		c++|g++|gcc)
-		  CXXFLAGS="-Wall $pedantic"
-		  CFLAGS="-Wall $pedantic"
+		  CXXFLAGS="-Wall${pedantic:+ $pedantic}"
+		  CFLAGS="-Wall${pedantic:+ $pedantic}"
 		  ;;
 		cc++)
 		  CXXFLAGS="-Wall"
@@ -315,42 +329,44 @@ dnl -------------------------------------------------------
 dnl Check for sanitizer support
 dnl -------------------------------------------------------
 
-dnl --enable-sanitizers turns on AddressSanitizer for compile and link of
-dnl every DCMTK target. On Linux LeakSanitizer is also auto-enabled. The
-dnl feature exists to give the unit tests a real memory-error / leak
-dnl regression net; functional OFCHECK asserts alone cannot detect heap-only
-dnl leaks. CFLAGS, CXXFLAGS and LDFLAGS are appended in place; they flow
-dnl into the generated Makefiles via @CFLAGS@, @CXXFLAGS@, @LDFLAGS@.
-AC_MSG_CHECKING(whether to enable AddressSanitizer)
+dnl --enable-sanitizers enables AddressSanitizer, UndefinedBehaviorSanitizer
+dnl and (on Linux) LeakSanitizer when compiling and linking all DCMTK targets.
+dnl This allows the unit tests to detect memory errors, memory leaks and
+dnl undefined behavior, which OFCHECK assertions alone cannot detect.
+dnl CFLAGS, CXXFLAGS and LDFLAGS are appended in place; they flow into the
+dnl generated Makefiles via @CFLAGS@, @CXXFLAGS@, @LDFLAGS@.
+AC_MSG_CHECKING(whether to enable sanitizers)
 AC_ARG_ENABLE(sanitizers,
-[  --enable-sanitizers     compile with AddressSanitizer (and LeakSanitizer on Linux)
+[  --enable-sanitizers     compile with ASan and UBSan (and LSan on Linux)
   --disable-sanitizers    compile without sanitizers (default)],
 [ case "$enableval" in
   yes)
-    dnl AddressSanitizer everywhere; LeakSanitizer additionally on Linux
-    dnl (reliably supported there for GCC/Clang; on macOS/*BSD it is missing
-    dnl or runtime-gated, so we do not auto-enable it).
-    SANITIZER_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
+    dnl AddressSanitizer and UndefinedBehaviorSanitizer everywhere,
+    dnl LeakSanitizer additionally on Linux (reliably supported there for
+    dnl GCC/Clang; on macOS/*BSD it is missing or runtime-gated, so we do not
+    dnl auto-enable it).
+    SANITIZER_LIST="address,undefined"
     case "$host_os" in
       linux*)
-        SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=leak"
+        SANITIZER_LIST="$SANITIZER_LIST,leak"
         ;;
     esac
+    SANITIZER_CFLAGS="-fsanitize=$SANITIZER_LIST -fno-omit-frame-pointer -g"
     dnl Probe the actual compiler rather than matching its name: the driver
     dnl may be c++, cc++, CC, a ccache wrapper, etc. Require a successful
     dnl compile AND link, since the sanitizer runtime is pulled in at link
     dnl time (a single compile-and-link invocation exercises both).
     echo 'int main(void){return 0;}' > conftest_san.cc
     if $CXX $SANITIZER_CFLAGS conftest_san.cc -o conftest_san >/dev/null 2>&1; then
-      CFLAGS="$CFLAGS $SANITIZER_CFLAGS"
-      CXXFLAGS="$CXXFLAGS $SANITIZER_CFLAGS"
-      LDFLAGS="$LDFLAGS $SANITIZER_CFLAGS"
+      CFLAGS="${CFLAGS:+$CFLAGS }$SANITIZER_CFLAGS"
+      CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }$SANITIZER_CFLAGS"
+      LDFLAGS="${LDFLAGS:+$LDFLAGS }$SANITIZER_CFLAGS"
       case "$host_os" in
         linux*)
-          AC_MSG_RESULT([yes - AddressSanitizer and LeakSanitizer])
+          AC_MSG_RESULT([yes - AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer])
           ;;
         *)
-          AC_MSG_RESULT([yes - AddressSanitizer only (LeakSanitizer is only auto-enabled on Linux)])
+          AC_MSG_RESULT([yes - AddressSanitizer and UndefinedBehaviorSanitizer (LeakSanitizer is only auto-enabled on Linux)])
           ;;
       esac
     else
@@ -895,7 +911,7 @@ AS_HELP_STRING([--without-openssl], [don't include OpenSSL support])],
   esac ],
 [ SAVELIBS="$LIBS"
   LIBS="$LIBS -lssl -lcrypto $OPENSSLLIBS"
-  AC_TRY_LINK([#include <openssl/ssl.h>], [(void) TLSv1_method()],
+  AC_TRY_LINK([#include <openssl/ssl.h>], [(void) TLS_method()],
     [
       AC_TRY_COMPILE([#include <openssl/ssl.h>], [
 #if OPENSSL_VERSION_NUMBER < 0x10101000L
@@ -1084,13 +1100,14 @@ dnl -------------------------------------------------------
 AC_MY_LIB_PATH([libxml])
 
 LIBXMLCFLAGS=`xml2-config --cflags 2>/dev/null`
-if test "${LIBXMLCFLAGS+set}" = set; then
-  CXXFLAGS="$LIBXMLCFLAGS $CXXFLAGS"
-  CFLAGS="$LIBXMLCFLAGS $CFLAGS"
+dnl use -isystem (if supported) so that "make dependencies" ignores the libxml headers
+if test "$GXX" = yes; then
+  LIBXMLCFLAGS=`echo "$LIBXMLCFLAGS" | sed -e 's/^-I/-isystem /' -e 's/ -I/ -isystem /g'`
 fi
 LIBXMLLIBS=`xml2-config --libs 2>/dev/null`
 
 XMLLIBS=""
+use_libxml=no
 AC_MSG_CHECKING(whether to include libxml support)
 AH_TEMPLATE(WITH_LIBXML, [Define if we are compiling with libxml support.])
 AC_ARG_WITH(libxml,
@@ -1101,19 +1118,30 @@ AS_HELP_STRING([--without-libxml], [don't include libxml support])],
     AC_MSG_RESULT(yes)
     AC_DEFINE(WITH_LIBXML)
     XMLLIBS=$LIBXMLLIBS
+    use_libxml=yes
     ;;
   *)
     AC_MSG_RESULT(no)
     ;;
   esac ],
 [ SAVELIBS="$LIBS"
+  SAVECXXFLAGS="$CXXFLAGS"
   LIBS="$LIBS $LIBXMLLIBS"
+  CXXFLAGS="$LIBXMLCFLAGS $CXXFLAGS"
   AC_TRY_LINK([#include <libxml/parser.h>], [(void) xmlInitParser()],
     [ AC_MSG_RESULT(yes)
       AC_DEFINE(WITH_LIBXML)
-      XMLLIBS=$LIBXMLLIBS ],
+      XMLLIBS=$LIBXMLLIBS
+      use_libxml=yes ],
     [AC_MSG_RESULT(no)])
-  LIBS="$SAVELIBS"] )
+  LIBS="$SAVELIBS"
+  CXXFLAGS="$SAVECXXFLAGS"] )
+
+dnl only use the compiler flags for libxml if support is enabled
+if test "$use_libxml" = yes; then
+  CXXFLAGS="$LIBXMLCFLAGS $CXXFLAGS"
+  CFLAGS="$LIBXMLCFLAGS $CFLAGS"
+fi
 
 dnl -------------------------------------------------------
 dnl Check for libwrap (TCP wrapper) support
@@ -1168,7 +1196,7 @@ AC_MY_OPENJPEG_PATH()
 
 AC_MSG_CHECKING(whether to include OpenJPEG support)
 AH_TEMPLATE(WITH_OPENJPEG, [Define if we are compiling with OpenJPEG support.])
-AC_ARG_WITH(libwrap,
+AC_ARG_WITH(openjpeg,
 [AS_HELP_STRING([--with-openjpeg], [include OpenJPEG support (default: auto)])
 AS_HELP_STRING([--without-openjpeg], [don't include OpenJPEG support])],
 [ case "$withval" in
@@ -1413,291 +1441,39 @@ AC_ARG_ENABLE(builtin-oficonv,
 
 
 dnl -------------------------------------------------------
+dnl Check for Graphviz (dot) for the HTML documentation
+dnl -------------------------------------------------------
+
+DOXYGEN_HAVE_DOT=NO
+DOXYGEN_DOT_PATH=""
+AC_ARG_WITH(graphviz,
+[AS_HELP_STRING([--with-graphviz], [use Graphviz (dot) for diagrams in HTML documentation (default: auto)])
+AS_HELP_STRING([--without-graphviz], [don't use Graphviz for HTML documentation])],
+[], [with_graphviz=auto])
+if test "$with_graphviz" != "no"; then
+  AC_PATH_PROG(DOT, dot)
+  if test -n "$DOT"; then
+    DOXYGEN_HAVE_DOT=YES
+    DOXYGEN_DOT_PATH=`dirname "$DOT"`
+  elif test "$with_graphviz" = "yes"; then
+    AC_MSG_WARN([Graphviz (dot) not found, diagrams in HTML documentation are disabled])
+  fi
+fi
+AC_MSG_CHECKING(whether to use Graphviz for HTML documentation)
+if test "$DOXYGEN_HAVE_DOT" = "YES"; then
+  AC_MSG_RESULT(yes)
+else
+  AC_MSG_RESULT(no)
+fi
+AC_SUBST(DOXYGEN_HAVE_DOT)
+AC_SUBST(DOXYGEN_DOT_PATH)
+
+
+dnl -------------------------------------------------------
 dnl C++11 support
 dnl -------------------------------------------------------
 
 AX_CXX_COMPILE_STDCXX([11], [noext], [mandatory])
-
-dnl -------------------------------------------------------
-dnl Enable/Disable STL support
-dnl -------------------------------------------------------
-
-ac_enable_stl="yes"
-AC_MSG_CHECKING(whether to enable STL support)
-AC_ARG_ENABLE(stl,
-[  --enable-stl            use C++ STL (default)
-  --disable-stl           do not use C++ STL],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl="yes"
-   ;;
-
-  *)
-    ac_enable_stl="no"
-    ;;
-  esac ]
-)
-AC_MSG_RESULT($ac_enable_stl)
-
-ac_enable_stl_vector="auto"
-AC_MSG_CHECKING(whether to enable STL vector support)
-AC_ARG_ENABLE(stl-vector,
-[  --enable-stl-vector     use C++ STL vector
-  --disable-stl-vector    do not use C++ STL vector],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_vector="yes"
-   ;;
-
-  *)
-    ac_enable_stl_vector="no"
-    ;;
-  esac]
-)
-if test "$ac_enable_stl_vector" = "auto"; then
-  ac_enable_stl_vector="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_vector" = "yes"; then
-  AC_DEFINE(HAVE_STL_VECTOR, 1, [Define if STL's vector should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_vector)
-
-ac_enable_stl_algorithm="auto"
-AC_MSG_CHECKING(whether to enable STL algorithm support)
-AC_ARG_ENABLE(stl-algorithm,
-[  --enable-stl-algorithm  use C++ STL algorithm
-  --disable-stl-algorithm do not use C++ STL algorithm],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_algorithm="yes"
-   ;;
-
-  *)
-    ac_enable_stl_algorithm="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_algorithm" = "auto"; then
-  ac_enable_stl_algorithm="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_algorithm" = "yes"; then
-  AC_DEFINE(HAVE_STL_ALGORITHM, 1, [Define if STL's algorithm should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_algorithm)
-
-ac_enable_stl_list="auto"
-AC_MSG_CHECKING(whether to enable STL list support)
-AC_ARG_ENABLE(stl-list,
-[  --enable-stl-list       use C++ STL list
-  --disable-stl-list      do not use C++ STL list],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_list="yes"
-   ;;
-
-  *)
-    ac_enable_stl_list="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_list" = "auto"; then
-  ac_enable_stl_list="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_list" = "yes"; then
-  AC_DEFINE(HAVE_STL_LIST, 1, [Define if STL's list should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_list)
-
-ac_enable_stl_map="auto"
-AC_MSG_CHECKING(whether to enable STL map support)
-AC_ARG_ENABLE(stl-map,
-[  --enable-stl-map        use C++ STL map
-  --disable-stl-map       do not use C++ STL map],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_map="yes"
-   ;;
-
-  *)
-    ac_enable_stl_map="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_map" = "auto"; then
-  ac_enable_stl_map="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_map" = "yes"; then
-  AC_DEFINE(HAVE_STL_MAP, 1, [Define if STL's map should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_map)
-
-ac_enable_stl_memory="auto"
-AC_MSG_CHECKING(whether to enable STL memory support)
-AC_ARG_ENABLE(stl-memory,
-[  --enable-stl-memory     use C++ STL memory
-  --disable-stl-memory    do not use C++ STL memory],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_memory="yes"
-   ;;
-
-  *)
-    ac_enable_stl_memory="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_memory" = "auto"; then
-  ac_enable_stl_memory="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_memory" = "yes"; then
-  AC_DEFINE(HAVE_STL_MEMORY, 1, [Define if STL's memory should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_memory)
-
-ac_enable_stl_stack="auto"
-AC_MSG_CHECKING(whether to enable STL stack support)
-AC_ARG_ENABLE(stl-stack,
-[  --enable-stl-stack      use C++ STL stack
-  --disable-stl-stack     do not use C++ STL stack],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_stack="yes"
-   ;;
-
-  *)
-    ac_enable_stl_stack="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_stack" = "auto"; then
-  ac_enable_stl_stack="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_stack" = "yes"; then
-  AC_DEFINE(HAVE_STL_STACK, 1, [Define if STL's stack should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_stack)
-
-ac_enable_stl_string="auto"
-AC_MSG_CHECKING(whether to enable STL string support)
-AC_ARG_ENABLE(stl-string,
-[  --enable-stl-string     use C++ STL string
-  --disable-stl-string    do not use C++ STL string],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_string="yes"
-   ;;
-
-  *)
-    ac_enable_stl_string="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_string" = "auto"; then
-  ac_enable_stl_string="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_string" = "yes"; then
-  AC_DEFINE(HAVE_STL_STRING, 1, [Define if STL's string should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_string)
-
-ac_enable_stl_type_traits="auto"
-AC_MSG_CHECKING(whether to enable STL type-traits support)
-AC_ARG_ENABLE(stl-type-traits,
-[  --enable-stl-type-traits
-                          use C++ STL type-traits
-  --disable-stl-type-traits
-                          do not use C++ STL type-traits],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_type_traits="yes"
-   ;;
-
-  *)
-    ac_enable_stl_type_traits="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_type_traits" = "auto"; then
-  ac_enable_stl_type_traits="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_type_traits" = "yes"; then
-  AC_DEFINE(HAVE_STL_TYPE_TRAITS, 1, [Define if STL's type traits should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_type_traits)
-
-ac_enable_stl_tuple="auto"
-AC_MSG_CHECKING(whether to enable STL tuple support)
-AC_ARG_ENABLE(stl-tuple,
-[  --enable-stl-tuple      use C++ STL tuple
-  --disable-stl-tuple     do not use C++ STL tuple],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_tuple="yes"
-   ;;
-
-  *)
-    ac_enable_stl_tuple="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_tuple" = "auto"; then
-  ac_enable_stl_tuple="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_tuple" = "yes"; then
-  AC_DEFINE(HAVE_STL_TUPLE, 1, [Define if STL's tuple should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_tuple)
-
-ac_enable_stl_system_error="auto"
-AC_MSG_CHECKING(whether to enable STL system_error support)
-AC_ARG_ENABLE(stl-system-error,
-[  --enable-stl-system-error
-                          use C++ STL system_error
-  --disable-stl-system_error
-                          do not use C++ STL system_error],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_system_error="yes"
-   ;;
-
-  *)
-    ac_enable_stl_system_error="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_system_error" = "auto"; then
-  ac_enable_stl_system_error="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_system_error" = "yes"; then
-  AC_DEFINE(HAVE_STL_SYSTEM_ERROR, 1, [Define if STL's system_error should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_system_error)
-
-ac_enable_stl_atomic="auto"
-AC_MSG_CHECKING(whether to enable STL atomic support)
-AC_ARG_ENABLE(stl-atomic,
-[  --enable-stl-atomic
-                          use C++ STL atomic
-  --disable-stl-atomic
-                          do not use C++ STL atomic],
-[ case "$enableval" in
-  yes)
-   ac_enable_stl_atomic="yes"
-   ;;
-
-  *)
-    ac_enable_stl_atomic="no"
-    ;;
-  esac ]
-)
-if test "$ac_enable_stl_atomic" = "auto"; then
-  ac_enable_stl_atomic="$ac_enable_stl"
-fi
-if test "$ac_enable_stl_atomic" = "yes"; then
-    AC_DEFINE(HAVE_STL_ATOMIC, 1, [Define if STL's atomic should be used.])
-fi
-AC_MSG_RESULT($ac_enable_stl_atomic)
-
 
 dnl -------------------------------------------------------
 dnl Test for some additional functions and keywords

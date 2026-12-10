@@ -35,6 +35,13 @@ PACKAGE_STRING = @PACKAGE_STRING@
 PACKAGE_BUGREPORT = @PACKAGE_BUGREPORT@
 
 #
+# Graphviz (dot) support for the HTML documentation
+#
+
+DOXYGEN_HAVE_DOT = @DOXYGEN_HAVE_DOT@
+DOXYGEN_DOT_PATH = @DOXYGEN_DOT_PATH@
+
+#
 # Definition of dependencies file
 #
 
@@ -52,7 +59,7 @@ DEBUG = @DEBUG@
 #
 
 # We want the old behavior of OFString(NULL) for now, no crashes.
-GLOBALDEFS = @DEFS@ -DUSE_NULL_SAFE_OFSTRING -DDCMTK_BUILD_IN_PROGRESS
+GLOBALDEFS = @DEFS@ -DDCMTK_BUILD_IN_PROGRESS
 # -DDCMTK_BUILD_DATE=\"YYYY-MM-DD\"
 
 #
@@ -94,6 +101,15 @@ DISTTRASH = $(TRASH) Makefile *.cache *.log *.status
 includes = -I. -I$(srcdir) -I$(top_srcdir)/include -I$(configdir)/include $(LOCALINCLUDES) @CHARCONVINCLUDES@
 defines = $(GLOBALDEFS) $(LOCALDEFS) $(DEBUG) $(LOCALDEBUG)
 
+
+#
+# pseudo targets (additional ones are declared in the respective Makefile)
+#
+.PHONY: all include-all libsrc-all apps-all tests-all check check-exhaustive \
+	install install-all install-bin install-doc install-data install-etc \
+	install-lib install-include install-support include-install \
+	libsrc-install apps-install docs-install data-install etc-install \
+	install-man install-html html man clean distclean dependencies
 
 .SUFFIXES:
 .SUFFIXES: .o .cc .c .h

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2015-2017, J. Riesmeier, Oldenburg, Germany
+ *  Copyright (C) 2015-2026, J. Riesmeier, Oldenburg, Germany
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -116,7 +116,7 @@ class SRTestTemplate1501
         OFCHECK(addContentItem(RT_contains, VT_Container, DSRCodedEntryValue("125007,", "DCM", "Measurement Group")).good());
         /* ... and add two measurements, one referring to the other */
         OFCHECK(addChildContentItem(RT_contains, VT_Num, DSRCodedEntryValue("12345", "99TEST", "Some Measurement")).good());
-        const size_t nodeID = getNodeID();
+        const NodeID nodeID = getNodeID();
         OFCHECK(addContentItem(RT_contains, VT_Num, DSRCodedEntryValue("09876", "99TEST", "Some other Measurement")).good());
         OFCHECK(addByReferenceRelationship(RT_inferredFrom, nodeID) > 0);
         /* update by-reference relationships (prepare for cloning) */
@@ -157,6 +157,32 @@ class SRTestRootTemplate
         setExtensible();
         /* make sure that at least the root CONTAINER is there */
         OFCHECK(addContentItem(RT_isRoot, VT_Container, DSRCodedEntryValue("1234", "99TEST", "Some test code")).good());
+    }
+};
+
+
+/* minimal test class for root template that includes the same sub-template twice */
+class SRTestRootTemplateWith1501Twice
+  : public DSRRootTemplate
+{
+
+  public:
+
+    SRTestRootTemplateWith1501Twice()
+      : DSRRootTemplate(DT_ComprehensiveSR, "0816", "99TEST")
+    {
+        setExtensible();
+        /* make sure that at least the root CONTAINER is there */
+        OFCHECK(addContentItem(RT_isRoot, VT_Container, DSRCodedEntryValue("1234", "99TEST", "Some test code")).good());
+        /* ... and include the same sub-template (with by-reference relationship) twice */
+        const DSRSharedSubTemplate subTempl(new SRTestTemplate1501());
+        OFCHECK(includeTemplate(subTempl, AM_belowCurrent, RT_contains).good());
+        OFCHECK(includeTemplate(subTempl, AM_afterCurrent, RT_contains).good());
+        /* ... and add two content items, one referring to the other */
+        OFCHECK(addContentItem(RT_contains, VT_Text, AM_afterCurrent) > 0);
+        const NodeID nodeID = getNodeID();
+        OFCHECK(addContentItem(RT_contains, VT_Text, AM_afterCurrent) > 0);
+        OFCHECK(addByReferenceRelationship(RT_inferredFrom, nodeID) > 0);
     }
 };
 
@@ -358,4 +384,72 @@ OFTEST(dcmsr_templateWithByReferenceRelationship_2)
     /* and, finally, set its content as the document tree */
     OFCHECK(doc.setTreeFromRootTemplate(rootTempl, OFTrue /*expandTree*/).good());
     OFCHECK_EQUAL(doc.getTree().countNodes(), 8);
+}
+
+
+OFTEST(dcmsr_templateWithByReferenceRelationship_3)
+{
+    /* create a root template that includes the same sub-template twice:
+     *   1          CONTAINER (root)
+     *   1.1        included TID 1501: CONTAINER
+     *   1.1.1.1    contains NUM
+     *   1.1.1.2    contains NUM
+     *   1.1.1.2.1  inferred from 1.1.1.1
+     *   1.2        included TID 1501: (same content items as above)
+     *   1.3        contains TEXT
+     *   1.4        contains TEXT
+     *   1.4.1      inferred from 1.3
+     */
+    SRTestRootTemplateWith1501Twice templ;
+    OFCHECK_EQUAL(templ.countNodes(OFTrue /*searchIntoSubTemplates*/, OFFalse /*countIncludedTemplateNodes*/), 12);
+    /* the node IDs of the target content items are identical, so the first one is referenced */
+    OFCHECK(templ.updateByReferenceRelationships(OFTrue /*includedTemplates*/).good());
+    size_t count = 0;
+    DSRIncludedTemplateNodeCursor cursor;
+    if (templ.getTree().getCursorToRootNode(cursor))
+    {
+        do {
+            const DSRDocumentTreeNode *treeNode = cursor.getNode();
+            if ((treeNode != NULL) && (treeNode->getValueType() == DSRTypes::VT_byReference))
+            {
+                const DSRByReferenceTreeNode *node = OFstatic_cast(const DSRByReferenceTreeNode *, treeNode);
+                OFCHECK_EQUAL(node->getReferencedContentItem(), (count < 2) ? "1.1.1.1" : "1.3");
+                OFCHECK(node->hasValidValue());
+                ++count;
+            }
+        } while (cursor.iterate());
+    }
+    OFCHECK_EQUAL(count, 3);
+}
+
+
+OFTEST(dcmsr_countChildNodesInTemplates)
+{
+    /* create a root template with two included sub-templates (see above):
+     *   1      CONTAINER (root)
+     *   1.1    included TID 1003: PNAME
+     *   1.2    included TID 1410: CONTAINER
+     *   1.2.1  contains TEXT
+     *   1.2.2  contains UIDREF
+     */
+    SRTestTemplate1500 templ;
+    DSRIncludedTemplateNodeCursor cursor;
+    if (templ.getTree().getCursorToRootNode(cursor))
+    {
+        /* the included template nodes and their content items are counted */
+        OFCHECK_EQUAL(cursor.countChildNodes(), 6);
+        OFCHECK_EQUAL(cursor.countChildNodes(OFFalse /*searchIntoSub*/), 2);
+        /* the first included template consists of a single content item */
+        OFCHECK(cursor.gotoChild() > 0);
+        OFCHECK_EQUAL(cursor.countChildNodes(), 1);
+        OFCHECK_EQUAL(cursor.countChildNodes(OFFalse /*searchIntoSub*/), 1);
+        /* the second one consists of a CONTAINER with two child nodes */
+        OFCHECK(cursor.gotoNext() > 0);
+        OFCHECK_EQUAL(cursor.countChildNodes(), 3);
+        OFCHECK_EQUAL(cursor.countChildNodes(OFFalse /*searchIntoSub*/), 1);
+        OFCHECK(cursor.gotoChild() > 0);
+        OFCHECK_EQUAL(cursor.countChildNodes(), 2);
+        OFCHECK_EQUAL(cursor.countChildNodes(OFFalse /*searchIntoSub*/), 2);
+    } else
+        OFCHECK_FAIL("could not get cursor to root node");
 }

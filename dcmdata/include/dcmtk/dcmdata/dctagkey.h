@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2022, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -26,8 +26,15 @@
 
 #include "dcmtk/ofstd/ofstream.h"
 #include "dcmtk/ofstd/ofstring.h"
+#include "dcmtk/ofstd/oftypes.h"
 #include "dcmtk/ofstd/ofdiag.h"
 #include "dcmtk/dcmdata/dcdefine.h"
+
+// include this file in doxygen documentation
+
+/** @file dctagkey.h
+ *  @brief definitions for class DcmTagKey
+ */
 
 /*
 ** Defines
@@ -92,7 +99,7 @@ public:
      */
     inline Uint16 getElement() const;
 
-    /** returns base tag, i.e. in case of a repeating group tag always the base
+    /** returns base tag, i.e.\ in case of a repeating group tag always the base
      *  group number 0x5000 (curve) or 0x6000 (overlay) is used. For non-repeating
      *  group tags "this" tag key is returned.
      *  @return returns the base tag of the tag key
@@ -105,7 +112,7 @@ public:
      */
     inline OFBool isGroupLength() const;
 
-    /** returns true if the tag key is private, i.e. whether it has an odd group
+    /** returns true if the tag key is private, i.e.\ whether it has an odd group
      *  number. Also hasValidGroup() is called.
      *  @return returns OFTrue if group is private and valid.
      */

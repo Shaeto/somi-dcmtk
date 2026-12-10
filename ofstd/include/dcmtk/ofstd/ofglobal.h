@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1997-2024, OFFIS e.V.
+ *  Copyright (C) 1997-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,12 +28,12 @@
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/ofstd/ofthread.h"  /* for class OFBool */
 
-#if defined(HAVE_STL_ATOMIC) && defined(WITH_THREADS)
+#ifdef WITH_THREADS
 #include <atomic>
 #endif
 
-/** Template class which allows to declare global objects that are
- *  protected by a Read/Write Lock if used in multi-thread applications.
+/** Template class which allows to declare global objects that are protected
+ *  by a Read/Write Lock. The lock is only used in multi-thread applications.
  *  Must be compiled with -DWITH_THREADS for multi-thread-operation.
  *  Template class T must have copy constructor and assignment operator.
  */
@@ -127,9 +127,10 @@ private:
 
 };
 
-#if defined(HAVE_STL_ATOMIC) && defined(WITH_THREADS)
-/** template specialization for OFGlobal<OFBool> that uses a std::atomic flag
- *  without read-write lock and is lock-free (and thus much more efficient) on many platforms.
+#ifdef WITH_THREADS
+/** template specialization for OFGlobal<OFBool> that uses a std::atomic flag.
+ *  It does not need a read-write lock and is lock-free (and thus much more efficient)
+ *  on many platforms.
  */
 template <> class OFGlobal<OFBool>
 {
@@ -190,6 +191,6 @@ private:
   const OFGlobal<OFBool>& operator=(const OFGlobal<OFBool>& arg);
 
 };
-#endif
+#endif /* WITH_THREADS */
 
 #endif

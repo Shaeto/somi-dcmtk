@@ -816,6 +816,7 @@ struct DCMTK_DCMNET_EXPORT T_DIMSE_StoreProgress { /* progress structure for sto
 } ;
 
 
+/// callback function reporting the progress of sending a C-STORE request (SCU)
 typedef void (*DIMSE_StoreUserCallback)(
     void *callbackData,
     T_DIMSE_StoreProgress *progress,
@@ -848,6 +849,7 @@ DIMSE_storeUser(
         /* in */
         long imageFileTotalBytes=0);
 
+/// callback function reporting the progress of receiving a C-STORE request (SCP)
 typedef void (*DIMSE_StoreProviderCallback)(
     /* in */
     void *callbackData,
@@ -887,6 +889,7 @@ DIMSE_sendStoreResponse(T_ASC_Association * assoc,
  */
 
 
+/// callback function called for each C-FIND response received (SCU)
 typedef void (*DIMSE_FindUserCallback)(
         /* in */
         void *callbackData,
@@ -914,6 +917,7 @@ DIMSE_findUser(
          */
         DcmDataset **statusDetail);
 
+/// callback function for generating the C-FIND responses (SCP)
 typedef void (*DIMSE_FindProviderCallback)(
         /* in */
         void *callbackData,
@@ -951,12 +955,14 @@ DIMSE_sendFindResponse(T_ASC_Association * assoc,
  * Query/Retrieve Service Class (MOVE)
  */
 
+/// callback function called for each C-MOVE response received (SCU)
 typedef void (*DIMSE_MoveUserCallback)(
         /* in */
         void *callbackData,
         T_DIMSE_C_MoveRQ *request,
         int responseCount, T_DIMSE_C_MoveRSP *response);
 
+/// callback function for handling the C-STORE sub-operations of a C-MOVE or C-GET request (SCU)
 typedef void (*DIMSE_SubOpProviderCallback)(void *subOpCallbackData,
         T_ASC_Network *net, T_ASC_Association **subOpAssoc);
 
@@ -983,6 +989,7 @@ DIMSE_moveUser(
         DcmDataset **responseIdentifers,
         OFBool ignorePendingDatasets = OFFalse);
 
+/// callback function for generating the C-MOVE responses (SCP)
 typedef void (*DIMSE_MoveProviderCallback)(
         /* in */
         void *callbackData,
@@ -1019,6 +1026,7 @@ DIMSE_sendMoveResponse(T_ASC_Association * assoc,
  * Query/Retrieve Service Class (GET)
  */
 
+/// callback function called for each C-GET response received (SCU)
 typedef void (*DIMSE_GetUserCallback)(
         /* in */
         void *callbackData,
@@ -1050,6 +1058,7 @@ DIMSE_getUser(
         DcmDataset **statusDetail,
         DcmDataset **responseIdentifers);
 
+/// callback function for generating the C-GET responses (SCP)
 typedef void (*DIMSE_GetProviderCallback)(
         /* in */
         void *callbackData,
@@ -1113,8 +1122,8 @@ typedef void (*DIMSE_ProgressCallback)(void *callbackContext,
 
 /** send a DIMSE command and possibly also instance data from a file via network to another
  *  DICOM application.
- *  @param assoc           The association (network connection to another DICOM application).
- *  @param presId          The ID of the presentation context which shall be used
+ *  @param association     The association (network connection to another DICOM application).
+ *  @param presID          The ID of the presentation context which shall be used
  *  @param msg             Structure that represents a certain DIMSE command which shall be sent.
  *  @param statusDetail    Detailed information with regard to the status information which is captured
  *                         in the status element (0000,0900). Note that the value for element (0000,0900)
@@ -1140,8 +1149,8 @@ DIMSE_sendMessageUsingFileData(T_ASC_Association *association,
 
 /** send a DIMSE command and possibly also instance data from a data object via network
  *  to another DICOM application.
- *  @param assoc            The association (network connection to another DICOM application).
- *  @param presId           The ID of the presentation context which shall be used
+ *  @param association      The association (network connection to another DICOM application).
+ *  @param presID           The ID of the presentation context which shall be used
  *  @param msg              Structure that represents a certain DIMSE command which shall be sent.
  *  @param statusDetail     Detailed information with regard to the status information which is captured
  *                          in the status element (0000,0900). Note that the value for element (0000,0900)
@@ -1165,12 +1174,12 @@ DIMSE_sendMessageUsingMemoryData(T_ASC_Association *association,
                   DcmDataset **commandSet=NULL);
 
 /** receive a DIMSE command via network from another DICOM application.
- *  @param assoc        The association (network connection to another DICOM application).
+ *  @param association  The association (network connection to another DICOM application).
  *  @param blocking     The blocking mode for reading data (either DIMSE_BLOCKING or DIMSE_NONBLOCKING)
  *  @param timeout      Timeout interval for receiving data. If the blocking mode is DIMSE_NONBLOCKING
  *                      and we are trying to read data from the incoming socket stream and no data has
  *                      been received after timeout seconds, an error will be reported.
- *  @param presId       [out] Contains in the end the ID of the presentation context which was specified in the DIMSE command.
+ *  @param presID       [out] Contains in the end the ID of the presentation context which was specified in the DIMSE command.
  *  @param msg          [out] Contains in the end information which represents a certain DIMSE command which was received.
  *  @param statusDetail [out] If a non-NULL value is passed this variable will in the end contain detailed
  *                      information with regard to the status information which is captured in the status
@@ -1193,7 +1202,7 @@ DIMSE_receiveCommand(T_ASC_Association *association,
                      DcmDataset **commandSet=NULL);
 
 /** receive one data set (of instance data) via network from another DICOM application and store in memory
- *  @param assoc           The association (network connection to another DICOM application).
+ *  @param association     The association (network connection to another DICOM application).
  *  @param blocking        The blocking mode for receiving data (either DIMSE_BLOCKING or DIMSE_NONBLOCKING)
  *  @param timeout         Timeout interval for receiving data (if the blocking mode is DIMSE_NONBLOCKING).
  *  @param presID          [out] Contains in the end the ID of the presentation context which was used in the PDVs
@@ -1202,7 +1211,7 @@ DIMSE_receiveCommand(T_ASC_Association *association,
  *  @param dataObject      [out] Contains in the end the information which was received over the network.
  *                         Note that this function assumes that either imageFileName or imageDataSet does not equal NULL.
  *  @param callback        Pointer to a function which shall be called to indicate progress.
- *  @param callbackData    Pointer to data which shall be passed to the progress indicating function
+ *  @param callbackContext Pointer to data which shall be passed to the progress indicating function
  *  @return EC_Normal if successful, an error code otherwise.
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -1249,8 +1258,6 @@ DIMSE_createFilestream(
  *                         that were received on the network. If the PDVs show different presentation context
  *                         IDs, this function will return an error.
  *  @param filestream      output stream to which the incoming dataset is written
- *  @param dataObject      [out] Contains in the end the information which was received over the network.
- *                         Note that this function assumes that either imageFileName or imageDataSet does not equal NULL.
  *  @param callback        Pointer to a function which shall be called to indicate progress.
  *  @param callbackData    Pointer to data which shall be passed to the progress indicating function
  *  @return EC_Normal if successful, an error code otherwise.

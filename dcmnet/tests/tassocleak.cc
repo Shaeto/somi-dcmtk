@@ -325,4 +325,110 @@ OFTEST(dcmnet_scp_assocRQ_zeroTransferSyntax_no_leak)
     OFCHECK(joinResult != OFThread::busy);
 }
 
+
+/* Let a client connect to an acceptor network, send the given bytes (if any)
+ * and close the connection again. Then try to receive an association on the
+ * acceptor side.
+ *
+ * @param  data             bytes sent by the client before closing (may be NULL)
+ * @param  dataLen          number of bytes to be sent
+ * @param  transportClosed  receives OFTrue if the DUL has closed its end of
+ *                          the transport connection on its own
+ * @return result of ASC_receiveAssociation()
+ */
+static OFCondition receive_from_closing_client(unsigned char *data, size_t dataLen, OFBool &transportClosed)
+{
+    OFCondition result = EC_IllegalCall;
+    transportClosed = OFFalse;
+
+    T_ASC_Network *net = NULL;
+    OFCHECK(ASC_initializeNetwork(NET_ACCEPTOR, 0 /* OS chooses a free port */, 5, &net).good());
+    if (net == NULL)
+        return result;
+
+    DcmNativeSocketType sock = connect_loopback(OFstatic_cast(Uint16, net->acceptorPort));
+    OFCHECK(sock != OFstatic_cast(DcmNativeSocketType, -1));
+    if (sock != OFstatic_cast(DcmNativeSocketType, -1))
+    {
+        // The listen socket is already bound and listening, so the connection
+        // is established via the TCP backlog and the client can send its data
+        // and close the connection before the acceptor has accepted it.
+        DcmTCPConnection conn(sock); // takes ownership of the socket
+        if (dataLen > 0)
+            OFCHECK(conn.write(data, dataLen) == OFstatic_cast(ssize_t, dataLen));
+        conn.close();
+
+        T_ASC_Association *assoc = NULL;
+        result = ASC_receiveAssociation(net, &assoc, ASC_DEFAULTMAXPDU, NULL, NULL,
+            OFFalse /* useSecureLayer */, DUL_NOBLOCK, 5);
+        OFCHECK(assoc != NULL);
+        if (assoc != NULL)
+        {
+            transportClosed = (DUL_getTransportConnection(assoc->DULassociation) == NULL);
+            ASC_dropAssociation(assoc);
+            ASC_destroyAssociation(&assoc);
+        }
+    }
+    ASC_dropNetwork(&net);
+    return result;
+}
+
+
+/* Regression test for a socket leak in the DUL state machine: if the peer
+ * closed the TCP connection before sending an A-ASSOCIATE-RQ (as port scanners
+ * and the TCP health checks of load balancers do), AA-5 only stopped the ARTIM
+ * timer and moved to the idle state, but left the socket open. Whether the
+ * file descriptor was ever released then depended on the calling application.
+ */
+OFTEST(dcmnet_receiveAssociation_early_close_no_socket_leak)
+{
+    OFStandard::initializeNetwork();
+    const OFBool oldLookup = dcmDisableGethostbyaddr.get();
+    dcmDisableGethostbyaddr.set(OFTrue);
+    OFBool transportClosed = OFFalse;
+
+    // connection closed without any data
+    receive_from_closing_client(NULL, 0, transportClosed);
+    OFCHECK(transportClosed);
+
+    // connection closed within the PDU header
+    unsigned char partialHeader[] = { DUL_TYPEASSOCIATERQ, 0x00, 0x00 };
+    receive_from_closing_client(partialHeader, sizeof(partialHeader), transportClosed);
+    OFCHECK(transportClosed);
+
+    dcmDisableGethostbyaddr.set(oldLookup);
+}
+
+
+/* If the peer does not send an A-ASSOCIATE-RQ at all, the DUL state machine
+ * handles this without an error. ASC_receiveAssociation() must nevertheless
+ * not report a success in this case, since there is no association that the
+ * caller could acknowledge or reject.
+ */
+OFTEST(dcmnet_receiveAssociation_fails_without_association_request)
+{
+    OFStandard::initializeNetwork();
+    const OFBool oldLookup = dcmDisableGethostbyaddr.get();
+    dcmDisableGethostbyaddr.set(OFTrue);
+    OFBool transportClosed = OFFalse;
+
+    // connection closed without any data
+    OFCHECK(receive_from_closing_client(NULL, 0, transportClosed) == DUL_NETWORKCLOSED);
+
+    // connection closed within the PDU header
+    unsigned char partialHeader[] = { DUL_TYPEASSOCIATERQ, 0x00, 0x00 };
+    OFCHECK(receive_from_closing_client(partialHeader, sizeof(partialHeader), transportClosed) == DUL_NETWORKCLOSED);
+
+    // A-ABORT PDU instead of an A-ASSOCIATE-RQ PDU
+    unsigned char abortPDU[] = { DUL_TYPEABORT, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00 };
+    OFCHECK(receive_from_closing_client(abortPDU, sizeof(abortPDU), transportClosed) == DUL_PEERABORTEDASSOCIATION);
+    OFCHECK(transportClosed);
+
+    // A-RELEASE-RQ PDU instead of an A-ASSOCIATE-RQ PDU
+    unsigned char releasePDU[] = { DUL_TYPERELEASERQ, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00 };
+    OFCHECK(receive_from_closing_client(releasePDU, sizeof(releasePDU), transportClosed) == DUL_UNEXPECTEDPDU);
+
+    dcmDisableGethostbyaddr.set(oldLookup);
+}
+
 #endif // WITH_THREADS

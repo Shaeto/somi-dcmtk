@@ -21,14 +21,14 @@ LOCALLIBS = -lofstd -loficonv $(CHARCONVLIBS) $(MATHLIBS)
 LOCALTRASH = *.out testfile.\$$\$$\$$
 
 test_objs = tests.o tatof.o tmap.o tvec.o tfilsys.o tftoa.o tthread.o \
-	tbase64.o tstring.o tstrutl.o tlist.o tstack.o tofdatim.o tofstd.o \
-	tmarkup.o tchrenc.o txml.o tuuid.o toffile.o tmem.o toption.o \
-	ttuple.o tlimits.o tvariant.o terror.o tipc.o tstl.o
+	tbase64.o tstring.o tstrutl.o tlist.o tstack.o tofdate.o toftime.o \
+	tofdatim.o tofstd.o tmarkup.o tchrenc.o txml.o tuuid.o toffile.o \
+	tmem.o toption.o ttuple.o tlimits.o tvariant.o terror.o tipc.o tstl.o
 objs = $(test_objs)
-progs = tests oficonv_tests
+progs = tests
 
 
-all: $(progs)
+all: $(progs) oficonv_tests
 
 tests: $(test_objs)
 	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $(test_objs) $(LOCALLIBS) $(LIBS)
@@ -45,8 +45,10 @@ oficonv_objs = $(oficonvtest)/tests.o $(oficonvtest)/oficonv_tests.o \
 .PHONY: oficonv_tests
 
 
-oficonv_tests:
-	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $(oficonvtest)/tests $(oficonv_objs) $(LOCALLIBS) $(LIBS)
+oficonv_tests: $(oficonvtest)/tests
+
+$(oficonvtest)/tests: $(oficonv_objs)
+	$(CXX) $(CXXFLAGS) $(LIBDIRS) $(LDFLAGS) -o $@ $(oficonv_objs) $(LOCALLIBS) $(LIBS)
 
 
 check: tests
@@ -68,6 +70,6 @@ distclean: clean
 
 
 dependencies:
-	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) *.cc  > $(DEP)
+	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) `ls $(objs:.o=.cc) 2>/dev/null`  > $(DEP)
 
 include $(DEP)

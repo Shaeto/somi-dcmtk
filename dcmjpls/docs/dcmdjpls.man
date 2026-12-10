@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page dcmdjpls Decode JPEG-LS compressed DICOM file
+\page dcmdjpls Decode JPEG-LS-compressed DICOM file
 \else
-\page dcmdjpls dcmdjpls: Decode JPEG-LS compressed DICOM file
+\page dcmdjpls dcmdjpls: Decode JPEG-LS-compressed DICOM file
 \endif
 
 \section dcmdjpls_synopsis SYNOPSIS
@@ -234,7 +234,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmdjpls_command_line COMMAND LINE
 
@@ -276,10 +277,10 @@ It is an error if no data dictionary can be loaded.
 
 \section dcmdjpls_see_also SEE ALSO
 
-<b>dcmcjpls</b>(1)
+\ref dcmcjpls "dcmcjpls"(1)
 
 \section dcmdjpls_copyright COPYRIGHT
 
-Copyright (C) 2009-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 2009-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

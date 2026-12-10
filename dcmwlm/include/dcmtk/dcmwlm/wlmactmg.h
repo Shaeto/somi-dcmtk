@@ -29,11 +29,18 @@
 #include "dcmtk/dcmnet/dimse.h"    /* for T_DIMSE_BlockingMode */
 #include "dcmtk/dcmwlm/wltypdef.h" /* for WlmRefuseReasonType */
 
+// include this file in doxygen documentation
+
+/** @file wlmactmg.h
+ *  @brief definitions for class WlmActivityManager
+ */
+
+
 class WlmDataSource;
 class OFCondition;
 
-/** This class encapsulates data structures and operations for basic worklist management service
- *  class providers.
+/** Class encapsulating data structures and operations for basic worklist management
+ *  service class providers.
  */
 class DCMTK_DCMWLM_EXPORT WlmActivityManager
 {
@@ -198,6 +205,7 @@ class DCMTK_DCMWLM_EXPORT WlmActivityManager
   public:
       /** constructor.
        *  @param dataSourcev                         Pointer to the data source which shall be used.
+       *  @param transportLayerv                     Pointer to the transport layer which shall be used.
        *  @param opt_portv                           The port on which the application is supposed to listen.
        *  @param opt_refuseAssociationv              Specifies if an association shall always be refused by the SCP.
        *  @param opt_rejectWithoutImplementationUIDv Specifies if the application shall reject an association if no implementation class UID is provided by the calling SCU.
@@ -259,7 +267,7 @@ class DCMTK_DCMWLM_EXPORT WlmActivityManager
        *                \#i: process id of the worklist SCP application process handling the request<br>
        *                \#p: patient ID if present, otherwise empty string<br>
        *                \#t: timestamp in the format YYYYMMDDhhmmssffffff<br>
-       *                Default is #t.dump.
+       *                Default is \#t.dump.
        *  @return       OFTrue if path is accepted, OFFalse otherwise
        */
     OFBool setRequestFilePath(const OFString& path="", const OFString& format="#t.dump");
@@ -274,7 +282,7 @@ class DCMTK_DCMWLM_EXPORT WlmActivityManager
      */
     virtual void SetConnectionTimeout(int seconds);
 
-    /** Request stopping the service, i.e. makes sure that StartProvidingService()
+    /** Request stopping the service, i.e.\ makes sure that StartProvidingService()
      *  returns after the current client connection has been handled (or the connection timeout
      *  has been reached, see SetConnectionTimeout()). This function is thread safe and can be
      *  called from a different thread than the one running StartProvidingService().

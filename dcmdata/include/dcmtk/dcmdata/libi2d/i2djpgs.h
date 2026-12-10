@@ -27,6 +27,12 @@
 #include "dcmtk/ofstd/offile.h"
 #include "dcmtk/ofstd/oflist.h"
 
+// include this file in doxygen documentation
+
+/** @file i2djpgs.h
+ *  @brief definitions for class I2DJpegSource
+ */
+
 /**
  * JPEG markers consist of one or more 0xFF bytes, followed by a marker code byte
  * (which is not an FF). This enum lists the second byte of all these markers.
@@ -104,8 +110,8 @@ enum E_JPGMARKER
 };
 
 /**
- * Struct that represents a marker in a JPEG file, i.e. it consists
- * of the byte position of the marker and the marker code itself
+ * Struct that represents a marker in a JPEG file. It consists of the
+ * byte position of the marker and the marker code itself.
  */
 struct DCMTK_I2D_EXPORT JPEGFileMapEntry
 {
@@ -115,9 +121,10 @@ struct DCMTK_I2D_EXPORT JPEGFileMapEntry
     E_JPGMARKER marker;
 };
 
-/** This is a I2DImgSource implementation that can parse JPEG files and convert
- *  them into DICOM images. This includes files using the original JPEG encoding
- *  (ITU-T Recommendation T.81) and JPEG-LS encoding (ITU-T Recommendation T.87).
+/** I2DImgSource implementation that can parse JPEG files and convert them into
+ *  DICOM images.
+ *  This includes files using the original JPEG encoding (ITU-T Recommendation
+ *  T.81) and JPEG-LS encoding (ITU-T Recommendation T.87).
  */
 class DCMTK_I2D_EXPORT I2DJpegSource : public I2DImgSource
 {
@@ -214,7 +221,7 @@ public:
     void setKeepAPPn(const OFBool enabled);
 
     /**  Keep (or remove) a single APPn marker in the output file even when the
-     *   other APPn markers are cut off (i.e. setKeepAPPn(OFFalse)). This can be
+     *   other APPn markers are cut off (i.e.\ setKeepAPPn(OFFalse)). This can be
      *   used, for example, to retain APP14 (number 14), which typically holds the
      *   Adobe color transform marker whose transform flag some JPEG decoders rely
      *   on to decide whether a YCbCr to RGB conversion has to be applied; removing
@@ -345,7 +352,7 @@ protected:
      */
     static OFBool isSOFMarker(const E_JPGMARKER& jpegEncoding, const OFBool isJPEGLS);
 
-    /** Extract raw JPEG stream (i.e. without APPn markers) from JPEG file.
+    /** Extract raw JPEG stream (i.e.\ without APPn markers) from JPEG file.
      *  @param pixelData - [out] The resulting JPEG stream
      *  @param pixLength - [out] The length of the resulting stream
      *  @return EC_Normal, if successful, error otherwise

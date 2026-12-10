@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page storescu DICOM storage (C-STORE) SCU
+\page storescu DICOM Storage (C-STORE) SCU
 \else
-\page storescu storescu: DICOM storage (C-STORE) SCU
+\page storescu storescu: DICOM Storage (C-STORE) SCU
 \endif
 
 \section storescu_synopsis SYNOPSIS
@@ -555,7 +555,7 @@ classes.
 association negotiation behavior, based on so-called "association
 negotiation profiles" which may be read from a configuration file.
 The format and semantics of this configuration file are documented in
-\e asconfig.txt.
+\fileref{file_asconfig,asconfig.txt}.
 
 \subsection storescu_userid User Identity Negotiation
 
@@ -587,7 +587,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section storescu_command_line COMMAND LINE
 
@@ -629,15 +630,17 @@ It is an error if no data dictionary can be loaded.
 
 \section storescu_files FILES
 
-<em>\<docdir\>/asconfig.txt</em> - configuration file documentation
-\n<em>\<etcdir\>/storescu.cfg</em> - example association negotiation profile
+<em>\<docdir\>/</em>\fileref{file_asconfig,asconfig.txt} -
+configuration file documentation
+\n<em>\<etcdir\>/</em>\fileref{file_storescu_cfg,storescu.cfg} - example
+association negotiation profile
 
 \section storescu_see_also SEE ALSO
 
-<b>storescp</b>(1)
+\ref storescp "storescp"(1)
 
 \section storescu_copyright COPYRIGHT
 
-Copyright (C) 1996-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 1996-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

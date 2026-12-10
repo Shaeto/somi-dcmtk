@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2006-2025, OFFIS e.V.
+ *  Copyright (C) 2006-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -27,6 +27,7 @@
 #include "dcmtk/ofstd/oftypes.h"    /* for class OFBool */
 #include "dcmtk/ofstd/ofstring.h"   /* for class OFString */
 #include "dcmtk/ofstd/ofstd.h"      /* for class OFStandard */
+#include "dcmtk/ofstd/ofdiag.h"     /* for DCMTK_DIAGNOSTIC macros */
 
 #include <cstdio>
 #include <cstdlib>
@@ -40,11 +41,30 @@ END_EXTERN_C
 #include <unix.h>           /* needed for setlinebuf() on QNX */
 #endif
 
+// include this file in doxygen documentation
+
+/** @file offile.h
+ *  @brief definitions for classes OFFilename and OFFile
+ */
+
 /* HP-UX has clearerr both as macro and as a function definition. We have to
  * undef the macro so that we can define a function called "clearerr".
  */
 #if defined(__hpux) && defined(clearerr)
 #undef clearerr
+#endif
+
+/* Enable compile-time checking of arguments passed to the printf-style member
+ * functions of OFFile, and mark their format parameter as a valid forwarding
+ * target so -Wformat-nonliteral does not warn inside them. FMT is the 1-based
+ * position of the format string parameter and ARGS the position of the first
+ * variadic argument (0 for va_list functions); the implicit 'this' parameter
+ * of non-static member functions counts as parameter 1.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+#define OFFILE_FORMAT_PRINTF(FMT, ARGS) __attribute__((format(printf, FMT, ARGS)))
+#else
+#define OFFILE_FORMAT_PRINTF(FMT, ARGS)
 #endif
 
 /* When using the ISO C++ include files such as <cstdio>, <cstdarg> etc.,
@@ -95,7 +115,15 @@ typedef fpos_t offile_fpos_t;
 
 #endif // basic type definitions
 
-// the type we use to store the last error.
+/** @typedef offile_off_t
+ *  file offset type, depending on the support for large files
+ */
+
+/** @typedef offile_fpos_t
+ *  file position type, depending on the support for large files
+ */
+
+/// type used for storing the last error
 typedef int offile_errno_t;
 
 
@@ -252,7 +280,7 @@ public:
            const OFBool convert = OFFalse);
 
   /** replace currently stored filename by given value
-   *  @param OFpath  OFpath instance storing a filename in native format
+   *  @param path    OFpath instance storing a filename in native format
    *    (currently, identical to an 8-bit character string)
    *  @param convert convert given filename to wide character encoding as an
    *    alternative representation).  Only works on Windows systems.
@@ -274,7 +302,7 @@ public:
 #endif
 
 private:
-  /// filename consisting of conventional characters (8-bit, e.g.\ UTF-8)
+  /// filename consisting of conventional characters (8-bit, e.g. UTF-8)
   char *filename_;
 #if (defined(WIDE_CHAR_FILE_IO_FUNCTIONS) || defined(WIDE_CHAR_MAIN_FUNCTION)) && defined(_WIN32)
   /// filename consisting of wide characters (e.g. 16-bit on Windows)
@@ -305,7 +333,13 @@ inline void swap(OFFilename &lhs, OFFilename &rhs)
 DCMTK_OFSTD_EXPORT STD_NAMESPACE ostream &operator<<(STD_NAMESPACE ostream &stream, const OFFilename &filename);
 
 
-/** this class provides a simple C++ encapsulation layer for stdio FILE pointers.
+// Visual Studio declares many of the stdio functions wrapped by this class
+// (e.g. fopen() or fileno()) as deprecated, which would cause warning C4996
+// in every file that includes this header.
+#include DCMTK_DIAGNOSTIC_PUSH
+#include DCMTK_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS
+
+/** class providing a simple C++ encapsulation layer for stdio FILE pointers.
  *  All stdio functions on files are directly mapped into member functions.
  *  The handling of large files (64 bit file systems) is transparent. Instead
  *  of type off_t, fseek() and ftell() use offile_off_t which is a 64 bit type
@@ -555,8 +589,6 @@ public:
    *  (as stdout normally does) it is line buffered. The standard error  stream
    *  stderr is always unbuffered by default. this function allows to set the
    *  mode of the stream to line buffered.
-   *  @return 0 upon success, nonzero otherwise, in which case the error code may be set
-   *
    */
   void setlinebuf()
   {
@@ -642,7 +674,6 @@ public:
    *  stderr is always unbuffered by default. This function allows to set the
    *  mode of the stream to unbuffered (if buf is NULL) or block buffered.
    *  @param buf pointer to buffer of size BUFSIZ as declared in cstdio, or NULL
-   *  @return 0 upon success, nonzero otherwise, in which case the error code may be set
    */
   void setbuf(char *buf) { :: setbuf(file_, buf); }
 
@@ -680,7 +711,6 @@ public:
    *  mode of the stream to unbuffered (if buf is NULL) or block buffered.
    *  @param buf pointer to buffer
    *  @param size size of buffer, in bytes
-   *  @return 0 upon success, nonzero otherwise, in which case the error code may be set
    */
   void setbuffer(char *buf, size_t size)
   {
@@ -884,6 +914,7 @@ public:
    *  @param ... further parameters according to format string
    *  @return number of characters printed
    */
+  OFFILE_FORMAT_PRINTF(2, 3)
   int fprintf(const char *format, ...)
   {
     int result = 0;
@@ -899,6 +930,7 @@ public:
    *  @param arg list of further parameters according to format string
    *  @return number of characters printed
    */
+   OFFILE_FORMAT_PRINTF(2, 0)
    int vfprintf(const char *format, va_list arg)
    {
      return :: vfprintf(file_, format, arg);
@@ -1059,5 +1091,7 @@ private:
   }
 
 };
+
+#include DCMTK_DIAGNOSTIC_POP
 
 #endif

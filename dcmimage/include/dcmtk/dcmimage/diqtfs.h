@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2002-2016, OFFIS e.V.
+ *  Copyright (C) 2002-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,6 +28,11 @@
 #include "dcmtk/dcmimage/diqtpix.h"   /* for DcmQuantPixel */
 #include "dcmtk/ofstd/ofcond.h"       /* for OFCondition */
 
+// include this file in doxygen documentation
+
+/** @file diqtfs.h
+ *  @brief definitions for class DcmQuantFloydSteinberg
+ */
 
 /** Floyd-Steinberg error vectors are stored internally as integer numbers
  *  containing the error multiplied by this constant.
@@ -35,7 +40,7 @@
 #define DcmQuantFloydSteinbergScale 1024
 
 
-/** this class implements Floyd-Steinberg error diffusion.
+/** class implementing Floyd-Steinberg error diffusion.
  *  It is used during the color quantization of an image.
  */
 class DCMTK_DCMIMAGE_EXPORT DcmQuantFloydSteinberg

@@ -422,7 +422,7 @@ public:
      *  for most people.
      *  @param presID                 [in]  The presentation context ID that should be used.
      *                                      Must be an odd number.
-     *  @param moveDestinationAETitle [in]  The move destination's AE title, i.e.\ the one that
+     *  @param moveDestinationAETitle [in]  The move destination's AE title, i.e. the one that
      *                                      is used for connection to the storage server.
      *  @param dataset                [in]  The dataset containing the information about the
      *                                      object(s) to be retrieved.
@@ -432,7 +432,7 @@ public:
      *                                      the caller is responsible for freeing the memory of
      *                                      this variable. If NULL is specified, the responses
      *                                      will not be returned to the caller.
-     *  @return EC_Normal if everything went fine, i.e.\ if request could be send and responses
+     *  @return EC_Normal if everything went fine, i.e. if request could be send and responses
      *          (with whatever status) could be received.
      */
     virtual OFCondition sendMOVERequest(const T_ASC_PresentationContextID presID,
@@ -479,7 +479,7 @@ public:
      *                         should be at least one final C-GET response (mandatory). C-GET
      *                         responses after each DICOM object received are optional and may
      *                         have been omitted by the server.
-     *  @return EC_Normal if everything went fine, i.e.\ if request could be sent and expected
+     *  @return EC_Normal if everything went fine, i.e. if request could be sent and expected
      *          responses (with whatever status) could be received.
      */
     virtual OFCondition sendCGETRequest(const T_ASC_PresentationContextID presID,
@@ -506,7 +506,7 @@ public:
      *                         should be at least one final C-GET response (mandatory). C-GET
      *                         responses after each DICOM object received are optional and may
      *                         have been omitted by the server.
-     *  @return EC_Normal if everything went fine, i.e.\ if request could be send
+     *  @return EC_Normal if everything went fine, i.e. if request could be send
      *          and expected responses (with whatever status) could be received.
      */
     virtual OFCondition handleCGETSession(const T_ASC_PresentationContextID presID,
@@ -577,7 +577,7 @@ public:
      *                         After receiving the results, the caller is responsible for
      *                         freeing the memory of this variable. If NULL is specified, the
      *                         responses will be not returned to the caller.
-     *  @return EC_Normal if everything went fine, i.e.\ if request could be send and responses
+     *  @return EC_Normal if everything went fine, i.e. if request could be send and responses
      *          (with whatever status) could be received.
      */
     virtual OFCondition
@@ -900,6 +900,40 @@ public:
      */
     void setMaxNestingDepth(const Sint32 maxDepth);
 
+    /** Set the maximum permitted element value length for DIMSE messages
+     *  (command and data sets) received by this SCU.  The limit is applied
+     *  to each association once it has been established.  An element whose
+     *  value length field exceeds the limit is rejected with
+     *  EC_ElementLengthLimitExceeded before a value buffer of the declared
+     *  size is allocated (memory exhaustion protection).
+     *  - Value 0 (default): apply the compile-time default
+     *    (DCMTK_MAX_ELEMENT_LENGTH, default is 0xFFFFFFFE, the maximum
+     *    defined value length permitted in DICOM, i.e. no additional
+     *    restriction)
+     *  - Value > 0: use this value as the maximum permitted element length
+     *  @param maxLength maximum element value length setting
+     */
+    void setMaxElementLength(const Uint32 maxLength);
+
+    /** Set the threshold for the incremental loading of element values in
+     *  DIMSE messages (command and data sets) received by this SCU.  The
+     *  setting is applied to each association once it has been established.
+     *  An element value that does not arrive completely within a single PDV
+     *  is staged in a buffer that grows with the data that actually arrives
+     *  instead of allocating the full announced value length up front
+     *  (memory exhaustion protection).
+     *  - Value 0 (default): apply the compile-time default
+     *    (DCMTK_INCREMENTAL_LOAD_THRESHOLD, default is 65536)
+     *  - Value -1: disable incremental loading, i.e. always allocate a
+     *    buffer of the full announced value length before reading
+     *    (historic behavior)
+     *  - Value > 0: values up to this number of bytes are read into a
+     *    buffer of their final size right away; the staging buffer for
+     *    larger values starts at this size
+     *  @param threshold incremental load threshold setting
+     */
+    void setIncrementalLoadThreshold(const Sint32 threshold);
+
     /* Get methods */
 
     /** Get current connection status
@@ -999,6 +1033,21 @@ public:
      *    -1 = unlimited)
      */
     Sint32 getMaxNestingDepth() const;
+
+    /** Return the maximum permitted element value length for DIMSE
+     *  messages received by this SCU.
+     *  @return maximum element value length setting
+     *    (0 = compile-time default DCMTK_MAX_ELEMENT_LENGTH)
+     */
+    Uint32 getMaxElementLength() const;
+
+    /** Return the threshold for the incremental loading of element values
+     *  in DIMSE messages received by this SCU.
+     *  @return incremental load threshold setting
+     *    (0 = compile-time default DCMTK_INCREMENTAL_LOAD_THRESHOLD,
+     *    -1 = disabled)
+     */
+    Sint32 getIncrementalLoadThreshold() const;
 
     /** Returns whether SCU is configured to create a TLS connection with the SCP
      *  @return OFTrue if TLS mode has been enabled, OFFalse otherwise
@@ -1224,8 +1273,8 @@ private:
     /// Profile in configuration file that should be used (optional)
     OFString m_assocConfigProfile;
 
-    /// Defines presentation context, consisting of one abstract syntax name
-    /// and a list of transfer syntaxes for this abstract syntax
+    /// Presentation context, consisting of one abstract syntax name and a list
+    /// of transfer syntaxes for it.
     struct DCMTK_DCMNET_EXPORT DcmSCUPresContext
     {
         /** Default constructor
@@ -1288,9 +1337,9 @@ private:
     /// working directory.
     OFString m_storageDir;
 
-    /// Set whether bit preserving storage should be enabled, i.e.\ any objects
+    /// Set whether bit preserving storage should be enabled, i.e. any objects
     /// retrieved via C-STORE should be written directly to disk without any data
-    /// correction/re-computation (e.g.\ group length calculations, padding, etc.).
+    /// correction/re-computation (e.g. group length calculations, padding, etc.).
     /// This is especially interesting for retaining valid signatures, and also to
     /// receive huge files which cannot be fully received in memory.
     /// Default value: DCMSCU_STORAGE_DISK
@@ -1309,6 +1358,15 @@ private:
     /// (0 = compile-time default DCMTK_MAX_SEQUENCE_NESTING,
     /// -1 = unlimited)
     Sint32 m_maxNestingDepth;
+
+    /// Maximum element value length for received DIMSE messages
+    /// (0 = compile-time default DCMTK_MAX_ELEMENT_LENGTH)
+    Uint32 m_maxElementLength;
+
+    /// Threshold for the incremental loading of element values in received
+    /// DIMSE messages (0 = compile-time default
+    /// DCMTK_INCREMENTAL_LOAD_THRESHOLD, -1 = disabled)
+    Sint32 m_incrementalLoadThreshold;
 
     /// Flag indicating whether secure mode has been enabled (default: disabled)
     OFBool m_secureConnectionEnabled;

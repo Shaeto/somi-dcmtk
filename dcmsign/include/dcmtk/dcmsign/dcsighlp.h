@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2019, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -46,9 +46,10 @@ class SiTimeStampFS;
 class SiCertificateVerifier;
 class DcmSignature;
 
-/** this class provides helper functions for creating and verifying
- *  digital signatures. It encapsulates most of the code that was part
- *  of the main command line program "dcmsign" in prior DCMTK releases.
+/** class providing helper functions for creating and verifying digital
+ *  signatures.
+ *  It encapsulates most of the code that was part of the main command line
+ *  program "dcmsign" in prior DCMTK releases.
  *  @remark this class is only available if DCMTK is compiled with
  *  OpenSSL support enabled.
  */
@@ -122,13 +123,13 @@ public:
     SiTimeStamp *timeStamp = NULL);
 
   /** performs a signature operation on a sub-item within a dataset
-   * @param dataset in which to sign
+   * @param dataset dataset in which to sign
    * @param key private key for signature
    * @param cert certificate for signature
    * @param opt_mac MAC for signature
    * @param opt_profile security profile for signature
    * @param opt_tagList list of attribute tags, may be NULL
-   * @param location location string. Format is "sequence[item]{.sequence[item]}*"
+   * @param opt_location location string. Format is "sequence[item]{.sequence[item]}*"
    *   Where sequence can be (gggg,eeee) or a dictionary name and items
    *   within sequences are counted from zero.
    * @param opt_signatureXfer signature transfer syntax

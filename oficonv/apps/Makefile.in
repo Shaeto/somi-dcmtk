@@ -22,6 +22,8 @@ objs = mkcsmapper_bison.o mkcsmapper_flex.o mkesdb_bison.o mkesdb_flex.o
 progs = mkcsmapper mkesdb
 
 
+.PHONY: run_flex_and_bison
+
 all: $(progs)
 
 mkcsmapper: mkcsmapper_bison.o mkcsmapper_flex.o
@@ -55,6 +57,6 @@ distclean:
 
 
 dependencies:
-	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) *.cc  > $(DEP)
+	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) `ls $(objs:.o=.cc) 2>/dev/null`  > $(DEP)
 
 include $(DEP)

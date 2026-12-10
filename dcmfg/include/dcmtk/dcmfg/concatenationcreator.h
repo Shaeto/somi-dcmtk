@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2019-2025, Open Connections GmbH
+ *  Copyright (C) 2019-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -37,6 +37,8 @@ class DcmSequenceOfItems;
  *  attribute, or a SOP Instance plus separate pixel data as a vector of frame data.
  *  The input file is uncompressed if necessary and possible, and the resulting
  *  concatenation instances will also contain uncompressed pixel data.
+ *  Only grayscale images (Photometric Interpretation MONOCHROME1 or MONOCHROME2,
+ *  one sample per pixel) with Bits Allocated 1, 8 or 16 are supported.
  *  During conversion, the original source pixel data is held into memory and
  *  additionally one of the concatenation instances the moment it is being produced
  *  when calling writeNextInstance() (see below).
@@ -69,36 +71,49 @@ public:
     virtual ~ConcatenationCreator();
 
     /** Set input dataset that should be split into a number of
-     *  concatenation instances
+     *  concatenation instances. Input set by a former call to one of the
+     *  setCfgInput() methods is discarded (and freed if owned by this class).
      *  @param  srcDataset The dataset to read from (must not be NULL)
      *  @param  transferOwnership If OFTrue, the ConcatenationCreator class will
      *          free memory of the srcDataset after processing.
-     *  @return EC_Normal if input is considered valid (up to now), error otherwise
+     *  @return EC_Normal if input is considered valid (up to now), error otherwise.
+     *          In case of error no input is set and srcDataset is not freed
+     *          by this class.
      */
     virtual OFCondition setCfgInput(DcmItem* srcDataset, OFBool transferOwnership);
 
     /** Set input dataset with separate pixel data that should be split
-     *  into a number of concatenation instances.
+     *  into a number of concatenation instances. Input set by a former call to
+     *  one of the setCfgInput() methods is discarded (and freed if owned by
+     *  this class).
      *  @param  srcDataset The dataset to read from (must not be NULL and not contain
      *          the Pixel Data attribute (on main level)
      *  @param  pixelData Raw buffer of source pixel data
      *  @param  pixelDataLength Length of pixelData buffer in bytes
      *  @param  transferOwnership If OFTrue, the ConcatenationCreator class will
      *          free memory of the srcDataset and pixelData after processing.
-     *  @return EC_Normal if input is considered valid (up to now), error otherwise
+     *          In that case, pixelData must have been allocated with new[].
+     *  @return EC_Normal if input is considered valid (up to now), error otherwise.
+     *          In case of error no input is set and neither srcDataset nor
+     *          pixelData are freed by this class.
      */
     virtual OFCondition
     setCfgInput(DcmItem* srcDataset, Uint8* pixelData, size_t pixelDataLength, OFBool transferOwnership);
 
     /** Set input dataset with separate pixel data that should be split
-     *  into a number of concatenation instances.
+     *  into a number of concatenation instances. Input set by a former call to
+     *  one of the setCfgInput() methods is discarded (and freed if owned by
+     *  this class).
      *  @param  srcDataset The dataset to read from (must not be NULL and not contain
      *          the Pixel Data attribute (on main level)
      *  @param  pixelData Raw buffer of source pixel data
      *  @param  pixelDataLength Length of pixelData buffer in bytes
      *  @param  transferOwnership If OFTrue, the ConcatenationCreator class will
      *          free memory of the srcDataset and pixelData after processing.
-     *  @return EC_Normal if input is considered valid (up to now), error otherwise
+     *          In that case, pixelData must have been allocated with new[].
+     *  @return EC_Normal if input is considered valid (up to now), error otherwise.
+     *          In case of error no input is set and neither srcDataset nor
+     *          pixelData are freed by this class.
      */
     virtual OFCondition
     setCfgInput(DcmItem* srcDataset, Uint16* pixelData, size_t pixelDataLength, OFBool transferOwnership);
@@ -107,8 +122,9 @@ public:
      *  The last concatenation instance might have less frames. This setting also
      *  directly determines the number of instances produced for a specific input.
      *  @param numFramesPerInstance The number of frames to be used for each instance
-     *         (last instance may differ)
-     *  @return EC_Normal if setting is ok, error otherwise
+     *         (last instance may differ), must be larger than 0
+     *  @return EC_Normal if setting is ok, error otherwise (the former setting
+     *          is kept in that case)
      */
     virtual OFCondition setCfgFramesPerInstance(Uint32 numFramesPerInstance);
 
@@ -153,19 +169,19 @@ protected:
      */
     virtual OFBool checkSOPClass(DcmItem& srcDataset);
 
-    /** Check whether color model (Photometric Interpretation) and planar configuration
-     *  are acceptable.
+    /** Check whether color model (Photometric Interpretation), Samples per Pixel
+     *  and planar configuration are acceptable.
      *  Right now this class supports the following color models:
      *  <ul>
-     *  <li>RGB</li>
-     *  <li>YBR_FULL</li>
      *  <li>MONOCHROME1</li>
      *  <li>MONOCHROME2</li>
      *  </ul>
-     *  Also, only Planar Configuration=0 is supported (or empty value implicating
-     *  the same plane configuration).
+     *  Color images (e.g. RGB or YBR_FULL) are not supported. Accordingly,
+     *  Samples per Pixel must be 1 if present. Also, only Planar Configuration=0
+     *  is supported (or empty value implicating the same plane configuration).
      *  @param  srcDataset The dataset to check
-     *  @return OFTrue if color model and planar configuration is permitted, OFFalse otherwise
+     *  @return OFTrue if color model, Samples per Pixel and planar configuration
+     *          are permitted, OFFalse otherwise
      */
     virtual OFBool checkColorModel(DcmItem& srcDataset);
 
@@ -188,17 +204,26 @@ protected:
      */
     virtual Uint32 numFramesCurrentDstInstance();
 
-    /** Configure class based on input/configuration settings, i.e. prepare for
+    /** Configure class based on input/configuration settings, i.e.\ prepare for
      *  concatenation writing.
      *  @return EC_Normal if successful, error otherwise
      */
     virtual OFCondition configureCommon();
 
+    /** Discard input set by one of the setCfgInput() methods and everything
+     *  derived from it, i.e. the class must be configured again afterwards.
+     *  The source dataset and the source pixel data are freed if they are
+     *  owned by this class, unless they are about to be set again.
+     *  @param  newDataset The dataset that is about to be set, if any
+     *  @param  newPixelData The pixel data that is about to be set, if any
+     */
+    void clearInput(const DcmItem* newDataset = OFnullptr, const void* newPixelData = OFnullptr);
+
     /** Prepare source pixel data (m_srcPixelData) according to the pixel data
-    *   existing in the source dataset.
+     *  existing in the source dataset. The pixel data stays owned by the
+     *  source dataset, i.e. it is never freed separately by this class.
      *  @param  srcDataset The source dataset to read from
-     *  @param  transferOwnership If OFTrue, this class (m_srcPixelData)
-     *    takes ownership of the pixel data, i.e. frees memory on destruction.
+     *  @param  transferOwnership Not used
      *  @return EC_Normal if successful, error otherwise
      */
     virtual OFCondition initSrcPixelData(DcmItem* srcDataset, OFBool transferOwnership);
@@ -228,7 +253,7 @@ private:
     Uint32 m_cfgNumFramesPerInstance;
 
     /// Number of bits used for each frame (same in source instance and concatenation instances).
-    size_t m_numBitsFrame;
+    Uint64 m_numBitsFrame;
 
     /// Pointer to source dataset; will be modified during conversion (but content is restored
     /// before the call to this class returns).
@@ -279,7 +304,7 @@ private:
     OFString m_dstInstanceNumber;
 
     /// Source frame that is used next in conversion
-    Uint16 m_currentSrcFrame;
+    Uint32 m_currentSrcFrame;
 
     /// Per frame FG item that is used next in conversion
     DcmItem* m_currentPerFrameItem;

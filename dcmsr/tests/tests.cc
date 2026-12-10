@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2012-2025, OFFIS e.V.
+ *  Copyright (C) 2012-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -33,6 +33,7 @@ OFTEST_REGISTER(dcmsr_addTreeNode_5);
 OFTEST_REGISTER(dcmsr_addTreeNode_6);
 OFTEST_REGISTER(dcmsr_replaceTreeNode);
 OFTEST_REGISTER(dcmsr_getPosition);
+OFTEST_REGISTER(dcmsr_positionCounter);
 OFTEST_REGISTER(dcmsr_countChildNodes);
 OFTEST_REGISTER(dcmsr_treeWithoutRoot);
 OFTEST_REGISTER(dcmsr_copyTree);
@@ -42,10 +43,34 @@ OFTEST_REGISTER(dcmsr_cloneSubTree_2);
 OFTEST_REGISTER(dcmsr_extractSubTree);
 OFTEST_REGISTER(dcmsr_gotoParentUntilRoot);
 OFTEST_REGISTER(dcmsr_gotoAnnotatedTreeNode);
+OFTEST_REGISTER(dcmsr_removeTreeNode);
+OFTEST_REGISTER(dcmsr_extractTreeNode);
+OFTEST_REGISTER(dcmsr_replaceTreeNodeWithSubTree);
+OFTEST_REGISTER(dcmsr_navigateTreeNodes);
+OFTEST_REGISTER(dcmsr_gotoFirstAndLastNode);
+OFTEST_REGISTER(dcmsr_invalidTreeNodeOperations);
+OFTEST_REGISTER(dcmsr_annotateTreeNode);
+OFTEST_REGISTER(dcmsr_createTreeNodesInThreads);
+OFTEST_REGISTER(dcmsr_treeNodeCounterOverflow);
+OFTEST_REGISTER(dcmsr_parentNodeOfTreeNodes);
+OFTEST_REGISTER(dcmsr_modifyTreeWithPartialCursor);
+OFTEST_REGISTER(dcmsr_childNodesOfTreeNodes);
+OFTEST_REGISTER(dcmsr_addNodeWithoutLastChild);
 OFTEST_REGISTER(dcmsr_addContentItem_1);
 OFTEST_REGISTER(dcmsr_addContentItem_2);
+OFTEST_REGISTER(dcmsr_unknownValueType);
+OFTEST_REGISTER(dcmsr_readInternalValueTypes);
 OFTEST_REGISTER(dcmsr_addContentItem_3);
+OFTEST_REGISTER(dcmsr_addContentItem_4);
+OFTEST_REGISTER(dcmsr_includeTemplateAfterOverflow);
+OFTEST_REGISTER(dcmsr_readDocTreeAfterOverflow);
+OFTEST_REGISTER(dcmsr_childNodesAfterReading);
+OFTEST_REGISTER(dcmsr_readInvalidByReferenceRelationship);
+OFTEST_REGISTER(dcmsr_readContentItemBeforeChildNodes);
+OFTEST_REGISTER(dcmsr_readAndSkipInvalidContentItems);
+OFTEST_REGISTER(dcmsr_skipContentItemAfterOverflow);
 OFTEST_REGISTER(dcmsr_copyContentItem);
+OFTEST_REGISTER(dcmsr_contentItemFlags);
 OFTEST_REGISTER(dcmsr_getCurrentNode);
 OFTEST_REGISTER(dcmsr_compareNodes);
 OFTEST_REGISTER(dcmsr_gotoNodeByValue);
@@ -56,6 +81,7 @@ OFTEST_REGISTER(dcmsr_gotoNamedNodeInSubTree);
 OFTEST_REGISTER(dcmsr_gotoAnnotatedNode);
 OFTEST_REGISTER(dcmsr_createDocSubTree);
 OFTEST_REGISTER(dcmsr_copyDocSubTree);
+OFTEST_REGISTER(dcmsr_copyDocSubTreeWithByReference);
 OFTEST_REGISTER(dcmsr_cloneDocSubTree);
 OFTEST_REGISTER(dcmsr_insertDocSubTree_1);
 OFTEST_REGISTER(dcmsr_insertDocSubTree_2);
@@ -70,6 +96,8 @@ OFTEST_REGISTER(dcmsr_setSpecificCharacterSet);
 OFTEST_REGISTER(dcmsr_changeDocumentType_1);
 OFTEST_REGISTER(dcmsr_changeDocumentType_2);
 OFTEST_REGISTER(dcmsr_setDocumentTree);
+OFTEST_REGISTER(dcmsr_readCodingSchemeIdentificationWithWrongTag);
+OFTEST_REGISTER(dcmsr_getRootTemplateIdentification);
 OFTEST_REGISTER(dcmsr_rootTemplate);
 OFTEST_REGISTER(dcmsr_subTemplate_1);
 OFTEST_REGISTER(dcmsr_subTemplate_2);
@@ -77,6 +105,8 @@ OFTEST_REGISTER(dcmsr_subTemplate_3);
 OFTEST_REGISTER(dcmsr_createExpandedTree);
 OFTEST_REGISTER(dcmsr_templateWithByReferenceRelationship_1);
 OFTEST_REGISTER(dcmsr_templateWithByReferenceRelationship_2);
+OFTEST_REGISTER(dcmsr_templateWithByReferenceRelationship_3);
+OFTEST_REGISTER(dcmsr_countChildNodesInTemplates);
 OFTEST_REGISTER(dcmsr_validCompleteOrEmptyCode);
 OFTEST_REGISTER(dcmsr_setCodeValueType);
 OFTEST_REGISTER(dcmsr_determineCodeValueType);

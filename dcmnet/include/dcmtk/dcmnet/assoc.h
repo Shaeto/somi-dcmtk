@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2025, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were partly developed by
@@ -99,6 +99,12 @@
 #include "dcmtk/dcmnet/lst.h"
 #include "dcmtk/dcmnet/dul.h"
 
+// include this file in doxygen documentation
+
+/** @file assoc.h
+ *  @brief type definitions and functions for association management
+ */
+
 /*
 ** Constant Definitions
 */
@@ -150,6 +156,7 @@ struct DCMTK_DCMNET_EXPORT T_ASC_Network
 #define DICOM_MAXTRANSFERSYNTAXES 128
 
 
+/// presentation context ID
 typedef DUL_PRESENTATIONCONTEXTID T_ASC_PresentationContextID;
 
 enum T_ASC_P_ResultReason
@@ -256,6 +263,18 @@ struct DCMTK_DCMNET_EXPORT T_ASC_Association
     unsigned short nextMsgID;     /* should be incremented by user */
     unsigned long sendPDVLength;  /* max length of PDV to send out */
     unsigned char *sendPDVBuffer; /* buffer of size sendPDVLength */
+
+    Uint32 maxIncomingElementLength; /* maximum element value length accepted
+                                      * when receiving DIMSE messages on this
+                                      * association (0 = compile-time default
+                                      * DCMTK_MAX_ELEMENT_LENGTH) */
+
+    Sint32 incrementalLoadThreshold; /* threshold for the incremental loading
+                                      * of element values when receiving DIMSE
+                                      * messages on this association
+                                      * (0 = compile-time default
+                                      * DCMTK_INCREMENTAL_LOAD_THRESHOLD,
+                                      * -1 = disabled) */
 };
 
 /*
@@ -305,10 +324,13 @@ ASC_createAssociationParameters(
     Sint32 tcpConnectTimeout,
     const T_ASC_ImplementationIdentification& implIdentification = T_ASC_ImplementationIdentification());
 
-/*
- * same as before, but uses value of the global dcmConnectionTimeout variable.
- * Please note that this function is deprecated and will be removed in a future
- * release.  Use the previous function with the timeout parameter instead.
+/** create association parameters and initialize with default values.
+ *  Uses the value of the global dcmConnectionTimeout variable as TCP connect timeout.
+ *  @param params pointer to the association parameters to be created
+ *  @param maxReceivePDUSize maximum receive PDU size
+ *  @return EC_Normal if successful, an error code otherwise
+ *  @deprecated This function will be removed in a future release. Please use the
+ *    variant with the parameter 'tcpConnectTimeout' instead.
  */
 OFdeprecated DCMTK_DCMNET_EXPORT OFCondition
 ASC_createAssociationParameters(
@@ -552,7 +574,8 @@ DCMTK_DCMNET_EXPORT void ASC_getUserIdentAC(T_ASC_Parameters* params, UserIdenti
  *  request.
  *  @param params - [in/out] The association parameters to be filled
  *  @param userName - [in]  The username to send (in UTF-8)
- *  @password - [in] Password in UTF-8
+ *  @param password - [in] Password in UTF-8
+ *  @param requestRsp - [in] If OFTrue, a positive response is requested
  *  @return EC_Normal if user identity could be set, error otherwise
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -566,6 +589,7 @@ ASC_setIdentRQUserPassword(
  *  request.
  *  @param params - [in/out] The association parameters to be filled
  *  @param userName - [in]  The username to send (in UTF-8)
+ *  @param requestRsp - [in] If OFTrue, a positive response is requested
  *  @return EC_Normal if user identity could be set, error otherwise
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -578,6 +602,7 @@ ASC_setIdentRQUserOnly(
  *  @param params     - [in/out] The association parameters to be filled
  *  @param kerbTicket - [in]  The kerberos ticket to send (will be copied)
  *  @param length     - [in] Length of kerberos ticket
+ *  @param requestRsp - [in] If OFTrue, a positive response is requested
  *  @return EC_Normal if kerberos ticket could be set, error otherwise
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -591,6 +616,7 @@ ASC_setIdentRQKerberos(
  *  @param params - [in/out] The association parameters to be filled
  *  @param saml   - [in]  The SAML information to send (will be copied)
  *  @param length - [in] Length of SAML information
+ *  @param requestRsp - [in] If OFTrue, a positive response is requested
  *  @return EC_Normal if SAML info could be set, error otherwise
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -605,6 +631,7 @@ ASC_setIdentRQSaml(
  *  @param params - [in/out] The association parameters to be filled
  *  @param jwt    - [in]  The JWT information to send (will be copied)
  *  @param length - [in] Length of JWT information
+ *  @param requestRsp - [in] If OFTrue, a positive response is requested
  *  @return EC_Normal if JWT info could be set, error otherwise
  */
 DCMTK_DCMNET_EXPORT OFCondition
@@ -633,9 +660,8 @@ DCMTK_DCMNET_EXPORT OFCondition ASC_setIdentAC(
  *                        function, so the returned buffer memory must be freed
  *                        by the caller. If there is no response or there was
  *                        was a problem, NULL is returned here.
- *  @param length - [out] Length of returned buffer. If there is a problem or no
+ *  @param bufferLen - [out] Length of returned buffer. If there is a problem or no
  *                        response at all, this is set to 0.
- *  @return none
  */
 DCMTK_DCMNET_EXPORT void
 ASC_getCopyOfIdentResponse(T_ASC_Parameters * params,
@@ -666,6 +692,59 @@ DCMTK_DCMNET_EXPORT OFString&
 ASC_dumpConnectionParameters(OFString& str, T_ASC_Association *association);
 
 DCMTK_DCMNET_EXPORT void ASC_activateCallback(T_ASC_Parameters *params, DUL_ModeCallback *cb);
+
+/** sets the maximum element value length accepted when receiving DIMSE
+ *  messages (command and data sets) on the given association.  An element
+ *  whose value length field exceeds the limit is rejected with
+ *  EC_ElementLengthLimitExceeded before a value buffer of the declared
+ *  size is allocated (memory exhaustion protection).
+ *  - Value 0 (default): apply the compile-time default
+ *    (DCMTK_MAX_ELEMENT_LENGTH, default is 0xFFFFFFFE, the maximum
+ *    defined value length permitted in DICOM, i.e. no additional
+ *    restriction)
+ *  - Value > 0: use this value as the maximum permitted element length
+ *  @param assoc the association to configure, must not be NULL
+ *  @param maxLength maximum element value length setting
+ */
+DCMTK_DCMNET_EXPORT void
+ASC_setMaxIncomingElementLength(T_ASC_Association *assoc, Uint32 maxLength);
+
+/** returns the maximum element value length accepted when receiving DIMSE
+ *  messages on the given association.
+ *  @param assoc the association, must not be NULL
+ *  @return maximum element value length setting
+ *    (0 = compile-time default DCMTK_MAX_ELEMENT_LENGTH)
+ */
+DCMTK_DCMNET_EXPORT Uint32
+ASC_getMaxIncomingElementLength(const T_ASC_Association *assoc);
+
+/** sets the threshold for the incremental loading of element values when
+ *  receiving DIMSE messages (command and data sets) on the given association.
+ *  An element value that does not arrive completely within a single PDV is
+ *  staged in a buffer that grows with the data that actually arrives instead
+ *  of allocating the full announced value length up front (memory exhaustion
+ *  protection).
+ *  - Value 0 (default): apply the compile-time default
+ *    (DCMTK_INCREMENTAL_LOAD_THRESHOLD, default is 65536)
+ *  - Value -1: disable incremental loading, i.e. always allocate a buffer of
+ *    the full announced value length before reading (historic behavior)
+ *  - Value > 0: values up to this number of bytes are read into a buffer of
+ *    their final size right away; the staging buffer for larger values starts
+ *    at this size
+ *  @param assoc the association to configure, must not be NULL
+ *  @param threshold incremental load threshold setting
+ */
+DCMTK_DCMNET_EXPORT void
+ASC_setIncrementalLoadThreshold(T_ASC_Association *assoc, Sint32 threshold);
+
+/** returns the threshold for the incremental loading of element values when
+ *  receiving DIMSE messages on the given association.
+ *  @param assoc the association, must not be NULL
+ *  @return incremental load threshold setting
+ *    (0 = compile-time default DCMTK_INCREMENTAL_LOAD_THRESHOLD, -1 = disabled)
+ */
+DCMTK_DCMNET_EXPORT Sint32
+ASC_getIncrementalLoadThreshold(const T_ASC_Association *assoc);
 
 /*
  * Association Inquiries
@@ -786,7 +865,7 @@ ASC_dumpPresentationContext(T_ASC_PresentationContext * presentationContext, STD
 OFdeprecated DCMTK_DCMNET_EXPORT void
 ASC_dumpConnectionParameters(T_ASC_Association *association, STD_NAMESPACE ostream& outstream);
 
-/** Converts given ASC role to string (e.g. for printing)
+/** Converts given ASC role to string (e.g.\ for printing)
  *  @param  role The role to convert
     @return The role as a string
  */

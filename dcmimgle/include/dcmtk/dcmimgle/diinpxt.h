@@ -534,7 +534,7 @@ class DiInputPixelTemplate
                             /* check for additional input pixel (in case of odd length when using partial access) */
                             if (length_T1 * 2 /* times */ < lengthBytes)
                             {
-                                DCMIMGLE_TRACE("found trailing pixel at the end of odd-length input data ... copying value");
+                                DCMIMGLE_TRACE("  found trailing pixel at the end of odd-length input data ... copying value");
                                 *(q++) = OFstatic_cast(T2, *p & mask);
                             }
                         }
@@ -569,15 +569,17 @@ class DiInputPixelTemplate
                                 value >>= bitsAllocated;
                             }
                         }
-                        /* check whether there are any remaining pixel values to be processed */
-                        const signed int rest = OFstatic_cast(int, Count - length_T1 * times);
+                        /* check whether there are any remaining pixel values to be processed
+                           (compute with unsigned long to avoid a 32-bit overflow of the product) */
+                        const unsigned long done = OFstatic_cast(unsigned long, length_T1) * times;
+                        const unsigned long rest = (Count > done) ? (Count - done) : 0;
                         if (rest > 0)
                         {
                             /* usually, there is only a single final pixel value */
                             if (rest == 1)
-                                DCMIMGLE_TRACE("  there is still " << rest << " pixel value to be processed, so let's do it");
+                                DCMIMGLE_TRACE("  found trailing pixel at the end of input data ... processing value");
                             else
-                                DCMIMGLE_TRACE("  there are still " << rest << " pixel values to be processed, so let's do it");
+                                DCMIMGLE_TRACE("  found " << rest << " trailing pixels at the end of input data ... processing values");
                             value = *(p++) >> shift;
                             for (j = OFstatic_cast(Uint16, rest); j != 0; --j)
                             {
@@ -592,17 +594,34 @@ class DiInputPixelTemplate
                 {
                     DCMIMGLE_DEBUG("convert input pixel data: case 3 (multi copy)");
                     const Uint16 times = bitsAllocated / bitsof_T1;
+                    /* number of complete output pixels (each one consists of 'times' input values) */
+                    const Uint32 full = length_T1 / times;
                     Uint16 j;
                     Uint16 shift;
                     T2 value;
-                    for (i = length_T1; i != 0; --i)
+                    for (i = full; i != 0; --i)
                     {
                         shift = 0;
                         value = OFstatic_cast(T2, *(p++));
-                        for (j = times; j > 1; --j, --i)
+                        for (j = times; j > 1; --j)
                         {
                             shift += bitsof_T1;
                             value |= OFstatic_cast(T2, *(p++)) << shift;
+                        }
+                        *(q++) = value;
+                    }
+                    /* check for trailing input values that do not form a complete output pixel
+                       (if the number of input values is not a multiple of 'times'), see also case 2a */
+                    const Uint16 rest = OFstatic_cast(Uint16, length_T1 % times);
+                    if (rest > 0)
+                    {
+                        DCMIMGLE_TRACE("  found trailing pixel at the end of odd-length input data ... copying value");
+                        shift = 0;
+                        value = 0;
+                        for (j = rest; j != 0; --j)
+                        {
+                            value |= OFstatic_cast(T2, *(p++)) << shift;
+                            shift += bitsof_T1;
                         }
                         *(q++) = value;
                     }
@@ -657,13 +676,16 @@ class DiInputPixelTemplate
                             skip -= times * bitsof_T1;
                         }
                     }
-                    /* fill the remaining entry (if any) with the smallest value that is possible */
-                    if (q < Data + Count)
-                    {
-                        DCMIMGLE_TRACE("not enough data, filling last entry of input buffer with value = " << getAbsMinimum());
-                        *q = OFstatic_cast(T2, getAbsMinimum());
-                    }
-
+                }
+                /* fill the remaining entries (if any) with the smallest value that is possible. Since 'Data'
+                   is not initialized, this applies to all cases above, e.g. in case of odd-length input data. */
+                if (q < Data + Count)
+                {
+                    const unsigned long remaining = OFstatic_cast(unsigned long, Data + Count - q);
+                    const T2 fill = OFstatic_cast(T2, getAbsMinimum());
+                    DCMIMGLE_TRACE("  not enough data, filling remaining entries of input buffer with value = " << getAbsMinimum());
+                    for (i = remaining; i != 0; --i)
+                        *(q++) = fill;
                 }
             } else
                 DCMIMGLE_DEBUG("cannot allocate memory buffer for 'Data' in DiInputPixelTemplate::convert()");

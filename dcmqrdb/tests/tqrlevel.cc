@@ -32,15 +32,15 @@
 #include "dcmtk/dcmqrdb/dcmqrdbs.h"
 #include "dcmtk/dcmnet/dcmlayer.h"
 
-/* Create a unique, empty storage directory for the index database handle.
+/* Create a unique, empty storage directory for the index database handle,
+ * named after the given temporary file. The caller must keep that file until
+ * the directory is no longer used: the first name OFTempFile tries depends
+ * on the current time only, so tests running in parallel (e.g. "ctest -j")
+ * would get the same name and share the directory once the file is deleted.
  * Returns an empty string on failure.
  */
-static OFString createStorageDir()
+static OFString createStorageDir(const OFTempFile& temp)
 {
-    /* obtain a unique name from a temporary file, then turn it into a
-     * directory of its own (the temp file itself is removed again).
-     */
-    OFTempFile temp;
     if (temp.getStatus().bad())
         return OFString();
     OFString dir = temp.getFilename();
@@ -48,6 +48,17 @@ static OFString createStorageDir()
     if (OFStandard::createDirectory(dir, dir).bad())
         return OFString();
     return dir;
+}
+
+/* Remove the index file from the temporary storage area (the now empty
+ * directory is left to the system's temp-directory housekeeping).
+ */
+static void deleteIndexFile(const OFString& storageDir)
+{
+    OFString indexFile = storageDir;
+    indexFile += PATH_SEPARATOR;
+    indexFile += DBINDEXFILE;
+    OFStandard::deleteFile(indexFile);
 }
 
 /* Fill a generous chunk of the stack below the current frame with a non-zero
@@ -75,7 +86,8 @@ static void runFind(const char *levelValue)
 {
     dirtyStack();
 
-    OFString storageDir = createStorageDir();
+    OFTempFile temp;
+    OFString storageDir = createStorageDir(temp);
     OFCHECK(!storageDir.empty());
     if (storageDir.empty()) return;
 
@@ -94,13 +106,18 @@ static void runFind(const char *levelValue)
      */
     handle.startFindRequest(UID_FINDStudyRootQueryRetrieveInformationModel, &ds, &status);
 
-    /* clean up the index file in the temporary storage area (the now empty
-     * directory is left to the system's temp-directory housekeeping)
-     */
-    OFString indexFile = storageDir;
-    indexFile += PATH_SEPARATOR;
-    indexFile += DBINDEXFILE;
-    OFStandard::deleteFile(indexFile);
+    deleteIndexFile(storageDir);
+}
+
+/* Fill the given dataset with a C-FIND/C-MOVE identifier. The Accession
+ * Number is sorted before the QueryRetrieveLevel, so the handle has already
+ * put it into its request list when it gets to the level.
+ */
+static void fillIdentifier(DcmDataset& ds, const char *levelValue)
+{
+    OFCHECK(ds.putAndInsertString(DCM_AccessionNumber, "4711").good());
+    OFCHECK(ds.putAndInsertString(DCM_QueryRetrieveLevel, levelValue).good());
+    OFCHECK(ds.putAndInsertString(DCM_StudyInstanceUID, "1.2.276.0.7230010.3.1").good());
 }
 
 OFTEST(dcmqrdb_oversizedQueryRetrieveLevel)
@@ -121,6 +138,130 @@ OFTEST(dcmqrdb_lowercaseQueryRetrieveLevel)
      * upper-cases it internally before comparing against "STUDY".
      */
     runFind("study");
+}
+
+/* Test for the cleanup of a C-FIND request that is rejected because of an
+ * invalid Query/Retrieve Level.
+ *
+ * The test sends the same C-FIND request with the level "INVALID" twice to
+ * one database handle, followed by a valid C-MOVE and a valid C-FIND request.
+ * It checks that both invalid requests are rejected with the status "unable
+ * to process" and that the two valid requests are processed normally
+ * afterwards (status "success", since the database is empty).
+ *
+ * Before the fix, a rejected request left the list of the request keys read
+ * so far in the handle. This list was leaked when the next C-FIND request
+ * was started (reported by a leak checker only), and the next C-MOVE request
+ * crashed with a NULL pointer dereference when it appended its own keys.
+ */
+OFTEST(dcmqrdb_invalidQueryRetrieveLevelFind)
+{
+    /* create an empty index database in a temporary storage area */
+    OFTempFile temp;
+    OFString storageDir = createStorageDir(temp);
+    OFCHECK(!storageDir.empty());
+    if (storageDir.empty()) return;
+    {
+        /* the handle only lives in this block, so it is destroyed (and checked
+         * for leaks) before the index file is removed
+         */
+        OFCondition cond;
+        DcmQueryRetrieveIndexDatabaseHandle handle(storageDir.c_str(), -1, -1, cond);
+        OFCHECK(cond.good());
+        if (cond.bad()) return;
+
+        /* two identifiers that only differ in the Query/Retrieve Level */
+        const char *findModel = UID_FINDStudyRootQueryRetrieveInformationModel;
+        const char *moveModel = UID_MOVEStudyRootQueryRetrieveInformationModel;
+        DcmDataset invalid, valid;
+        fillIdentifier(invalid, "INVALID");
+        fillIdentifier(valid, "STUDY");
+        DcmQueryRetrieveDatabaseStatus status;
+
+        /* Send the invalid C-FIND request twice: an unknown level is rejected.
+         * Nothing of the rejected request may be left behind: the request list
+         * built so far used to be leaked as soon as the next C-FIND request
+         * was started on the same handle.
+         */
+        OFCHECK(handle.startFindRequest(findModel, &invalid, &status).bad());
+        OFCHECK_EQUAL(status.status(), STATUS_FIND_Failed_UnableToProcess);
+        OFCHECK(handle.startFindRequest(findModel, &invalid, &status).bad());
+        OFCHECK_EQUAL(status.status(), STATUS_FIND_Failed_UnableToProcess);
+
+        /* Send a valid C-MOVE request: it is processed normally. A C-MOVE
+         * request that followed on the same handle used to append its keys
+         * to the list of the rejected request through a NULL pointer.
+         */
+        OFCHECK(handle.startMoveRequest(moveModel, &valid, &status).good());
+        OFCHECK_EQUAL(status.status(), STATUS_Success);
+
+        /* send a valid C-FIND request: the handle still works, there is no
+         * match since the database is empty
+         */
+        OFCHECK(handle.startFindRequest(findModel, &valid, &status).good());
+        OFCHECK_EQUAL(status.status(), STATUS_Success);
+    }
+
+    /* clean up */
+    deleteIndexFile(storageDir);
+}
+
+/* Test for the cleanup of a C-MOVE request that is rejected because of an
+ * invalid Query/Retrieve Level (C-GET requests take the same code path).
+ *
+ * The test sends the same C-MOVE request with the level "INVALID" twice to
+ * one database handle, followed by a valid C-MOVE request. It checks that
+ * both invalid requests are rejected with the status "unable to process" and
+ * that the valid request is processed normally afterwards (status "success",
+ * since the database is empty).
+ *
+ * Before the fix, a rejected request leaked the value of the level (reported
+ * by a leak checker only) and left the list of the request keys read so far
+ * in the handle, so the second request crashed with a NULL pointer
+ * dereference when it appended its own keys.
+ */
+OFTEST(dcmqrdb_invalidQueryRetrieveLevelMove)
+{
+    /* create an empty index database in a temporary storage area */
+    OFTempFile temp;
+    OFString storageDir = createStorageDir(temp);
+    OFCHECK(!storageDir.empty());
+    if (storageDir.empty()) return;
+    {
+        /* the handle only lives in this block, so it is destroyed (and checked
+         * for leaks) before the index file is removed
+         */
+        OFCondition cond;
+        DcmQueryRetrieveIndexDatabaseHandle handle(storageDir.c_str(), -1, -1, cond);
+        OFCHECK(cond.good());
+        if (cond.bad()) return;
+
+        /* two identifiers that only differ in the Query/Retrieve Level */
+        const char *moveModel = UID_MOVEStudyRootQueryRetrieveInformationModel;
+        DcmDataset invalid, valid;
+        fillIdentifier(invalid, "INVALID");
+        fillIdentifier(valid, "STUDY");
+        DcmQueryRetrieveDatabaseStatus status;
+
+        /* Send the invalid C-MOVE request twice: an unknown level is rejected.
+         * This used to leak the value of the level and to leave the request
+         * list built so far in the handle, so the second request dereferenced
+         * a NULL pointer.
+         */
+        OFCHECK(handle.startMoveRequest(moveModel, &invalid, &status).bad());
+        OFCHECK_EQUAL(status.status(), STATUS_MOVE_Failed_UnableToProcess);
+        OFCHECK(handle.startMoveRequest(moveModel, &invalid, &status).bad());
+        OFCHECK_EQUAL(status.status(), STATUS_MOVE_Failed_UnableToProcess);
+
+        /* send a valid C-MOVE request: the handle still works, there is no
+         * match since the database is empty
+         */
+        OFCHECK(handle.startMoveRequest(moveModel, &valid, &status).good());
+        OFCHECK_EQUAL(status.status(), STATUS_Success);
+    }
+
+    /* clean up */
+    deleteIndexFile(storageDir);
 }
 
 #ifndef WITH_OPENSSL

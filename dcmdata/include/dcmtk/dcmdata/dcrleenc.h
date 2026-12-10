@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2002-2024, OFFIS e.V.
+ *  Copyright (C) 2002-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -24,6 +24,7 @@
 
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/ofstd/oflist.h"   /* for class OFList<> */
+#include "dcmtk/ofstd/oftypes.h"
 #include "dcmtk/dcmdata/dcdefine.h"
 #include <cstring>
 
@@ -31,8 +32,8 @@
 
 
 /** abstract class that defines an interface through which
- *  encoder classes (such as DcmRLEEncoder) may export their
- *  encoded data
+ *  encoder classes may export their encoded data. An example
+ *  of such an encoder class is DcmRLEEncoder.
  */
 class DCMTK_DCMDATA_EXPORT DcmEncoderOutputStream
 {
@@ -50,7 +51,7 @@ public:
 };
 
 
-/** this class implements an RLE compressor conforming to the DICOM standard.
+/** class implementing an RLE compressor conforming to the DICOM standard.
  *  The class is loosely based on an implementation by Phil Norman.
  */
 class DCMTK_DCMDATA_EXPORT DcmRLEEncoder
@@ -178,7 +179,7 @@ public:
     }
   }
 
-  /** this method finalizes the compressed RLE stream, i.e. flushes all
+  /** this method finalizes the compressed RLE stream, i.e.\ flushes all
    *  pending literal or repeat runs. This method can be called at any
    *  time; however, it must be called before size() or write()
    *  can be used.  Intermediate calls should be avoided since they

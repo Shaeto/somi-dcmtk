@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page storescp DICOM storage (C-STORE) SCP
+\page storescp DICOM Storage (C-STORE) SCP
 \else
-\page storescp storescp: DICOM storage (C-STORE) SCP
+\page storescp storescp: DICOM Storage (C-STORE) SCP
 \endif
 
 \section storescp_synopsis SYNOPSIS
@@ -190,6 +190,18 @@ other network options:
 
   -pdu  --max-pdu  [n]umber of bytes: integer (4096..131072)
           set max receive pdu to n bytes (default: 16384)
+
+  -mel  --max-element-length  [n]umber of bytes: integer (opt. K/M/G suffix)
+          restrict max element length of received data
+          to n bytes (default: unrestricted)
+
+  -ilt  --incr-load-threshold  [n]umber of bytes: integer (opt. K/M/G suffix)
+          read element values larger than n bytes
+          in growing chunks (default: 65536)
+
+  -nil  --no-incr-load
+          never read element values in chunks, always
+          allocate the full declared length up front
 
   -dhl  --disable-host-lookup
           disable hostname lookup
@@ -974,7 +986,8 @@ privileges, which may be a security risk.
 \b storescp supports a flexible mechanism for specifying the DICOM network
 association negotiation behavior, based on so-called "association negotiation
 profiles" which may be read from a configuration file.  The format and
-semantics of this configuration file are documented in \e asconfig.txt.
+semantics of this configuration file are documented in
+\fileref{file_asconfig,asconfig.txt}.
 
 \section storescp_logging LOGGING
 
@@ -993,7 +1006,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section storescp_command_line COMMAND LINE
 
@@ -1035,12 +1049,14 @@ It is an error if no data dictionary can be loaded.
 
 \section storescp_files FILES
 
-<em>\<docdir\>/asconfig.txt</em> - configuration file documentation
-\n<em>\<etcdir\>/storescp.cfg</em> - example association negotiation profile
+<em>\<docdir\>/</em>\fileref{file_asconfig,asconfig.txt} -
+configuration file documentation
+\n<em>\<etcdir\>/</em>\fileref{file_storescp_cfg,storescp.cfg} - example
+association negotiation profile
 
 \section storescp_see_also SEE ALSO
 
-<b>storescu</b>(1)
+\ref storescu "storescu"(1)
 
 \section storescp_copyright COPYRIGHT
 

@@ -30,6 +30,7 @@ OFTEST_REGISTER(dcmnet_parseAssociate_extNeg_malformed_itemLength);
 OFTEST_REGISTER(dcmnet_parseAssociate_duplicate_userIdentity);
 OFTEST_REGISTER(dcmnet_parseUserIdentity_secondaryField_bytesRead);
 OFTEST_REGISTER(dcmnet_parseAssociate_presCtx_malformed_transferSyntax);
+OFTEST_REGISTER(dcmnet_assoc_cfg_copy_alwaysAcceptDefaultRole);
 
 #ifdef WITH_THREADS
 OFTEST_REGISTER(dcmnet_scp_pool);
@@ -72,8 +73,16 @@ OFTEST_REGISTER(dcmnet_scp_maxNestingDepth_getset);
 OFTEST_REGISTER(dcmnet_scu_maxNestingDepth_getset);
 OFTEST_REGISTER(dcmnet_scp_maxNestingDepth_rejects_deep);
 OFTEST_REGISTER(dcmnet_scp_maxNestingDepth_accepts_shallow);
+OFTEST_REGISTER(dcmnet_scp_maxElementLength_getset);
+OFTEST_REGISTER(dcmnet_scu_maxElementLength_getset);
+OFTEST_REGISTER(dcmnet_scp_maxElementLength_rejects_large);
+OFTEST_REGISTER(dcmnet_scp_maxElementLength_accepts_within);
+OFTEST_REGISTER(dcmnet_scp_incrementalLoadThreshold_getset);
+OFTEST_REGISTER(dcmnet_scu_incrementalLoadThreshold_getset);
 
 OFTEST_REGISTER(dcmnet_scp_assocRQ_zeroTransferSyntax_no_leak);
+OFTEST_REGISTER(dcmnet_receiveAssociation_early_close_no_socket_leak);
+OFTEST_REGISTER(dcmnet_receiveAssociation_fails_without_association_request);
 
 #endif // WITH_THREADS
 

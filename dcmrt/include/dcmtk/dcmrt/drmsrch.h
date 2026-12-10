@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2012, OFFIS e.V.
+ *  Copyright (C) 2012-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -25,6 +25,9 @@
 #include "dcmtk/config/osconfig.h"     /* make sure OS specific configuration is included first */
 
 
+/**
+ * Helper functions and predicates for searching items in an IOD.
+ */
 namespace DRTSearch {
     /**
      * Given a function predicate, this iterates over an IOD and finds the
@@ -52,8 +55,8 @@ namespace DRTSearch {
     }
 
     /**
-     * This implements a search predicate for findItem which looks for some
-     * object attribute via the equality operator.
+     * Search predicate for findItem() which looks for some object attribute
+     * via the equality operator.
      * @tparam IOD the type of the IOD that should be checked
      * @tparam Item this should always be IOD::Item. Sadly, MSC6 can't figure
      * that out by itself and so we must explicitly tell it about this type.

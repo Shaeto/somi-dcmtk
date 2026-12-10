@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2024, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -45,7 +45,7 @@ public:
   DcmFileConsumer(FILE *file);
 
   /** constructor
-   *  @param OFFile instance, file must already be open for writing,
+   *  @param file OFFile instance, file must already be open for writing,
    *   and the OFFile object must remain valid as long as this instance
    *   exists.
    */
@@ -66,7 +66,7 @@ public:
    */
   virtual OFCondition status() const;
 
-  /** returns true if the consumer is flushed, i.e. has no more data
+  /** returns true if the consumer is flushed, i.e.\ has no more data
    *  pending in it's internal state that needs to be flushed before
    *  the stream is closed.
    *  @return true if consumer is flushed, false otherwise
@@ -138,7 +138,7 @@ public:
   DcmOutputFileStream(FILE *file);
 
   /** constructor
-   *  @param OFFile instance, file must already be open for writing,
+   *  @param file OFFile instance, file must already be open for writing,
    *   and the OFFile object must remain valid as long as this instance
    *   exists.
    */

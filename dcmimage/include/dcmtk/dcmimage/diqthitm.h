@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2002-2014, OFFIS e.V.
+ *  Copyright (C) 2002-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,9 +28,14 @@
 #include "dcmtk/ofstd/oftypes.h"      /* for OFBool */
 #include "dcmtk/dcmimage/diqtpix.h"   /* for DcmQuantPixel */
 
+// include this file in doxygen documentation
 
-/** this class extends DcmQuantPixel by an integer value
- *  which is used for various purposes.
+/** @file diqthitm.h
+ *  @brief definitions for class DcmQuantHistogramItem
+ */
+
+/** class extending DcmQuantPixel by an integer value.
+ *  The integer value is used for various purposes.
  *  The class is used as a helper class during computation of an image
  *  histogram, as a member of a color LUT and as a member of a color hash
  *  table.

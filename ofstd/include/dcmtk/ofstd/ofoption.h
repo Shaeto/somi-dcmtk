@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2014-2022, OFFIS e.V.
+ *  Copyright (C) 2014-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -39,13 +39,8 @@
 
 #ifndef DOXYGEN
 struct OFnullopt_t {};
-#ifdef HAVE_CXX11
 // declare constexpr nullopt if supported.
 constexpr OFnullopt_t OFnullopt{};
-#else // C++11
-// declare extern nullopt if constexpr is not supported.
-extern DCMTK_OFSTD_EXPORT OFnullopt_t OFnullopt;
-#endif // NOT C++11
 #else // NOT DOXYGEN
 /** OFnullopt_t is the type of the global constant @ref OFnullopt "@c OFnullopt"
  *  referring to a disengaged OFoptional object independent of the content type.
@@ -149,25 +144,9 @@ public:
     struct is_default_constructible
     : OFintegral_constant<OFBool,sizeof(sfinae<T>(OFnullptr)) == sizeof(yes_type)> {};
 
-#ifdef HAVE_CXX11
-
     template<typename... Args>
     void construct( Args&&... args )
     { new (content()) T( std::forward<Args>( args )... ); m_State = OFTrue; }
-
-#else // C++11
-
-#ifdef OFalign
-    void construct() { new (content()) T; m_State = OFTrue; }
-    template<typename X>
-    void construct( const X& x ) { new (content()) T( x ); m_State = OFTrue; }
-#else
-    void construct() { m_pContent = new T; }
-    template<typename X>
-    void construct( const X& x ) { m_pContent = new T( x ); }
-#endif
-
-#endif // NOT C++11
 
 #ifdef OFalign
     // State and content are stored in the same data-array to
@@ -273,7 +252,7 @@ struct OFoptional_traits
 #endif
 };
 
-/** The class template OFoptional manages an optional contained value, i.e.\ a value tagged with a state that reports its validity.
+/** The class template OFoptional manages an optional contained value. The value is tagged with a state that reports its validity.
  *  A common use case for OFoptional is the return value of a function that may fail. OFoptional handles expensive to construct
  *  objects well and is more readable, as the intent is expressed explicitly.
  *  An OFoptional object which actually contains a value is called 'engaged', whereas an OFoptional object not containing a valid
@@ -371,15 +350,15 @@ struct OFoptional_traits
  *      <td><center><kbd>
  *        OFoptional<T> o<br>
  *        OFoptional<T> o(x)<br>
- *        OFoptional<T>&nbsp;o(x<sub><small>0</small></sub>,...,x<sub><small>n</small></sub>)<sup><small>C++11</small></sup><br>
+ *        OFoptional<T>&nbsp;o(x<sub><small>0</small></sub>,...,x<sub><small>n</small></sub>)<br>
  *        OFmake_optional(t)
  *      </kbd></center></td>
  *      <td>
  *        Construct an OFoptional object. The content type <tt>T</tt> must be specified explicitly unless <tt>OFmake_optional</tt>
  *        is used, which deduces an appropriate type for <tt>T</tt> from the given parameter <i>t</i>.<br>
- *        If C++11 support is available, OFoptional can be <i>move constructed</i> from <i>x</i>, allowing the content to be moved
- *        into <i>o</i> instead of being copied. C++11 support also enables <i>in-place construction</i> of <i>o</i>, copying or
- *        moving the given arguments as appropriate to construct <i>o</i>'s content in the most efficient way.
+ *        OFoptional can be <i>move constructed</i> from <i>x</i>, allowing the content to be moved into <i>o</i> instead of
+ *        being copied. <i>In-place construction</i> of <i>o</i> is also supported, copying or moving the given arguments as
+ *        appropriate to construct <i>o</i>'s content in the most efficient way.
  *      </td>
  *    </tr>
  *    <tr>
@@ -391,10 +370,8 @@ struct OFoptional_traits
  *      <td>
  *          When used in an appropriate context, <i>o</i> is evaluated to <kbd>OFTrue</kbd> if <i>o</i> is
  *          engaged and to <kbd>OFFalse</kbd> if <i>o</i> is disengaged.<br>
- *          If C++11 support is available, the conversion operator is marked as <tt>explicit</tt>, which prevents
- *          <i>o</i> to be interpreted as a boolean value in an inappropriate context. You should therefore use
- *          <i>o</i> with caution when C++11 support is unavailable, as <i>o</i> might be converted to a boolean value
- *          automatically where it shouldn't.
+ *          The conversion operator is marked as <tt>explicit</tt>, which prevents <i>o</i> from being interpreted as
+ *          a boolean value in an inappropriate context.
  *      </td>
  *    </tr>
  *    <tr>
@@ -409,7 +386,7 @@ struct OFoptional_traits
  *      <td>
  *        Access the content of <i>o</i>. The expression evaluates to a copy of <i>o</i>'s content if <i>o</i>
  *        is engaged. Otherwise a copy of <i>t</i> is returned.<br>
- *        If C++11 support is available, <i>t</i> may be <i>moved</i> instead of being copied, if possible.
+ *        The value <i>t</i> may be <i>moved</i> instead of being copied, if possible.
  *      </td>
  *    </tr>
  *    <tr>
@@ -422,15 +399,14 @@ struct OFoptional_traits
  *    <tr>
  *      <td><center><kbd>
  *        o = x<br>
- *        o.emplace(x<sub><small>0</small></sub>,...,x<sub><small>n</small></sub>)<sup><small>C++11</small></sup>
+ *        o.emplace(x<sub><small>0</small></sub>,...,x<sub><small>n</small></sub>)
  *      </kbd></center></td>
  *      <td>
  *        Assign <i>x</i> to <i>o</i>. If <i>x</i> is another OFoptional object, the state is copied from <i>x</i> and
  *        the content is only assigned if <i>x</i> is engaged. If <i>x</i> is <tt>OFnullopt</tt> <i>o</i> simply becomes disengaged.<br>
- *        If C++11 support is available, OFoptional can be <i>move assigned</i> from <i>x</i>, allowing the content to be moved
- *        into <i>o</i> instead of being copied. C++11 support also enables <i>in-place assignment</i> of <i>o</i> via the member
- *        method <i>emplace</i>, copying or moving the given arguments as appropriate to assign <i>o</i>'s content in the most
- *        efficient way.
+ *        OFoptional can be <i>move assigned</i> from <i>x</i>, allowing the content to be moved into <i>o</i> instead of being
+ *        copied. <i>In-place assignment</i> of <i>o</i> is also supported via the member method <i>emplace</i>, copying or moving
+ *        the given arguments as appropriate to assign <i>o</i>'s content in the most efficient way.
  *      </td>
  *    </tr>
  *    <tr>
@@ -440,9 +416,8 @@ struct OFoptional_traits
  *        - Does nothing if both objects are disengaged.
  *        - Calls <tt>OFswap(*o, *rhs)</tt> resp. <tt>OFswap(*lhs, *rhs)</tt> if both objects are engaged.
  *        - Swaps the states if both objects' states differ and assigns the content of the engaged object
- *          to the previously disengaged object. If C++11 support is available, the content is <i>moved</i>
- *          from one object to the other. Otherwise the content is copied and afterwards destroyed in the now
- *          disengaged object.
+ *          to the previously disengaged object. The content is <i>moved</i> from one object to the other and
+ *          afterwards destroyed in the now disengaged object.
  *      </td>
  *    </tr>
  *  </table>
@@ -617,98 +592,98 @@ public:
         return !rhs || lhs >= *rhs;
     }
 
-    bool operator==( OFnullopt_t )
+    bool operator==( OFnullopt_t ) const
     {
         return !*this;
     }
 
-    bool operator==( const OFoptional& rhs )
+    bool operator==( const OFoptional& rhs ) const
     {
         return ( !*this && !rhs ) || ( OFoptional_traits<T>::state() == rhs.state() && **this == *rhs );
     }
 
     template<typename X>
-    bool operator==( const X& rhs )
+    bool operator==( const X& rhs ) const
     {
         return OFoptional_traits<T>::state() && **this == rhs;
     }
 
-    bool operator!=( OFnullopt_t )
+    bool operator!=( OFnullopt_t ) const
     {
         return OFoptional_traits<T>::state();
     }
 
-    bool operator!=( const OFoptional& rhs )
+    bool operator!=( const OFoptional& rhs ) const
     {
         return OFoptional_traits<T>::state() != rhs.state() || ( rhs.state() && **this != *rhs );
     }
 
     template<typename X>
-    bool operator!=( const X& rhs )
+    bool operator!=( const X& rhs ) const
     {
         return !*this || **this != rhs;
     }
 
-    bool operator<( OFnullopt_t )
+    bool operator<( OFnullopt_t ) const
     {
         return OFFalse;
     }
 
-    bool operator<( const OFoptional& rhs )
+    bool operator<( const OFoptional& rhs ) const
     {
         return OFoptional_traits<T>::state() < rhs.state() || ( rhs.state() && **this < *rhs );
     }
 
     template<typename X>
-    bool operator<( const X& rhs )
+    bool operator<( const X& rhs ) const
     {
         return !*this || **this < rhs;
     }
 
-    bool operator>( OFnullopt_t )
+    bool operator>( OFnullopt_t ) const
     {
         return OFoptional_traits<T>::state();
     }
 
-    bool operator>( const OFoptional& rhs )
+    bool operator>( const OFoptional& rhs ) const
     {
         return OFoptional_traits<T>::state() > rhs.state() || ( OFoptional_traits<T>::state() && **this > *rhs );
     }
 
     template<typename X>
-    bool operator>( const X& rhs )
+    bool operator>( const X& rhs ) const
     {
         return OFoptional_traits<T>::state() && **this > rhs;
     }
 
-    bool operator<=( OFnullopt_t )
+    bool operator<=( OFnullopt_t ) const
     {
         return !*this;
     }
 
-    bool operator<=( const OFoptional& rhs )
+    bool operator<=( const OFoptional& rhs ) const
     {
         return !*this || ( rhs.state() && **this <= *rhs );
     }
 
     template<typename X>
-    bool operator<=( const X& rhs )
+    bool operator<=( const X& rhs ) const
     {
         return !*this || **this <= rhs;
     }
 
-    bool operator>=( OFnullopt_t )
+    bool operator>=( OFnullopt_t ) const
     {
         return OFTrue;
     }
 
-    bool operator>=( const OFoptional& rhs )
+    bool operator>=( const OFoptional& rhs ) const
     {
         return !rhs || ( OFoptional_traits<T>::state() && **this >= *rhs );
     }
 
     template<typename X>
-    bool operator>=( const X& rhs )
+    bool operator>=( const X& rhs ) const
     {
         return OFoptional_traits<T>::state() && **this >= rhs;
     }
@@ -730,19 +705,12 @@ public:
     // False friend of the copy constructor, to prevent incorrect behavior
     // (internally calls the real copy constructor).
     OFoptional( OFoptional& rhs )
-#ifdef HAVE_CXX11
+
     // delegate constructor if possible
     : OFoptional( const_cast<const OFoptional&>( rhs ) )
     {
 
     }
-#else // C++11
-    : OFoptional_traits<T>()
-    {
-        if( rhs.state() )
-            OFoptional_traits<T>::construct( *rhs );
-    }
-#endif // NOT C++11
 
     // Copy the engaged state from rhs and its contents if rhs is engaged.
     OFoptional( const OFoptional& rhs )
@@ -752,7 +720,6 @@ public:
             OFoptional_traits<T>::construct( *rhs );
     }
 
-#ifdef HAVE_CXX11
     // Move constructor, kills rhs if it was engaged before.
     OFoptional( OFoptional&& rhs )
     : OFoptional_traits<T>()
@@ -770,6 +737,14 @@ public:
     : OFoptional_traits<T>()
     {
         OFoptional_traits<T>::construct( std::forward<Args>( args )... );
+    }
+
+    // Assign OFnullopt, i.e. destroy the contents if engaged.
+    OFoptional& operator=( OFnullopt_t )
+    {
+        if( OFoptional_traits<T>::state() )
+            OFoptional_traits<T>::destroy();
+        return *this;
     }
 
     // Move assignment
@@ -812,15 +787,6 @@ public:
             (**this) = T( std::forward<Args>( args )... ); // only emplace new content
         return *this;
     }
-#else // C++11
-    // Construct an engaged OFoptional object containing a copy of x.
-    template<typename X>
-    OFoptional( const X& x )
-    : OFoptional_traits<T>()
-    {
-        OFoptional_traits<T>::construct( x );
-    }
-#endif // NOT C++11
 
     // Destroy the contained object if engaged, otherwise do nothing.
     ~OFoptional()
@@ -861,11 +827,8 @@ public:
 
     // State and content accessing functions, see respective expression for details
 
-// declare cast operator as explicit, if possible
-#ifdef HAVE_CXX11
-    explicit
-#endif // C++11
-    operator OFBool() const
+    // declare cast operator as explicit, if possible
+    explicit operator OFBool() const
     {
         return OFoptional_traits<T>::state();
     }
@@ -883,6 +846,17 @@ public:
     T* operator->() const
     {
         return OFstatic_cast( T*, OFoptional_traits<T>::content() );
+    }
+
+    T& value() const
+    {
+        return **this;
+    }
+
+    template<typename U>
+    T value_or( U&& t ) const
+    {
+        return OFoptional_traits<T>::state() ? **this : OFstatic_cast( T, std::forward<U>( t ) );
     }
 
     // Swap the contents with another OFoptional object.
@@ -974,8 +948,6 @@ public:
         return *this;
     }
 
-    // Move semantics if C++11 is supported
-#ifdef HAVE_CXX11
     OFoptional( OFoptional&& rhs )
     : m_pT( rhs.m_pT )
     {
@@ -1004,17 +976,11 @@ public:
     // Default destructor, to disable some warnings about pointer
     // data members.
     ~OFoptional() = default;
-#else // C++11
-    inline ~OFoptional() {}
-#endif
 
     // State and content accessing functions, see respective expression for details
 
-// declare cast operator as explicit, if possible
-#ifdef HAVE_CXX11
-    explicit
-#endif // C++11
-    operator bool() const
+    // declare cast operator as explicit, if possible
+    explicit operator bool() const
     {
         return m_pT;
     }
@@ -1025,6 +991,11 @@ public:
     }
 
     T& operator*() const
+    {
+        return *m_pT;
+    }
+
+    T& value() const
     {
         return *m_pT;
     }
@@ -1045,8 +1016,6 @@ private:
     T* m_pT;
 };
 
-// Move semantics and std::swap overload if C++11 is supported
-#ifdef HAVE_CXX11
 template<typename T>
 OFoptional<typename OFdecay<T>::type> OFmake_optional( T&& t )
 {
@@ -1057,15 +1026,6 @@ namespace std
     template<typename T>
     void swap( OFoptional<T>& lhs, OFoptional<T>& rhs ) { lhs.swap( rhs ); }
 }
-#else // C++11
-template<typename T>
-OFoptional<typename OFdecay<T>::type> OFmake_optional( const T& t )
-{
-    return OFoptional<typename OFdecay<T>::type>( t );
-}
-template<typename T>
-void OFswap( OFoptional<T>& lhs, OFoptional<T>& rhs ) { lhs.swap( rhs ); }
-#endif // NOT C++11
 #endif // NOT DOXYGEN
 
 #endif // OFOPTION_H

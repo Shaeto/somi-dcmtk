@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page dcmprscu Print spooler for presentation state viewer
+\page dcmprscu Print spooler for Presentation State viewer
 \else
-\page dcmprscu dcmprscu: Print spooler for presentation state viewer
+\page dcmprscu dcmprscu: Print spooler for Presentation State viewer
 \endif
 
 \section dcmprscu_synopsis SYNOPSIS
@@ -151,7 +151,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmprscu_command_line COMMAND LINE
 
@@ -193,15 +194,16 @@ It is an error if no data dictionary can be loaded.
 
 \section dcmprscu_files FILES
 
-<em>\<etcdir\>/dcmpstat.cfg</em>, <em>\<etcdir\>/printers.cfg</em> - sample
+<em>\<etcdir\>/</em>\fileref{file_dcmpstat_cfg,dcmpstat.cfg},
+<em>\<etcdir\>/</em>\fileref{file_printers_cfg,printers.cfg} - sample
 configuration files
 
 \section dcmprscu_see_also SEE ALSO
 
-<b>dcmprscp</b>(1)
+\ref dcmprscp "dcmprscp"(1)
 
 \section dcmprscu_copyright COPYRIGHT
 
-Copyright (C) 1999-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 1999-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

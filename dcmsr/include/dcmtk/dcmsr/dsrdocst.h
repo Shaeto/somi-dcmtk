@@ -33,6 +33,7 @@
 #include "dcmtk/dcmsr/dsrcitem.h"
 
 #include "dcmtk/ofstd/ofmem.h"
+#include "dcmtk/ofstd/ofmap.h"
 
 
 /*------------------------*
@@ -247,7 +248,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *  By default, included sub-templates are counted as a single node (see options).
      ** @param  searchIntoSubTemplates      optional flag indicating whether to also
      *                                      count the content of included sub-templates
-     *                                      (i.e.\ the nodes of the managed subtrees)
+     *                                      (i.e. the nodes of the managed subtrees)
      *  @param  countIncludedTemplateNodes  optional flag indicating whether to count
      *                                      the DSRIncludedTemplateTreeNode instances
      *                                      as nodes.  See includeTemplate() for details.
@@ -259,6 +260,8 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
     /** set internal cursor to a matching node.
      *  If more than one node exists matching the given filter, the first one will be
      *  selected.  Use gotoNextMatchingNode() in order to go to the next matching node.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  filter         matching criterion based on a single or multiple filters
      *  @param  startFromRoot  flag indicating whether to start from the root node or
      *                         the current one
@@ -266,24 +269,28 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *                         ("deep search") or on the current level only
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoMatchingNode(const DSRDocumentTreeNodeFilter &filter,
+    virtual NodeID gotoMatchingNode(const DSRDocumentTreeNodeFilter &filter,
                                     const OFBool startFromRoot = OFTrue,
                                     const OFBool searchIntoSub = OFTrue);
 
     /** set internal cursor to the next matching node.
      *  Starts from "next" node, i.e. either the first child of the current node or the
      *  first sibling following the current node.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  filter         matching criterion based on a single or multiple filters
      *  @param  searchIntoSub  flag indicating whether to search into sub-trees
      *                         ("deep search") or on the current level only
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNextMatchingNode(const DSRDocumentTreeNodeFilter &filter,
+    virtual NodeID gotoNextMatchingNode(const DSRDocumentTreeNodeFilter &filter,
                                         const OFBool searchIntoSub = OFTrue);
 
     /** set internal cursor to a named node.
      *  If more than one node exists with the given concept name, the first one will
      *  be selected.  Use gotoNextNamedNode() in order to go to the next matching node.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  conceptName    concept name of the node to be searched for
      *  @param  startFromRoot  flag indicating whether to start from the root node or
      *                         the current one
@@ -291,7 +298,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *                         ("deep search") or on the current level only
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNamedNode(const DSRCodedEntryValue &conceptName,
+    virtual NodeID gotoNamedNode(const DSRCodedEntryValue &conceptName,
                                  const OFBool startFromRoot = OFTrue,
                                  const OFBool searchIntoSub = OFTrue);
 
@@ -301,52 +308,61 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *  with 'searchIntoSub' being OFFalse, i.e. only the first sub-level is checked.
      *  If more than one node exists with the given concept name, the first one will
      *  be selected.
+     *  If no matching node is found, the cursor might have been moved (see
+     *  DSRTreeNodeCursor).
      ** @param  conceptName  concept name of the node to be searched for
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNamedChildNode(const DSRCodedEntryValue &conceptName);
+    virtual NodeID gotoNamedChildNode(const DSRCodedEntryValue &conceptName);
 
     /** set internal cursor to a named node in the subtree below the current node.
      *  If more than one node exists with the given concept name, the first one will
-     *  be selected.  If the current node has no children, the cursor is not moved.
+     *  be selected.  If the current node has no children or no matching node is found,
+     *  the cursor is not moved.
      ** @param  conceptName    concept name of the node to be searched for
      *  @param  searchIntoSub  flag indicating whether to search into sub-trees
      *                         ("deep search") or on the first sub-level only
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNamedNodeInSubTree(const DSRCodedEntryValue &conceptName,
+    virtual NodeID gotoNamedNodeInSubTree(const DSRCodedEntryValue &conceptName,
                                           const OFBool searchIntoSub = OFTrue);
 
     /** set internal cursor to the next named node.
      *  Starts from "next" node, i.e. either the first child of the current node
      *  or the first sibling following the current node.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  conceptName    concept name of the node to be searched for
      *  @param  searchIntoSub  flag indicating whether to search into sub-trees
      *                         ("deep search") or on the current level only
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNextNamedNode(const DSRCodedEntryValue &conceptName,
+    virtual NodeID gotoNextNamedNode(const DSRCodedEntryValue &conceptName,
                                      const OFBool searchIntoSub = OFTrue);
 
     /** set internal cursor to an annotated node.
      *  If more than one node exists with the given annotation text, the first one will
      *  be selected.  Use gotoNextAnnotatedNode() in order to go to the next matching
      *  node.  In contrast to gotoNamedNode(), a "deep search" is always performed.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  annotationText  annotation text of the node to be searched for
      *  @param  startFromRoot   flag indicating whether to start from the root node or
      *                          the current one
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoAnnotatedNode(const OFString &annotationText,
+    virtual NodeID gotoAnnotatedNode(const OFString &annotationText,
                                      const OFBool startFromRoot = OFTrue);
 
     /** set internal cursor to the next annotated node.
      *  Starts from "next" node, i.e. either the first child of the current node
      *  or the first sibling following the current node.
+     *  If no matching node is found, the cursor might have been moved and might even be
+     *  invalid (see DSRTreeNodeCursor).
      ** @param  annotationText  annotation text of the node to be searched for
      ** @return ID of the new current node if successful, 0 otherwise
      */
-    virtual size_t gotoNextAnnotatedNode(const OFString &annotationText);
+    virtual NodeID gotoNextAnnotatedNode(const OFString &annotationText);
 
     /** check whether specified content item can be added to the current one.
      *  This method can be used to decide which type of content items can be added prior
@@ -387,7 +403,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *                            (e.g. after or below the current node)
      ** @return ID of new node if successful, 0 otherwise
      */
-    virtual size_t addContentItem(const E_RelationshipType relationshipType,
+    virtual NodeID addContentItem(const E_RelationshipType relationshipType,
                                   const E_ValueType valueType,
                                   const E_AddMode addMode = AM_afterCurrent);
 
@@ -457,8 +473,8 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *  @param  referencedNodeID  ID of the referenced node (target content item)
      ** @return ID of new pseudo-node if successful, 0 otherwise
      */
-    virtual size_t addByReferenceRelationship(const E_RelationshipType relationshipType,
-                                              const size_t referencedNodeID);
+    virtual NodeID addByReferenceRelationship(const E_RelationshipType relationshipType,
+                                              const NodeID referencedNodeID);
 
     /** update the position strings used to encode by-reference relationships (if any).
      *  Internally, this method calls checkByReferenceRelationships() with the 'mode'
@@ -525,22 +541,25 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
 
     /** remove current content item from tree.
      *  Please note that not only the specified node but also all of its child nodes are
-     *  removed from the tree and then deleted.  The internal cursor is set automatically
-     *  to a new valid position.
+     *  removed from the tree and then deleted.  Afterwards, the internal cursor is set to
+     *  the next sibling (if any), otherwise to the previous sibling (if any), otherwise
+     *  to the parent node (if any).  If the tree is empty, the cursor is invalid.
      ** @return ID of the node which became the current one after deletion, 0 if an error
      *    occurred or the tree is now empty.
      */
-    virtual size_t removeCurrentContentItem();
+    virtual NodeID removeCurrentContentItem();
 
     /** remove a subtree from this tree.
-     *  The subtree to be removed (and deleted) is either specified by the current node or by
-     *  the node with the given ID.  Afterwards, the internal cursor is set automatically to
-     *  a new valid position.  It would be an error to remove a subtree from an empty tree.
+     *  The subtree to be removed (and deleted) is either specified by the current node or
+     *  by the node with the given ID.  Afterwards, the internal cursor is set as
+     *  described for removeCurrentContentItem().  If the node with the given ID cannot be
+     *  found, the cursor might have been moved and might even be invalid (see
+     *  DSRTreeNodeCursor).  It would be an error to remove a subtree from an empty tree.
      ** @param  searchID  ID of the root node specifying the subtree to be removed.
      *                    By default (0), the current node is used.
      ** @return status, EC_Normal if successful, an error code otherwise
      */
-    virtual OFCondition removeSubTree(const size_t searchID = 0);
+    virtual OFCondition removeSubTree(const NodeID searchID = 0);
 
     /** clone the current tree node.
      *  Internally, the copy constructor of the respective tree node class is used, so the
@@ -559,7 +578,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *                           current node with all of its child nodes (if any).
      ** @return pointer to a copy of the specified subtree, NULL in case of error
      */
-    virtual DSRDocumentSubTree *cloneSubTree(const size_t stopAfterNodeID = 0) const;
+    virtual DSRDocumentSubTree *cloneSubTree(const NodeID stopAfterNodeID = 0) const;
 
     /** created an expanded version of this (sub)tree.
      *  Expanded means that no instance of DSRIncludedTemplateTreeNode will exist in the new
@@ -656,7 +675,7 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *  @param  stopAfterNodeID  ID of the node after which the cloning should stop
      */
     DSRDocumentSubTree(const DSRDocumentTreeNodeCursor &startCursor,
-                       size_t stopAfterNodeID);
+                       NodeID stopAfterNodeID);
 
     /** fast, non-throwing swap function.
      *  The time complexity of this function is constant.
@@ -674,46 +693,78 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      *  Please note that no copy of the given node is created.  Therefore, the node
      *  has to be created with new() - do not use a reference to a local variable.
      *  If the node could be added successfully, the cursor is set to it automatically.
+     *  Otherwise, the cursor remains unchanged.  A node with an invalid ID (i.e. 0) is
+     *  never added, and neither is a node if the cursor is invalid (e.g. after a failed
+     *  search) but the tree is not empty.  The given node must not be part of another
+     *  tree.
      ** @param  node     pointer to the new node to be added
      *  @param  addMode  flag specifying at which position to add the new node
      *                   (e.g. after or below the current node)
      ** @return ID of the new node if successful, 0 otherwise
      */
-    virtual size_t addNode(DSRDocumentTreeNode *node,
+    virtual NodeID addNode(DSRDocumentTreeNode *node,
                            const E_AddMode addMode = AM_afterCurrent);
+
+    /** create new content item and add it to the current one.
+     *  This method is used internally by the addContentItem() and addChildContentItem()
+     *  methods that create a new node, and provides the reason in case of error.  The
+     *  method canAddContentItem() is called internally to check parameters first.  If
+     *  the node could be added successfully, the cursor is set to it automatically.
+     *  @note Derived classes that want to change how new content items are created and
+     *        added should override this method, not the addContentItem() variant
+     *        returning a node ID.
+     ** @param  relationshipType  relationship type of node to be added with regard to
+     *                            the current one
+     *  @param  valueType         value type of node to be added
+     *  @param  addMode           flag specifying at which position to add the new node
+     *                            (e.g. after or below the current node)
+     *  @param  nodeID            variable where the ID of the new node is stored
+     *                            (0 if the node could not be added)
+     ** @return status, EC_Normal if successful, an error code otherwise
+     */
+    virtual OFCondition createAndAddContentItem(const E_RelationshipType relationshipType,
+                                                const E_ValueType valueType,
+                                                const E_AddMode addMode,
+                                                NodeID &nodeID);
 
     /** replace current node by the given one.
      *  Please note that no copy of the given node is created.  Therefore, the node
      *  should be created with new() - do not use a reference to a local variable.  If
      *  the node could be replaced successfully, the "old" node (and all of its child
-     *  nodes) are deleted, and the cursor is set to the new one.
+     *  nodes) are deleted, and the cursor is set to the new one.  Otherwise, the cursor
+     *  remains unchanged.  A node with an invalid ID (i.e. 0) is never used as a
+     *  replacement.
      ** @param  node  pointer to the new node to replace the current one
      ** @return ID of the new node if successful, 0 otherwise
      */
-    virtual size_t replaceNode(DSRDocumentTreeNode *node);
+    virtual NodeID replaceNode(DSRDocumentTreeNode *node);
 
     /** extract current node from tree.
      *  Please note that not only the specified node but also all of its child nodes are
-     *  extracted from the tree.  The cursor is set automatically to a new valid position.
+     *  extracted from the tree.  Afterwards, the cursor is set to the next sibling (if
+     *  any), otherwise to the previous sibling (if any), otherwise to the parent node (if
+     *  any).  If the tree is empty, the cursor is invalid.
      ** @return pointer to extracted node, NULL in case of error (or the tree was empty)
      */
     virtual DSRDocumentTreeNode *extractNode();
 
     /** get pointer to root node and "forget" the internal reference to this node.
-     *  In other words: after calling this method, the stored tree will be empty.
-     *  This also means that the caller is responsible for deleting the allocated memory.
+     *  In other words: after calling this method, the stored tree will be empty and the
+     *  internal cursor will be invalid.  This also means that the caller is responsible
+     *  for deleting the allocated memory.
      ** @return pointer to root node, might be NULL (empty tree)
      */
     virtual DSRDocumentTreeNode *getAndRemoveRootNode();
 
     /** remove current node from tree.
-     *  Please note that not only the specified node but also all of his child nodes are
-     *  removed from the tree and deleted afterwards.  The cursor is set automatically to
-     *  a new valid position.
+     *  Please note that not only the specified node but also all of its child nodes are
+     *  removed from the tree and deleted afterwards.  Then, the cursor is set to the next
+     *  sibling (if any), otherwise to the previous sibling (if any), otherwise to the
+     *  parent node (if any).  If the tree is empty, the cursor is invalid.
      ** @return ID of the node which became the current one after deletion, 0 if an error
      *          occurred or the tree is now empty.
      */
-    virtual size_t removeNode();
+    virtual NodeID removeNode();
 
     /** include specified sub-template, i.e.\ add a new DSRIncludedTemplateTreeNode, which
      *  references this template, to the current content item.
@@ -774,6 +825,22 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      */
     virtual void resetReferenceTargetFlag();
 
+    /** update the position strings of all by-reference relationships using the node IDs.
+     *  In contrast to checkByReferenceRelationships() with
+     *  DSRTypes::CM_updatePositionString, no checks are performed and no warnings are
+     *  reported.  This is e.g. used after the content items that were skipped while
+     *  reading have been removed from the tree, i.e. after the by-reference relationships
+     *  have already been checked.
+     */
+    void updateByReferencePositionStrings();
+
+    /** remove all content items below the root node that were skipped while reading.
+     *  Internally, DSRDocumentTreeNode::removeSkippedChildNodes() is called for the root
+     *  node.
+     ** @return number of removed content items
+     */
+    size_t removeSkippedContentItems();
+
     /** update the tree for subsequent output, e.g.\ for being printed or added to an SR
      *  document.  By default, this virtual function does nothing but is called automatically
      *  by the affected output methods and should be overwritten in derived classes.
@@ -808,13 +875,61 @@ class DCMTK_DCMSR_EXPORT DSRDocumentSubTree
      ** @return pointer to a copy of the specified subtree, NULL in case of error
      */
     static DSRDocumentSubTree *cloneSubTree(const DSRDocumentTreeNodeCursor &startCursor,
-                                            const size_t stopAfterNodeID = 0);
+                                            const NodeID stopAfterNodeID = 0);
 
     /// check relationship content constraints of the associated IOD
     DSRIODConstraintChecker *ConstraintChecker;
 
 
   private:
+
+    /** Internal structure storing the target content item of a by-reference relationship
+     */
+    struct DCMTK_DCMSR_EXPORT ReferenceTargetStruct
+    {
+        /** default constructor
+         */
+        ReferenceTargetStruct()
+          : Node(NULL),
+            Position()
+        {}
+
+        /// target content item (NULL if not found)
+        DSRDocumentTreeNode *Node;
+        /// position string of the target content item (only determined if needed)
+        OFString Position;
+    };
+
+    /// type of the map storing the target content items searched by position string
+    typedef OFMap<OFString, ReferenceTargetStruct> ReferenceTargetsByPosition;
+    /// type of the map storing the target content items searched by node ID
+    typedef OFMap<NodeID, ReferenceTargetStruct> ReferenceTargetsByNodeID;
+
+    /** collect the target content items of all by-reference relationships.
+     *  First, the references of all by-reference relationships in the document tree are
+     *  collected, i.e. the position strings (only those with a valid format) if the mode
+     *  DSRTypes::CM_updateNodeID is specified and the node IDs otherwise.  Then, the
+     *  target content items are searched in a single pass through the document tree.
+     *  If a node ID occurs more than once (e.g. in a sub-template that is included more
+     *  than once), the first occurrence is used.
+     ** @tparam  T_Cursor           template type used for the cursor iterating the
+     *                              document (sub)tree
+     ** @param   mode               mode used to customize the checking process (see
+     *                              checkByReferenceRelationships())
+     *  @param   flags              flags used to customize the position strings of the
+     *                              target content items (see DSRTypes::PF_xxx)
+     *  @param   targetsByPosition  map that is filled with the target content items
+     *                              if DSRTypes::CM_updateNodeID is specified
+     *  @param   targetsByNodeID    map that is filled with the target content items
+     *                              otherwise
+     ** @return number of by-reference relationships in the document tree (including
+     *          those with an invalid reference)
+     */
+    template <typename T_Cursor>
+    size_t collectReferenceTargets(const size_t mode,
+                                   const size_t flags,
+                                   ReferenceTargetsByPosition &targetsByPosition,
+                                   ReferenceTargetsByNodeID &targetsByNodeID);
 
     /// current content item.  Introduced to avoid the external use of pointers.
     DSRContentItem CurrentContentItem;

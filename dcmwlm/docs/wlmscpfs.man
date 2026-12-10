@@ -385,7 +385,7 @@ worklist root.  To prevent this, \b wlmscpfs rejects any A-ASSOCIATE-RQ
 whose called AE title is not safe to use as a single filesystem path
 component.  The set of accepted characters is letters, digits, space and
 the characters "-", ":", "@" and "_"; any other byte (path separators
-"/" and "\\", NUL, control bytes, bytes outside the printable ASCII range,
+'/' and '\\', NUL, control bytes, bytes outside the printable ASCII range,
 shell metacharacters as well as the dot character) causes the association
 to be rejected.  Dots are rejected outright (rather than only the
 standalone components "." and "..") because real-world AE titles never
@@ -452,7 +452,7 @@ Patient ID is used as such, i.e. the \#p will be replaced with an empty string.
 
 For security reasons, the values substituted for the placeholders \#a, \#c and
 \#p are sanitized before they are inserted into the resulting file name: path
-separators ("/", "\\") and other characters that are not safe in a file name
+separators ('/', '\\') and other characters that are not safe in a file name
 component are replaced with the underscore character ("_").  This prevents
 attacker-controlled values transmitted over the network (called/calling AE
 title, Patient ID) from escaping the configured request file directory.
@@ -709,7 +709,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section wlmscpfs_command_line COMMAND LINE
 

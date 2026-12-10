@@ -174,6 +174,8 @@ OFBool             opt_rejectWithoutImplementationUID = OFFalse;
 OFCmdUnsignedInt   opt_sleepAfter = 0;
 OFCmdUnsignedInt   opt_sleepDuring = 0;
 OFCmdUnsignedInt   opt_maxPDU = ASC_DEFAULTMAXPDU;
+OFCmdUnsignedInt   opt_maxElementLength = 0;
+OFCmdSignedInt     opt_incrementalLoadThreshold = 0;
 OFBool             opt_useMetaheader = OFTrue;
 OFBool             opt_acceptAllXfers = OFFalse;
 E_TransferSyntax   opt_networkTransferSyntax = EXS_Unknown;
@@ -221,7 +223,7 @@ OFBool             opt_forkMode = OFFalse;
 
 OFBool             opt_forkedChild = OFFalse;
 OFBool             opt_execSync = OFFalse;            // default: execute in background
-volatile size_t    numChildren = 0;
+volatile sig_atomic_t numChildren = 0;
 OFCmdUnsignedInt   opt_maxChildren = OFstatic_cast(OFCmdUnsignedInt, -1);
 
 #ifdef HAVE_WAITPID
@@ -268,7 +270,7 @@ int main(int argc, char *argv[])
   OFString temp_str;
   OFOStringStream optStream;
 
-  OFConsoleApplication app(OFFIS_CONSOLE_APPLICATION, "DICOM storage (C-STORE) SCP", rcsid);
+  OFConsoleApplication app(OFFIS_CONSOLE_APPLICATION, "DICOM Storage (C-STORE) SCP", rcsid);
   OFCommandLine cmd;
 
   cmd.setParamColumn(LONGCOL + SHORTCOL + 4);
@@ -345,7 +347,17 @@ int main(int argc, char *argv[])
       cmd.addOption("--aetitle",                "-aet", 1, "[a]etitle: string", "set my AE title (default: " APPLICATIONTITLE ")");
       CONVERT_TO_STRING("[n]umber of bytes: integer (" << ASC_MINIMUMPDUSIZE << ".." << ASC_MAXIMUMPDUSIZE << ")", optString3);
       CONVERT_TO_STRING("set max receive pdu to n bytes (default: " << opt_maxPDU << ")", optString4);
+#if DCMTK_INCREMENTAL_LOAD_THRESHOLD == -1
+      CONVERT_TO_STRING("read element values larger than n bytes\nin growing chunks (default: disabled)", optString5);
+#else
+      CONVERT_TO_STRING("read element values larger than n bytes\nin growing chunks (default: " << DCMTK_INCREMENTAL_LOAD_THRESHOLD << ")", optString5);
+#endif
       cmd.addOption("--max-pdu",                "-pdu", 1, optString3.c_str(), optString4.c_str());
+      cmd.addOption("--max-element-length",     "-mel", 1, "[n]umber of bytes: integer (opt. K/M/G suffix)",
+                                                           "restrict max element length of received data\nto n bytes (default: unrestricted)");
+      cmd.addOption("--incr-load-threshold",    "-ilt", 1, "[n]umber of bytes: integer (opt. K/M/G suffix)",
+                                                           optString5.c_str());
+      cmd.addOption("--no-incr-load",           "-nil",    "never read element values in chunks, always\nallocate the full declared length up front");
 
       cmd.addOption("--disable-host-lookup",    "-dhl",    "disable hostname lookup");
       cmd.addOption("--refuse",                            "refuse association");
@@ -612,6 +624,16 @@ int main(int argc, char *argv[])
 
     if (cmd.findOption("--aetitle")) app.checkValue(cmd.getValue(opt_respondingAETitle));
     if (cmd.findOption("--max-pdu")) app.checkValue(cmd.getValueAndCheckMinMax(opt_maxPDU, ASC_MINIMUMPDUSIZE, ASC_MAXIMUMPDUSIZE));
+    if (cmd.findOption("--max-element-length")) app.checkValue(cmd.getSizeValueAndCheckMinMax(opt_maxElementLength, 1, 4294967294u));
+    cmd.beginOptionBlock();
+    if (cmd.findOption("--incr-load-threshold"))
+    {
+      OFCmdUnsignedInt threshold = 0;
+      app.checkValue(cmd.getSizeValueAndCheckMinMax(threshold, 1, 2147483647));
+      opt_incrementalLoadThreshold = OFstatic_cast(OFCmdSignedInt, threshold);
+    }
+    if (cmd.findOption("--no-incr-load")) opt_incrementalLoadThreshold = -1;
+    cmd.endOptionBlock();
     if (cmd.findOption("--disable-host-lookup")) dcmDisableGethostbyaddr.set(OFTrue);
     if (cmd.findOption("--refuse")) opt_refuseAssociation = OFTrue;
     if (cmd.findOption("--reject")) opt_rejectWithoutImplementationUID = OFTrue;
@@ -1038,7 +1060,12 @@ int main(int argc, char *argv[])
   // register signal handler
   struct sigaction sa;
   sigemptyset(&sa.sa_mask);
+#ifdef SA_RESTART
   sa.sa_flags = SA_NOCLDSTOP | SA_RESTART;
+#else
+  // QNX does not have SA_RESTART
+  sa.sa_flags = SA_NOCLDSTOP;
+#endif
   sa.sa_handler = sigChildHandler;
   sigaction(SIGCHLD, &sa, NULL);
 #endif
@@ -1050,10 +1077,10 @@ int main(int argc, char *argv[])
      * wait until at least one child terminates before
      * continuing to accept incoming associations
      */
-    if (numChildren == opt_maxChildren)
+    if (OFstatic_cast(OFCmdUnsignedInt, numChildren) == opt_maxChildren)
     {
         OFLOG_INFO(storescpLogger, "Maximum number of associations reached, waiting for child process to terminate");
-        while (numChildren == opt_maxChildren)
+        while (OFstatic_cast(OFCmdUnsignedInt, numChildren) == opt_maxChildren)
         {
             cleanChildren(-1, OFTrue);
         }
@@ -1132,10 +1159,19 @@ static OFCondition acceptAssociation(T_ASC_Network *net, DcmAssociationConfigura
     // we are the parent process in fork mode and have successfully forked a child process
     // that will handle the association. Just clean up the association in this process.
     // Note: in C++20, operator++ on variables with volateile qualifier is deprecated.
-    size_t n = numChildren + 1;
+    sig_atomic_t n = numChildren + 1;
     numChildren = n;
     goto cleanup;
   }
+
+  // restrict the maximum element length accepted on this association if requested
+  // (memory exhaustion protection for command and data sets)
+  if (cond.good() && (opt_maxElementLength != 0))
+    ASC_setMaxIncomingElementLength(assoc, OFstatic_cast(Uint32, opt_maxElementLength));
+
+  // configure the incremental loading of element values on this association if requested
+  if (cond.good() && (opt_incrementalLoadThreshold != 0))
+    ASC_setIncrementalLoadThreshold(assoc, OFstatic_cast(Sint32, opt_incrementalLoadThreshold));
 
   // if some kind of error occurred, take care of it
   if (cond.bad())
@@ -2624,12 +2660,12 @@ static void executeCommand( const OFString &cmd )
     OFLOG_ERROR(storescpLogger, "cannot execute command '" << cmd << "' (fork failed)");
   else if (pid > 0)
   {
-    /* we are the parent process. If we are in fork mode or
-     * in synchronous exec mode, wait for the child process to terminate
+    /* we are the parent process. If we are in synchronous exec mode,
+     * wait for the child process to terminate
      * and then clean up the process to avoid interference with the
      * counter that counts the number of child process in the main process
      */
-    cleanChildren(pid, opt_execSync || opt_forkMode);
+    cleanChildren(pid, opt_execSync);
   }
   else // in case we are the child process, execute the command etc.
   {
@@ -2702,7 +2738,9 @@ static void cleanChildren(pid_t /* pid */, OFBool synch)
           OFLOG_WARN(storescpLogger, "wait for child failed: " << OFStandard::strerror(errno, buf, sizeof(buf)));
         }
       }
-      if (synch) options = 0; // break out of loop
+      // only the first call may block, afterwards just collect the
+      // child processes that have already terminated
+      options = WNOHANG;
     }
 #elif defined(WIN32)
     if (synch && ChildProcessEvent)
@@ -2725,7 +2763,7 @@ static void cleanChildren(pid_t /* pid */, OFBool synch)
             first = ChildProcessList.erase(first);
             // decrease counter for child processes
             // Note: in C++20, operator-- on variables with volateile qualifier is deprecated.
-            size_t n = numChildren - 1;
+            sig_atomic_t n = numChildren - 1;
             numChildren = n;
         }
         else ++first;

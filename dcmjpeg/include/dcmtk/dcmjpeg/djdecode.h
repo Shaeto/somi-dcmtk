@@ -26,6 +26,13 @@
 #include "dcmtk/ofstd/oftypes.h"  /* for OFBool */
 #include "dcmtk/dcmjpeg/djutils.h"
 
+// include this file in doxygen documentation
+
+/** @file djdecode.h
+ *  @brief definitions for class DJDecoderRegistration
+ */
+
+
 class DJCodecParameter;
 class DJDecoderBaseline;
 class DJDecoderExtended;
@@ -42,6 +49,7 @@ public:
   /** registers decoders for all supported JPEG processes.
    *  If already registered, call is ignored unless cleanup() has
    *  been performed before.
+   *  @param pDecompressionCSConversion color conversion mode for decompression
    *  @param pCreateSOPInstanceUID flag indicating whether or not
    *    a new SOP Instance UID should be assigned upon decompression.
    *  @param pPlanarConfiguration flag indicating how planar configuration
@@ -52,7 +60,7 @@ public:
    *    Huffman table overflow
    *  @param pForceSingleFragmentPerFrame while decompressing a multiframe image,
    *    assume one fragment per frame even if the JPEG data for some frame is incomplete
-   *  @param setPreserveBitsStored preserve BitsStored when decompressing even if inconsistent with J2K bitstream
+   *  @param setPreserveBitsStored preserve BitsStored when decompressing even if inconsistent with JPEG bitstream
    *  @param planarConfigWorkaroundEnable enable workaround for buggy DCMTK lossless
    *  compressed color multiframe images where an incorrect conversion from color-by-plane
    *  to color-by-pixel had been applied prior to compression

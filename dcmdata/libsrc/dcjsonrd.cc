@@ -23,6 +23,7 @@
 #include "dcmtk/dcmdata/dcjsonrd.h"
 #include "dcmtk/ofstd/ofcond.h"         /* for class OFCondition */
 #include "dcmtk/ofstd/offile.h"         /* for class OFFile */
+#include "dcmtk/ofstd/oflimits.h"       /* for OFnumeric_limits */
 #include "dcmtk/dcmdata/dcerror.h"      /* for dcmdata logger macros */
 #include "dcmtk/dcmdata/dcfilefo.h"     /* for class DcmFileFormat */
 #include "dcmtk/dcmdata/dcmetinf.h"
@@ -97,6 +98,13 @@ OFCondition DcmJSONReader::readJSONFile(const char *ifname)
 
     // obtain file size
     const size_t len = OFStandard::getFileSize(ifname);
+    // make sure that adding the terminating null byte does not wrap around,
+    // which is possible where size_t is only 32 bits wide
+    if (len == OFnumeric_limits<size_t>::max())
+    {
+        DCMDATA_ERROR("JSON file too large: '" << ifname << "'");
+        return EC_MemoryExhausted;
+    }
     char *jsonString = new (std::nothrow) char[len + 1];
     if (jsonString == NULL)
     {
@@ -205,7 +213,10 @@ OFCondition DcmJSONReader::reserveTokens()
     memset(tokenArray_, 0, (tokenNum+1) * sizeof(OFJsmnToken));
 
     // fill dummy token at the end of the array with values
-    // that allow the loop in parseElement() to reliably terminate
+    // that allow the loop in parseElement() to reliably terminate.
+    // It also marks the end of the array: nextToken() does not move
+    // a token pointer beyond it, and since its type is JSMN_UNDEFINED,
+    // it is not accepted where a JSON string, object or array is expected.
     tokenArray_[tokenNum].start = INT_MAX;
     tokenArray_[tokenNum].end = INT_MAX;
     tokenArray_[tokenNum].size = 0;
@@ -215,6 +226,13 @@ OFCondition DcmJSONReader::reserveTokens()
 
     DCMDATA_TRACE("JSMN tokens reserved: " << tokenNum);
     return EC_Normal;
+}
+
+
+void DcmJSONReader::nextToken(OFJsmnTokenPtr& t) const
+{
+    // tokenArray_[tokenNumber_] is the dummy token at the end of the array
+    if (t < tokenArray_ + tokenNumber_) ++t;
 }
 
 
@@ -313,6 +331,13 @@ OFCondition DcmJSONReader::storeInlineBinaryValue(
 {
     OFCondition result = EC_Normal;
     if (NULL == data) length = 0;
+    // the length is converted to 32 bits below, so reject larger values
+    // instead of silently truncating them
+    if (length > 0xfffffffeUL)
+    {
+        DCMDATA_ERROR("inline binary value too large for DICOM element " << element.getTag() << ": " << length << " bytes");
+        return EC_ElemLengthExceeds32BitField;
+    }
     DcmEVR evr = element.getVR();
     if (evr == EVR_OW)
     {
@@ -365,6 +390,13 @@ OFCondition DcmJSONReader::storeBulkValue(
 {
     OFCondition result = EC_Normal;
     if (NULL == data) length = 0;
+    // the length is converted to 32 bits below, so reject larger values
+    // instead of silently truncating them
+    if (length > 0xfffffffeUL)
+    {
+        DCMDATA_ERROR("bulk data value too large for DICOM element " << element.getTag() << ": " << length << " bytes");
+        return EC_ElemLengthExceeds32BitField;
+    }
     DcmEVR evr = element.getVR();
 
     if (evr == EVR_OB || evr == EVR_UN)
@@ -603,7 +635,7 @@ OFCondition DcmJSONReader::parseElement(
     DcmTag dcmTag(tagkey);
 
     // the next token contains the whole element encapsulated into a JSON object.
-    current++;
+    nextToken(current);
     if (current->type != JSMN_OBJECT)
     {
         DCMDATA_ERROR("not a valid DICOM JSON dataset: element content must be a JSON object");
@@ -613,7 +645,7 @@ OFCondition DcmJSONReader::parseElement(
     // number of attributes for the element
     int contentSize = current->size;
     DcmElement* newElem = NULL;
-    current++;
+    nextToken(current);
 
     // examine the attributes
     OFJsmnTokenPtr vrToken = NULL, valueToken = NULL;
@@ -624,7 +656,7 @@ OFCondition DcmJSONReader::parseElement(
         getTokenContent(attrName, current);
         attrName = OFStandard::toLower(attrName);
         DCMDATA_TRACE("attribute '" << attrName << "' token at " << current->start << " - " << current->end);
-        current++;
+        nextToken(current);
 
         if (attrName == "vr")
         {
@@ -651,10 +683,14 @@ OFCondition DcmJSONReader::parseElement(
                 return EC_InvalidJSONContent;
             }
         }
-        // find the next token in the current hierarchy
+        // find the next token in the current hierarchy, i.e. skip the value
+        // token and all tokens nested in it. The value token itself is always
+        // skipped: for an empty string, its start and end position are equal.
         OFJsmnTokenPtr tmpToken = current;
-        while (current->start < tmpToken->end)
-            current++;
+        do
+        {
+            nextToken(current);
+        } while (current->start < tmpToken->end);
     }
 
     OFString vr = "";
@@ -665,7 +701,11 @@ OFCondition DcmJSONReader::parseElement(
     result = createElement(newElem, dcmTag, vr);
     if (result.bad())
     {
-        if (stopOnErrorPolicy_) return result; else result = EC_Normal;
+        // no element was created, so there is nothing to fill or to insert. When
+        // errors are ignored, skip this attribute instead of working on a NULL
+        // pointer. This is safe because the loop above has already moved "current"
+        // past all tokens of this element.
+        if (stopOnErrorPolicy_) return result; else return EC_Normal;
     }
 
     if (valueToken == NULL)
@@ -914,7 +954,7 @@ OFCondition DcmJSONReader::parseSequence(
     int sqStart = current->start;
 
     DCMDATA_TRACE("sequence start: " << sqStart << " with size: " << sqSize);
-    current++;
+    nextToken(current);
 
     // iterate over sequence items
     for (int i = 0; i < sqSize; i++)
@@ -966,7 +1006,7 @@ OFCondition DcmJSONReader::parseDataSet(
     int dsStart = current->start;
 
     DCMDATA_TRACE("dataset start " << dsStart << " - size: " << dsSize);
-    current++;
+    nextToken(current);
     for (int i = 0; i < dsSize; i++)
     {
         // read each entry in the content object as a DICOM element
@@ -997,7 +1037,7 @@ OFCondition DcmJSONReader::parsePersonName(
     OFVector<OFString> pn(3);
     for (int i = 0; i < size; i++)
     {
-        current++;
+        nextToken(current);
         if (current->type != JSMN_STRING)
         {
             DCMDATA_ERROR("not a valid DICOM JSON dataset: PN values must be JSON strings");
@@ -1023,7 +1063,7 @@ OFCondition DcmJSONReader::parsePersonName(
         }
 
         // if pn[idx] is not empty, it will be overwritten.
-        current++;
+        nextToken(current);
         if (current->type != JSMN_STRING)
         {
             DCMDATA_ERROR("not a valid DICOM JSON dataset: PN values must be JSON strings");
@@ -1064,7 +1104,7 @@ OFCondition DcmJSONReader::parseElementValueArray(
     for (int count = 0; count < vm; count++)
     {
         value.clear();
-        current++;
+        nextToken(current);
         if (newElem->ident() == EVR_PN)
         {
             // special handling for person names (PN)
@@ -1170,9 +1210,12 @@ OFCondition DcmJSONReader::createElement(
 
     DCMDATA_TRACE("parsing VR: " << vr);
 
-    // convert vr string
+    // convert vr string. Note that non-standard VR names such as "na", "pi", "ox",
+    // "xs", "lt" and "up" are internal to DCMTK and are not DICOM VRs, so they are
+    // rejected here as well: there is no element class for some of them, which would
+    // make the element creation below fail.
     const DcmVR jsonVR(vr.c_str());
-    if (jsonVR.isUnknown() || jsonVR.isInvalid())
+    if (jsonVR.isUnknown() || jsonVR.isInvalid() || !jsonVR.isStandard())
     {
         // check whether "vr" attribute exists
         if (vr.empty() || vr == "")
@@ -1268,7 +1311,7 @@ OFCondition DcmJSONReader::readAndConvertJSONFile(
             // this is a JSON array containing a single DICOM dataset.
             // Silently ignore the array structure and parse the dataset
             DCMDATA_DEBUG("DcmJSONReader: parsing JSON array containing a single dataset");
-            current++;
+            nextToken(current);
             result = parseDataSet(dataset, metaheader, 0, current);
         }
         else
@@ -1306,7 +1349,7 @@ OFCondition DcmJSONReader::readAndConvertJSONFile(
                         << " from JSON array containing " << current->size << " DICOM datasets");
 
                     // move "current" to the token representing the first dataset
-                    current++;
+                    nextToken(current);
 
                     // number of datasets to skip
                     signed long tokensToSkip = arrayHandlingPolicy_ - 1;
@@ -1315,7 +1358,7 @@ OFCondition DcmJSONReader::readAndConvertJSONFile(
                     while (tokensToSkip > 0)
                     {
                       tokensToSkip += current->size;
-                      current++;
+                      nextToken(current);
                       tokensToSkip--;
                     }
 
@@ -1345,21 +1388,22 @@ OFBool DcmJSONReader::isFileURI(const OFString& uri) const
 
 OFBool DcmJSONReader::isHttpURI(const OFString& uri) const
 {
-    OFString s = uri.substr(0, 8);
-    if (s == "https://") return OFTrue;
-    s.erase(7);
-    return (s == "http://");
+    // the URI may be shorter than the prefixes checked here
+    return (uri.substr(0, 7) == "http://") || (uri.substr(0, 8) == "https://");
 }
 
 
 OFCondition DcmJSONReader::urlDecode(OFString& uri) const
 {
-    size_t pos;
+    size_t pos = 0;
     unsigned int val = 0;
     char c;
-    while (OFString_npos != (pos = uri.find("%")))
+    // continue the search behind the character decoded last, since this
+    // character may be a '%' that must not be decoded a second time
+    while (OFString_npos != (pos = uri.find("%", pos)))
     {
-       if (uri.length() + 3 < pos)
+       // the '%' must be followed by two characters
+       if (uri.length() - pos < 3)
        {
             DCMDATA_ERROR("incomplete URL code: " << uri.substr(pos, 3));
             return EC_UnsupportedURIType;
@@ -1386,6 +1430,7 @@ OFCondition DcmJSONReader::urlDecode(OFString& uri) const
        }
        uri[pos] = OFstatic_cast(char, val);
        uri.erase(pos+1, 2);
+       ++pos;
     }
     return EC_Normal;
 }
@@ -1427,8 +1472,9 @@ OFCondition DcmJSONReader::fileURItoPath(const OFString& uri, OFString& filepath
     result = urlDecode(filePath);
     if (result.bad()) return result;
 
-    // check if we have a URI of type "file:/path" or "file://host/path"
-    if (filePath[1] == '/') // we have checked earlier that the URI is long enough for this
+    // check if we have a URI of type "file:/path" or "file://host/path".
+    // The path may consist of the leading slash only, e.g. in "file:/?offset=1".
+    if ((filePath.length() > 1) && (filePath[1] == '/'))
     {
         // URI type: file://host/path
         if (filePath.substr(1, 3) == "///")
@@ -1634,13 +1680,22 @@ OFCondition DcmJSONReader::loadBulkdataFile(
         return makeOFCondition(OFM_dcmdata, 18, OF_error, s.c_str());
     }
 
-    // obtain file size and check if file is large enough
+    // obtain file size and check if file is large enough (without computing
+    // offset + length, which could wrap around for very large values)
     const size_t filelen = OFStandard::getFileSize(filepath);
     if (0 == length) length = filelen;
-    if (offset + length > filelen)
+    if ((offset > filelen) || (length > filelen - offset))
     {
-        DCMDATA_ERROR("bulk data file too short: '" << filepath << "', expected " << offset + length << " bytes but only found " << filelen);
+        DCMDATA_ERROR("bulk data file too short: '" << filepath << "', expected " << length << " bytes at offset "
+            << offset << " but file size is only " << filelen << " bytes");
         return EC_EndOfStream;
+    }
+
+    // check the length before reading the file into memory (see storeBulkValue())
+    if (length > 0xfffffffeUL)
+    {
+        DCMDATA_ERROR("bulk data value too large for DICOM element " << element.getTag() << ": " << length << " bytes");
+        return EC_ElemLengthExceeds32BitField;
     }
 
     // allocate buffer

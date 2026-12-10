@@ -240,18 +240,7 @@ include("${CMAKE_ROOT}/Modules/CheckSymbolExists.cmake")
 include("${CMAKE_ROOT}/Modules/CheckFunctionExists.cmake")
 include("${CMAKE_ROOT}/Modules/CheckLibraryExists.cmake")
 include("${DCMTK_CMAKE_INCLUDE}CMake/CheckFunctionWithHeaderExists.cmake")
-include(CheckCXXSymbolExists OPTIONAL)
-if(NOT COMMAND CHECK_CXX_SYMBOL_EXISTS)
-  # fallback implementation for old CMake Versions
-  function(CHECK_CXX_SYMBOL_EXISTS SYMBOL FILES VAR)
-    set(CODE)
-    foreach(FILE ${FILES})
-      set(CODE "${CODE}#include <${FILE}>\n")
-    endforeach()
-    set(CODE "${CODE}\nint main(int argc, char** argv)\n{\n  (void)argv;\n#ifndef ${SYMBOL}\n  return ((int*)(&${SYMBOL}))[argc];\n#else\n  (void)argc;\n  return 0;\n#endif\n}\n")
-    DCMTK_TRY_COMPILE("${VAR}" "the compiler supports ${SYMBOL}" "${CODE}")
-  endfunction()
-endif()
+include("${CMAKE_ROOT}/Modules/CheckCXXSymbolExists.cmake")
 
 foreach(FUNC "__FUNCTION__" "__PRETTY_FUNCTION__" "__func__")
   CHECK_SYMBOL_EXISTS("${FUNC}" "" "HAVE_${FUNC}_C_MACRO")
@@ -265,7 +254,15 @@ foreach(FUNC "__FUNCTION__" "__PRETTY_FUNCTION__" "__func__")
 endforeach()
 
 # prepare include directories for 3rdparty libraries before performing
-# header searches
+# header searches. OpenSSL comes first, see 3rdparty.cmake.
+if(OPENSSL_INCDIR)
+  list(APPEND CMAKE_REQUIRED_INCLUDES "${OPENSSL_INCDIR}")
+endif()
+
+if(OPENSSL_INCLUDE_DIR)
+  list(APPEND CMAKE_REQUIRED_INCLUDES "${OPENSSL_INCLUDE_DIR}")
+endif()
+
 if(ZLIB_INCDIR)
   list(APPEND CMAKE_REQUIRED_INCLUDES "${ZLIB_INCDIR}")
 endif()
@@ -280,14 +277,6 @@ endif()
 
 if(PNG_INCLUDE_DIR)
   list(APPEND CMAKE_REQUIRED_INCLUDES "${PNG_INCLUDE_DIR}")
-endif()
-
-if(OPENSSL_INCDIR)
-  list(APPEND CMAKE_REQUIRED_INCLUDES "${OPENSSL_INCDIR}")
-endif()
-
-if(OPENSSL_INCLUDE_DIR)
-  list(APPEND CMAKE_REQUIRED_INCLUDES "${OPENSSL_INCLUDE_DIR}")
 endif()
 
 # For Windows, hardcode these values to avoid long search times
@@ -503,48 +492,53 @@ endif()
     set(CXXHEADERS ${CXXHEADERS} cstdint)
   endif()
 
+  # On Windows check_function_exists fails due to symbol name mangling; use
+  # check_symbol_exists instead. Defined with DCMTK_ prefix to avoid
+  # overriding the global CHECK_FUNCTION_EXISTS command.
   if(WIN32)
-    # CHECK_FUNCTION_EXISTS does not work correctly on Windows (due to symbol name mangling)
-    # use CHECK_SYMBOL_EXISTS instead
-    macro(CHECK_FUNCTION_EXISTS FUNCTION VAR)
+    macro(DCMTK_CHECK_FUNCTION_EXISTS FUNCTION VAR)
       check_symbol_exists("${FUNCTION}" "${HEADERS}" "${VAR}")
+    endmacro()
+  else()
+    macro(DCMTK_CHECK_FUNCTION_EXISTS FUNCTION VAR)
+      check_function_exists("${FUNCTION}" "${VAR}")
     endmacro()
   endif()
 
-  CHECK_FUNCTION_EXISTS(_findfirst HAVE__FINDFIRST)
-  CHECK_FUNCTION_EXISTS(_set_output_format HAVE__SET_OUTPUT_FORMAT)
-  CHECK_FUNCTION_EXISTS(atoll HAVE_ATOLL)
-  CHECK_FUNCTION_EXISTS(cuserid HAVE_CUSERID)
-  CHECK_FUNCTION_EXISTS(fgetln HAVE_FGETLN)
-  CHECK_FUNCTION_EXISTS(flock HAVE_FLOCK)
-  CHECK_FUNCTION_EXISTS(fork HAVE_FORK)
-  CHECK_FUNCTION_EXISTS(fseeko HAVE_FSEEKO)
-  CHECK_FUNCTION_EXISTS(ftime HAVE_FTIME)
-  CHECK_FUNCTION_EXISTS(geteuid HAVE_GETEUID)
-  CHECK_FUNCTION_EXISTS(getgrnam HAVE_GETGRNAM)
-  CHECK_FUNCTION_EXISTS(gethostbyaddr_r HAVE_GETHOSTBYADDR_R)
-  CHECK_FUNCTION_EXISTS(gethostbyname_r HAVE_GETHOSTBYNAME_R)
-  CHECK_FUNCTION_EXISTS(gethostid HAVE_GETHOSTID)
-  CHECK_FUNCTION_EXISTS(getlogin HAVE_GETLOGIN)
-  CHECK_FUNCTION_EXISTS(getlogin_r HAVE_GETLOGIN_R)
-  CHECK_FUNCTION_EXISTS(getpwnam HAVE_GETPWNAM)
-  CHECK_FUNCTION_EXISTS(gettimeofday HAVE_GETTIMEOFDAY)
-  CHECK_FUNCTION_EXISTS(getuid HAVE_GETUID)
-  CHECK_FUNCTION_EXISTS(gmtime_r HAVE_GMTIME_R)
-  CHECK_FUNCTION_EXISTS(localtime_r HAVE_LOCALTIME_R)
-  CHECK_FUNCTION_EXISTS(lockf HAVE_LOCKF)
-  CHECK_FUNCTION_EXISTS(lstat HAVE_LSTAT)
-  CHECK_FUNCTION_EXISTS(malloc_debug HAVE_MALLOC_DEBUG)
-  CHECK_FUNCTION_EXISTS(mkstemp HAVE_MKSTEMP)
-  CHECK_FUNCTION_EXISTS(nanosleep HAVE_NANOSLEEP)
-  CHECK_FUNCTION_EXISTS(setuid HAVE_SETUID)
-  CHECK_FUNCTION_EXISTS(sleep HAVE_SLEEP)
-  CHECK_FUNCTION_EXISTS(strlcat HAVE_STRLCAT)
-  CHECK_FUNCTION_EXISTS(strlcpy HAVE_STRLCPY)
-  CHECK_FUNCTION_EXISTS(sysinfo HAVE_SYSINFO)
-  CHECK_FUNCTION_EXISTS(uname HAVE_UNAME)
-  CHECK_FUNCTION_EXISTS(usleep HAVE_USLEEP)
-  CHECK_FUNCTION_EXISTS(waitpid HAVE_WAITPID)
+  DCMTK_CHECK_FUNCTION_EXISTS(_findfirst HAVE__FINDFIRST)
+  DCMTK_CHECK_FUNCTION_EXISTS(_set_output_format HAVE__SET_OUTPUT_FORMAT)
+  DCMTK_CHECK_FUNCTION_EXISTS(atoll HAVE_ATOLL)
+  DCMTK_CHECK_FUNCTION_EXISTS(cuserid HAVE_CUSERID)
+  DCMTK_CHECK_FUNCTION_EXISTS(fgetln HAVE_FGETLN)
+  DCMTK_CHECK_FUNCTION_EXISTS(flock HAVE_FLOCK)
+  DCMTK_CHECK_FUNCTION_EXISTS(fork HAVE_FORK)
+  DCMTK_CHECK_FUNCTION_EXISTS(fseeko HAVE_FSEEKO)
+  DCMTK_CHECK_FUNCTION_EXISTS(ftime HAVE_FTIME)
+  DCMTK_CHECK_FUNCTION_EXISTS(geteuid HAVE_GETEUID)
+  DCMTK_CHECK_FUNCTION_EXISTS(getgrnam HAVE_GETGRNAM)
+  DCMTK_CHECK_FUNCTION_EXISTS(gethostbyaddr_r HAVE_GETHOSTBYADDR_R)
+  DCMTK_CHECK_FUNCTION_EXISTS(gethostbyname_r HAVE_GETHOSTBYNAME_R)
+  DCMTK_CHECK_FUNCTION_EXISTS(gethostid HAVE_GETHOSTID)
+  DCMTK_CHECK_FUNCTION_EXISTS(getlogin HAVE_GETLOGIN)
+  DCMTK_CHECK_FUNCTION_EXISTS(getlogin_r HAVE_GETLOGIN_R)
+  DCMTK_CHECK_FUNCTION_EXISTS(getpwnam HAVE_GETPWNAM)
+  DCMTK_CHECK_FUNCTION_EXISTS(gettimeofday HAVE_GETTIMEOFDAY)
+  DCMTK_CHECK_FUNCTION_EXISTS(getuid HAVE_GETUID)
+  DCMTK_CHECK_FUNCTION_EXISTS(gmtime_r HAVE_GMTIME_R)
+  DCMTK_CHECK_FUNCTION_EXISTS(localtime_r HAVE_LOCALTIME_R)
+  DCMTK_CHECK_FUNCTION_EXISTS(lockf HAVE_LOCKF)
+  DCMTK_CHECK_FUNCTION_EXISTS(lstat HAVE_LSTAT)
+  DCMTK_CHECK_FUNCTION_EXISTS(malloc_debug HAVE_MALLOC_DEBUG)
+  DCMTK_CHECK_FUNCTION_EXISTS(mkstemp HAVE_MKSTEMP)
+  DCMTK_CHECK_FUNCTION_EXISTS(nanosleep HAVE_NANOSLEEP)
+  DCMTK_CHECK_FUNCTION_EXISTS(setuid HAVE_SETUID)
+  DCMTK_CHECK_FUNCTION_EXISTS(sleep HAVE_SLEEP)
+  DCMTK_CHECK_FUNCTION_EXISTS(strlcat HAVE_STRLCAT)
+  DCMTK_CHECK_FUNCTION_EXISTS(strlcpy HAVE_STRLCPY)
+  DCMTK_CHECK_FUNCTION_EXISTS(sysinfo HAVE_SYSINFO)
+  DCMTK_CHECK_FUNCTION_EXISTS(uname HAVE_UNAME)
+  DCMTK_CHECK_FUNCTION_EXISTS(usleep HAVE_USLEEP)
+  DCMTK_CHECK_FUNCTION_EXISTS(waitpid HAVE_WAITPID)
 
   CHECK_SYMBOL_EXISTS(strcasestr "string.h" HAVE_PROTOTYPE_STRCASESTR)
 
@@ -586,7 +580,7 @@ endif()
   CHECK_FUNCTIONWITHHEADER_EXISTS("int64_t definition" "${HEADERS}" HAVE_INT64_T)
   CHECK_FUNCTIONWITHHEADER_EXISTS("uint64_t definition" "${HEADERS}" HAVE_UINT64_T)
 
-  # char16_t is only supported since C++11
+  # char16_t is supported since C++11, should be available
   CHECK_FUNCTIONWITHHEADER_EXISTS("char16_t definition" "${HEADERS}" HAVE_CHAR16_T)
 
   # File access stuff
@@ -1157,50 +1151,6 @@ function(DCMTK_TEST_LATEST_CXX_STANDARD)
   endforeach()
 endfunction()
 
-# Enable a certain STL feature without checking whether or
-# not the related header file is present. We use this for
-# STL features that are guaranteed to be present in the
-# oldest C++ language version supported by DCMTK.
-function(DCMTK_ENABLE_BASELINE_STL_FEATURE NAME)
-  string(TOUPPER "${NAME}" FEATURE)
-  if(DCMTK_ENABLE_STL_${FEATURE} STREQUAL "INFERRED")
-    set(DCMTK_ENABLE_STL_${FEATURE} ${DCMTK_ENABLE_STL})
-  endif()
-  if(DCMTK_ENABLE_STL_${FEATURE})
-    set(RESULT 1)
-    set(TEXT_RESULT "enabled")
-  else()
-    set(RESULT 0)
-    set(TEXT_RESULT "disabled")
-  endif()
-  set(HAVE_STL_${FEATURE} ${RESULT} CACHE INTERNAL "Set to 1 if the compiler/OS provides a working STL ${NAME} implementation.")
-  message(STATUS "Info: STL ${NAME} support ${TEXT_RESULT}")
-endfunction()
-
-# Enable a certain STL feature if and only if
-# the related header file is present. We use this for
-# STL features that are not guaranteed to be present in the
-# oldest C++ language version supported by DCMTK.
-#
-# Note that a CHECK_INCLUDE_FILE_CXX() test for the related
-# header file MUST  be present above, otherwise the feature
-# will never be enabled.
-function(DCMTK_ENABLE_OPTIONAL_STL_FEATURE NAME)
-  string(TOUPPER "${NAME}" FEATURE)
-  string(TOUPPER "HAVE_${NAME}" HEADER_PRESENT)
-  if(DCMTK_ENABLE_STL_${FEATURE} STREQUAL "INFERRED")
-    set(DCMTK_ENABLE_STL_${FEATURE} ${DCMTK_ENABLE_STL})
-  endif()
-  if((DCMTK_ENABLE_STL_${FEATURE}) AND ${HEADER_PRESENT})
-    set(RESULT 1)
-    set(TEXT_RESULT "enabled")
-  else()
-    set(RESULT 0)
-    set(TEXT_RESULT "disabled")
-  endif()
-  set(HAVE_STL_${FEATURE} ${RESULT} CACHE INTERNAL "Set to 1 if the compiler/OS provides a working STL ${NAME} implementation.")
-  message(STATUS "Info: STL ${NAME} support ${TEXT_RESULT}")
-endfunction()
 
 # This variable is used to force VS 2017 and above to explicitly
 # state the C++ standard version used in the __cplusplus macro
@@ -1217,17 +1167,6 @@ endif()
 
 # Check which modern C++ standards can be enabled
 DCMTK_TEST_LATEST_CXX_STANDARD()
-DCMTK_ENABLE_BASELINE_STL_FEATURE("algorithm")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("atomic")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("list")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("map")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("memory")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("stack")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("string")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("system_error")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("tuple")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("type_traits")
-DCMTK_ENABLE_BASELINE_STL_FEATURE("vector")
 
 # if at least one modern C++ standard should be supported,
 # enforce setting of __cplusplus macro in VS 2017 and above

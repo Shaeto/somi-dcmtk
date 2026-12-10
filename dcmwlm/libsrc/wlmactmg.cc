@@ -32,6 +32,7 @@
 #include "dcmtk/dcmdata/dcdatset.h"
 #include "dcmtk/dcmdata/dcvrat.h"
 #include "dcmtk/dcmdata/dcvrlo.h"
+#include "dcmtk/dcmdata/dcvrdt.h"
 #include "dcmtk/dcmdata/dcdict.h"
 #include "dcmtk/dcmdata/dcdeftag.h"
 #include "dcmtk/dcmwlm/wlds.h"
@@ -39,7 +40,6 @@
 #include "dcmtk/dcmnet/dimse.h"
 #include "dcmtk/dcmnet/diutil.h"
 #include "dcmtk/ofstd/ofstd.h"
-#include "dcmtk/ofstd/ofdatime.h"
 #include "dcmtk/dcmdata/dcdicent.h"  // needed by MSVC5 with STL
 #include "dcmtk/oflog/internal/env.h"
 #include "dcmtk/dcmwlm/wlmactmg.h"
@@ -539,11 +539,8 @@ OFCondition WlmActivityManager::WaitForAssociation( T_ASC_Network * net )
   cond = NegotiateAssociation( assoc );
   if( cond.bad() )
   {
-    if( !opt_singleProcess )
-    {
-      ASC_dropAssociation( assoc );
-      ASC_destroyAssociation( &assoc );
-    }
+    ASC_dropAssociation( assoc );
+    ASC_destroyAssociation( &assoc );
     return( EC_Normal );
   }
 
@@ -564,11 +561,8 @@ OFCondition WlmActivityManager::WaitForAssociation( T_ASC_Network * net )
   cond = ASC_acknowledgeAssociation( assoc );
   if( cond.bad() )
   {
-    if( !opt_singleProcess )
-    {
-      ASC_dropAssociation( assoc );
-      ASC_destroyAssociation( &assoc );
-    }
+    ASC_dropAssociation( assoc );
+    ASC_destroyAssociation( &assoc );
     return( EC_Normal );
   }
 
@@ -1257,9 +1251,7 @@ static void storeRequestToFile(DcmDataset& request, const OFString& callingAE, c
   if (reqFileFormat.find("#t") != OFString_npos)
   {
     OFString ts;
-    OFDateTime dt;
-    dt.setCurrentDateTime();
-    dt.getISOFormattedDateTime(ts, OFTrue /* seconds */, OFTrue /* fraction */, OFFalse /* no tz */, OFFalse /* no delimiters */, "" /* no date / time separator */);
+    DcmDateTime::getCurrentDateTime(ts, OFTrue /* seconds */, OFTrue /* fraction */);
     OFStringUtil::replace_all(ts, ".", "");
     OFStringUtil::replace_all(fileName, WLM_TIMESTAMP_PLACEHOLDER, ts);
   }

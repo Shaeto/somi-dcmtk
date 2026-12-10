@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2017, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -33,7 +33,13 @@
 
 class DcmPresentationContextMap;
 
-/** this helper class is a role selection list entry.
+// include this file in doxygen documentation
+
+/** @file dccfrsmp.h
+ *  @brief definitions for class DcmRoleSelectionMap
+ */
+
+/** helper class representing a role selection list entry.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmRoleSelectionItem
@@ -106,7 +112,7 @@ private:
  */
 typedef OFList<DcmRoleSelectionItem> DcmRoleSelectionList;
 
-/** this helper class maintains a map of role selection lists.
+/** helper class maintaining a map of role selection lists.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmRoleSelectionMap

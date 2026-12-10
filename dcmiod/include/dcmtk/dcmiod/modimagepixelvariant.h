@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2016-2025, Open Connections GmbH
+ *  Copyright (C) 2016-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -50,17 +50,12 @@ struct IODImagePixelVariantBaseVisitor
     }
 };
 
-/** Class representing different pixel modules from the DICOM standard:
- *  The class Image Pixel Module, the Floating Point Image Pixel module
- *  and the Double Floating Point Image Pixel module
+/** Class representing different pixel modules from the DICOM standard.
+ *  These are the Image Pixel Module, the Floating Point Image Pixel Module
+ *  and the Double Floating Point Image Pixel Module.
  */
-#ifdef HAVE_CXX11
 template <typename... Types>
 class IODImagePixelVariant : public OFvariant<OFmonostate, Types...>
-#else
-template <OFVARIADIC_DECLARE_TEMPLATE_PARAMETER_PACK_WITH_DEFAULTS(T)>
-class IODImagePixelVariant : public OFvariant<OFmonostate, OFVARIADIC_TEMPLATE_PARAMETER_PACK(T)>
-#endif
 {
 
 public:
@@ -258,7 +253,7 @@ public:
         return IOD_EC_InvalidPixelData;
     }
 
-    /** Set whether attribute values should be checked on writing, i.e. if writing
+    /** Set whether attribute values should be checked on writing, i.e.\ if writing
      *  should fail if attribute values violate their VR, VM, character set or value length.
      *  A missing but required value is always considered an error, independent of this setting.
      *  If set to OFFalse, writing will always succeed, even if attribute value constraints

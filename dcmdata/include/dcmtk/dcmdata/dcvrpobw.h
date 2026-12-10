@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2021, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,8 +28,8 @@
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 #include "dcmtk/dcmdata/dcvrobow.h"
 
-/** a class representing DICOM elements (such as uncompressed pixel data) that can
- *  be interpreted either as OB or as OW, i.e. are polymorph.
+/** a class representing DICOM elements that can be interpreted either as OB
+ *  or as OW, i.e.\ are polymorph. An example is uncompressed pixel data.
  */
 class DCMTK_DCMDATA_EXPORT DcmPolymorphOBOW : public DcmOtherByteOtherWord
 {
@@ -67,7 +67,7 @@ public:
     }
 
     /** Comparison operator that compares the normalized value of this element
-     *  with a given element of the same type (e.g. an DcmPolymorphOBOW with a
+     *  with a given element of the same type (e.g.\ an DcmPolymorphOBOW with a
      *  DcmPolymorphOBOW). The tag of the element is also considered as the first
      *  component that is compared, followed by the object types (VR, i.e. DCMTK'S EVR).
      *  The DcmPolymorphOBOW implementation checks then whether the length of both

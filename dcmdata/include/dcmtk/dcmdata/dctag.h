@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2024, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -27,6 +27,12 @@
 #include "dcmtk/dcmdata/dctagkey.h"
 #include "dcmtk/dcmdata/dcvr.h"
 
+// include this file in doxygen documentation
+
+/** @file dctag.h
+ *  @brief definitions for class DcmTag
+ */
+
 /*
 ** Defines
 */
@@ -44,7 +50,7 @@
 #define DCM_InternalUseTag (DcmTag(DcmTagKey(0xfffe, 0xfffe), EVR_UNKNOWN))
 
 
-/** this class encapsulates an attribute tag (group, element) and a VR.
+/** class encapsulating an attribute tag (group, element) and a VR.
  *  It maintains a private creator identifier for private tags and caches
  *  the attribute name, once it is looked up in the data dictionary.
  *  This class maintains the interface to the DICOM data dictionary,

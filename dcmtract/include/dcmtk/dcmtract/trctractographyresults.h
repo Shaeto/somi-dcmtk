@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2016-2024, Open Connections GmbH
+ *  Copyright (C) 2016-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -31,6 +31,13 @@
 #include "dcmtk/dcmtract/trctrackset.h"         // for Track Set
 #include "dcmtk/dcmtract/trcmodtractresults.h"  // for Tractography Results Module
 #include "dcmtk/dcmtract/trcdef.h"
+
+// include this file in doxygen documentation
+
+/** @file trctractographyresults.h
+ *  @brief definitions for class TrcTractographyResults
+ */
+
 
 // Forward declaration
 class IODReferences;
@@ -86,7 +93,7 @@ public:
    *  @param  takeOverCharset If OFTrue (default), Specific Character Set is
    *          taken over from imported dataset. If it's not present or empty
    *          (invalid), the attribute will not be present in this class either.
-   *  @return EC_Normal if reading was successful (i.e.\ if any information could
+   *  @return EC_Normal if reading was successful (i.e. if any information could
    *          be read), otherwise an error is returned
    */
   virtual OFCondition import(const OFString& filename,

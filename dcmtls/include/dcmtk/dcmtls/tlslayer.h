@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2023, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -94,11 +94,11 @@ enum DcmKeyFileFormat
 };
 
 
-/** factory class which creates secure TLS transport layer connections
- *  and maintains the parameters common to all TLS transport connections
+/** factory class which creates secure TLS transport layer connections.
+ *  It also maintains the parameters common to all TLS transport connections
  *  in one application (e.g. the pool of trusted certificates, the key
  *  and certificate to be used for authentication and the list of
- *  ciphersuite to be used for association negotiation.
+ *  ciphersuites to be used for association negotiation).
  *  @remark this class is only available if DCMTK is compiled with
  *  OpenSSL support enabled.
  */
@@ -147,28 +147,20 @@ public:
   /// destructor
   virtual ~DcmTLSTransportLayer();
 
-  /** Free resources, e.g. the OpenSSL context used by this object and reset
+  /** Free resources, e.g.\ the OpenSSL context used by this object and reset
    *  all members to the default values. Will do nothing if this object has
    *  not been initialized, e.g. by using the default constructor.
    */
   void clear();
 
-#ifdef HAVE_CXX11
-  explicit
-#endif // HAVE_CXX11
-  /** Query whether this object has been initialized successfully, i.e.
-   *  whether it owns a successfully created OpenSSL context.
+  /** Query whether this object has been initialized successfully,
+   *  i.e.\ whether it owns a successfully created OpenSSL context.
    *  @return OFTrue if *this owns refers to a valid OpenSSL context,
    *    OFFalse otherwise.
-   *  @note If C++11 support is available, the conversion operator is marked as
-   *    <tt>explicit</tt>, which prevents <i>*this</i> to be interpreted as a
-   *    boolean value in an inappropriate context. You should use this operator
-   *    with caution when C++11 support is unavailable, as <i>*this</i> might
-   *    be converted to a boolean value automatically where it shouldn't.
    */
-  operator OFBool() const;
+  explicit operator OFBool() const;
 
-  /** Query whether this object has not been initialized, e.g. has been
+  /** Query whether this object has not been initialized, e.g.\ has been
    *  constructed using the default constructor or the initialization failed.
    *  @return OFTrue if *this is not initialized, OFFalse otherwise.
    */
@@ -189,14 +181,14 @@ public:
 
   /** loads the private key used for authentication of this application from a file.
    *  @param fileName path to the private key file
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition setPrivateKeyFile(const char *fileName, DcmKeyFileFormat fileType);
 
   /** loads the certificate (public key) used for authentication of this application from a file.
    *  @param fileName path to the certificate file
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @param profile the currently active TLS profile
    *  @return EC_Normal if successful, an error code otherwise
    */
@@ -206,22 +198,22 @@ public:
     DcmTLSSecurityProfile profile);
 
   /** checks if the private key and the certificate set using setPrivateKeyFile()
-   *  and setCertificateFile() match, i.e. if they establish a private/public key pair.
+   *  and setCertificateFile() match, i.e.\ if they establish a private/public key pair.
    *  @return OFTrue if private key and certificate match, OFFalse otherwise.
    */
   OFBool checkPrivateKeyMatchesCertificate();
 
   /** loads a certificate from a file and adds it to the pool of trusted certificates.
    *  @param fileName path to the certificate file
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition addTrustedCertificateFile(const char *fileName, DcmKeyFileFormat fileType);
 
   /** loads all files as certificates from the specified directory and adds them
    *  to the pool of trusted certificates.
-   *  @param fileName path to the directory containing certificate files
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param pathName path to the directory containing certificate files
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition addTrustedCertificateDir(const char *pathName, DcmKeyFileFormat fileType);
@@ -229,7 +221,7 @@ public:
   /** loads a certificate revocation list (CRL) in X.509 format from a file and
    *  adds it to the pool of trusted certificates and CRLs.
    *  @param fileName path to the CRL file
-   *  @param filetype file format: X509_FILETYPE_PEM or X509_FILETYPE_ASN1
+   *  @param fileType file format: X509_FILETYPE_PEM or X509_FILETYPE_ASN1
    *  @return EC_Normal if successful, an error code otherwise
    */
   OFCondition addCertificateRevocationList(const char *fileName, DcmKeyFileFormat fileType);
@@ -262,16 +254,16 @@ public:
   /** loads a certificate or certificate chain from a file and checks whether
    *  it can be verified against the current settings of the trust store.
    *  @param fileName path to the certificate file
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if verification succeeded, an error code otherwise
    */
   OFCondition verifyClientCertificate(const char *fileName, DcmKeyFileFormat fileType);
 
   /** loads a certificate file and checks whether it is a
-   *  valid (e.g. non-expired), self-signed root certificate that
+   *  valid (e.g.\ non-expired), self-signed root certificate that
    *  can be verified against itself
    *  @param fileName path to the certificate file
-   *  @param fileType, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
+   *  @param fileType file format, must be SSL_FILETYPE_PEM or SSL_FILETYPE_ASN1
    *  @return EC_Normal if certificate is a root certificate, an error code otherwise
    */
   static OFCondition isRootCertificate(const char *fileName, DcmKeyFileFormat fileType);

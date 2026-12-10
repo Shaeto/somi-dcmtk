@@ -35,9 +35,9 @@ class DcmPolymorphOBOW;
 class DcmItem;
 class DcmTagKey;
 
-/** abstract base class for a codec parameter object that
- *  describes the settings (modes of operations) for one
- *  particular codec (DcmCodec) object.
+/** abstract base class for a codec parameter object.
+ *  It describes the settings (modes of operations) for one particular
+ *  codec (DcmCodec) object.
  */
 class DCMTK_DCMDATA_EXPORT DcmCodecParameter
 {
@@ -65,10 +65,10 @@ public:
 };
 
 
-/** abstract base class for a codec object that can be registered
- *  in dcmdata and performs transfer syntax transformation (i.e.
- *  compressing, decompressing or transcoding between different
- *  compressed transfer syntaxes).
+/** abstract base class for a codec object that performs transfer syntax
+ *  transformation. Such an object can be registered in dcmdata and is
+ *  used for compressing, decompressing or transcoding between different
+ *  compressed transfer syntaxes.
  *  When dcmdata is requested to write a transfer syntax that differs
  *  from the current one (i.e. the one in which the object was read),
  *  dcmdata dynamically searches for a DcmCodec object that is able
@@ -230,7 +230,6 @@ public:
    *    representation, may be NULL
    *  @param fromPixSeq compressed pixel sequence
    *  @param cp codec parameters for this codec
-   *  @param dataset pointer to dataset in which pixel data element is contained
    *  @param dataset pointer to DICOM dataset in which this pixel data object
    *    is located. Used to access photometric interpretation.
    *  @param decompressedColorModel upon successful return, the color model

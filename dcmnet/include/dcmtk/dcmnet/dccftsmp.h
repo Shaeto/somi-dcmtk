@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2016, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -29,13 +29,18 @@
 #include "dcmtk/ofstd/ofmap.h"    /* for class OFMap */
 #include "dcmtk/dcmnet/dccfuidh.h" /* for class DcmUIDHandler */
 
+// include this file in doxygen documentation
+
+/** @file dccftsmp.h
+ *  @brief definitions for class DcmTransferSyntaxMap
+ */
 
 /** this helper class is a simple list of UID handler objects.
  *  Not intended for use by the end user.
  */
 typedef OFList<DcmUIDHandler> DcmTransferSyntaxList;
 
-/** this helper class maintains a map of transfer syntax lists.
+/** helper class maintaining a map of transfer syntax lists.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmTransferSyntaxMap

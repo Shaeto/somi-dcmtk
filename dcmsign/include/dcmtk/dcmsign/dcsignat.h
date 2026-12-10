@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2021, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -31,6 +31,13 @@
 #include "dcmtk/dcmdata/dcxfer.h"    /* for E_TransferSyntax */
 #include "dcmtk/dcmsign/sipurpos.h"  /* for E_SignaturePurposeType */
 
+// include this file in doxygen documentation
+
+/** @file dcsignat.h
+ *  @brief definitions for class DcmSignature
+ */
+
+
 class DcmAttributeTag;
 class DcmDateTime;
 class DcmItem;
@@ -43,12 +50,11 @@ class SiSecurityProfile;
 class SiMAC;
 class SiTimeStamp;
 
-/** this class provides the main interface to the dcmsign module - it allows
- *  to create, examine and verify digital signatures in DICOM datasets or
- *  items. The methods in this class do not handle digital signatures
- *  embedded in sequence items within the dataset, other than providing
- *  helper functions that allow to locate and attach the sub-items
- *  separately.
+/** class providing the main interface to the dcmsign module. It allows to
+ *  create, examine and verify digital signatures in DICOM datasets or items.
+ *  The methods in this class do not handle digital signatures embedded in
+ *  sequence items within the dataset, other than providing helper functions
+ *  that allow to locate and attach the sub-items separately.
  *  @remark this class is only available if DCMTK is compiled with
  *  OpenSSL support enabled.
  */

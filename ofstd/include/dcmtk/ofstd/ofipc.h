@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2022-2023, OFFIS e.V.
+ *  Copyright (C) 2022-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -29,6 +29,12 @@
 #include "dcmtk/ofstd/ofstring.h"     /* for OFString */
 #include "dcmtk/ofstd/ofthread.h"     /* for OFMutex */
 #include "dcmtk/ofstd/oflist.h"       /* for OFList */
+
+// include this file in doxygen documentation
+
+/** @file ofipc.h
+ *  @brief classes for message based inter-process communication (IPC)
+ */
 
 // in order to test or use the System V message queue implementation
 // on platforms such as Linux that support both Posix and System V,
@@ -111,10 +117,10 @@ public:
   virtual ~OFIPCMessageQueueServer();
 
   /** create a new message queue
-   *  @param a name for the queue that is known both to the client and the server.
+   *  @param name name for the queue that is known both to the client and the server.
    *    Typically the name of the tool using the queue. Must not contain characters
    *    that are not permitted in a filename. Should not be longer than 128 bytes.
-   *  @param a number that is known both to the client and the server.
+   *  @param port number that is known both to the client and the server.
    *    Usually this will be the port number under which the server process
    *    accepts incoming TCP/IP network connection. When used in other contexts,
    *    a number larger than 65535 should be used.
@@ -222,10 +228,10 @@ public:
   virtual ~OFIPCMessageQueueClient();
 
   /** open (access) an existing message queue
-   *  @param a name for the queue that is known both to the client and the server.
+   *  @param name name for the queue that is known both to the client and the server.
    *    Typically the name of the tool using the queue. Must not contain characters
    *    that are not permitted in a filename.  Should not be longer than 128 bytes.
-   *  @param a number that is known both to the client and the server.
+   *  @param port number that is known both to the client and the server.
    *    Usually this will be the port number under which the server process
    *    accepts incoming TCP/IP network connection. When used in other contexts,
    *    a number larger than 65535 should be used.

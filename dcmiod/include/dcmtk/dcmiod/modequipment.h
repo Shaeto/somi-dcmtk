@@ -26,6 +26,7 @@
 #include "dcmtk/dcmiod/ioddef.h"
 #include "dcmtk/dcmiod/iodrules.h"
 #include "dcmtk/dcmiod/modbase.h"
+#include "dcmtk/ofstd/ofdeprec.h"
 
 /** Class representing the General Equipment Module:
  *
@@ -173,7 +174,7 @@ public:
      *  @note Pixel Padding Value (0028,0120) has VR "US or SS"; the value
      *        representation depends on Pixel Representation (0028,0103). This
      *        method returns the unsigned (US) interpretation, which is the
-     *        correct one whenever Pixel Representation is 0 (e.g.\ for
+     *        correct one whenever Pixel Representation is 0 (e.g. for
      *        Segmentation objects). For signed data, retrieve the element
      *        directly instead.
      *  @param  value Reference to variable in which the value should be stored
@@ -254,6 +255,17 @@ public:
      *          if enabled
      *  @return EC_Normal if successful, an error code otherwise
      */
+    virtual OFCondition setInstitutionalDepartmentName(const OFString& value, const OFBool checkValue = OFTrue);
+
+    /** Set Institutional Department Name
+     *  @deprecated This method is deprecated and will be removed in the future.
+     *    Please use setInstitutionalDepartmentName() instead.
+     *  @param  value Value to be set (single value only) or "" for no value
+     *  @param  checkValue Check 'value' for conformance with VR (LO) and VM (1)
+     *          if enabled
+     *  @return EC_Normal if successful, an error code otherwise
+     */
+    OFdeprecated_msg("use setInstitutionalDepartmentName() instead")
     virtual OFCondition setInstutionalDepartmentName(const OFString& value, const OFBool checkValue = OFTrue);
 
     /** Set Manufacturer's Model Name
@@ -283,7 +295,7 @@ public:
     /** Set Pixel Padding Value.
      *  @note Pixel Padding Value (0028,0120) has VR "US or SS". This method sets
      *        the value as US (unsigned), which is correct whenever Pixel
-     *        Representation (0028,0103) is 0 (e.g.\ for Labelmap Segmentation objects).
+     *        Representation (0028,0103) is 0 (e.g. for Labelmap Segmentation objects).
      *  @param  value Value to be set (single value only)
      *  @param  checkValue Check 'value'. Not evaluated (here for consistency
      *          with other setter functions).

@@ -29,6 +29,7 @@
 #include "dcmtk/dcmdata/dcfilefo.h"
 #include "dcmtk/dcmfg/concatenationcreator.h"
 #include "dcmtk/dcmfg/fgtypes.h"
+#include "dcmtk/ofstd/ofstd.h"
 
 // Maximum number of instances that make up a Concatenation
 const Uint16 ConcatenationCreator::m_MAX_INSTANCES_PER_CONCATENATION = 65535;
@@ -65,16 +66,18 @@ ConcatenationCreator::ConcatenationCreator()
 
 ConcatenationCreator::~ConcatenationCreator()
 {
-    if (m_cfgTransferOwnership)
-    {
-        delete m_srcDataset;
-    }
-    // knows whether to free pixel data or not
-    delete m_srcPixelData;
+    clearInput();
 }
 
 OFCondition ConcatenationCreator::setCfgInput(DcmItem* srcDataset, OFBool transferOwnership)
 {
+    // Discard former input (if any)
+    clearInput(srcDataset, OFnullptr);
+
+    // Check input parameters
+    if (!srcDataset)
+        return EC_IllegalParameter;
+
     // Check pixel data exists and is in native format (i.e. uncompressed)
     OFCondition result = initSrcPixelData(srcDataset, transferOwnership);
     if (result.good())
@@ -91,13 +94,14 @@ OFCondition ConcatenationCreator::setCfgInput(DcmItem* srcDataset,
                                               size_t pixelDataLength,
                                               OFBool transferOwnership)
 {
+    // Discard former input (if any)
+    clearInput(srcDataset, pixelData);
+
     // Check input parameters
     if (!pixelData)
         return FG_EC_PixelDataMissing;
 
     m_srcDataset           = srcDataset;
-    delete m_srcPixelData;
-    m_srcPixelData  = NULL;
     m_srcPixelData         = new DcmIODTypes::Frame<Uint8>(pixelData, pixelDataLength);
     m_srcPixelData->setReleaseMemory(transferOwnership);
     m_cfgTransferOwnership = transferOwnership;
@@ -112,13 +116,14 @@ OFCondition ConcatenationCreator::setCfgInput(DcmItem* srcDataset,
                                               size_t pixelDataLength,
                                               OFBool transferOwnership)
 {
+    // Discard former input (if any)
+    clearInput(srcDataset, pixelData);
+
     // Check input parameters
     if (!pixelData)
         return FG_EC_PixelDataMissing;
 
     m_srcDataset           = srcDataset;
-    delete m_srcPixelData;
-    m_srcPixelData  = NULL;
     m_srcPixelData         = new DcmIODTypes::Frame<Uint16>(pixelData, pixelDataLength);
     m_srcPixelData->setReleaseMemory(transferOwnership);
     m_cfgTransferOwnership = transferOwnership;
@@ -130,6 +135,10 @@ OFCondition ConcatenationCreator::setCfgInput(DcmItem* srcDataset,
 
 OFCondition ConcatenationCreator::setCfgFramesPerInstance(Uint32 numFramesPerInstance)
 {
+    // An instance without frames makes no sense (and would lead to a division by zero later)
+    if (numFramesPerInstance == 0)
+        return EC_IllegalParameter;
+
     m_cfgNumFramesPerInstance = numFramesPerInstance;
     return EC_Normal;
 }
@@ -162,6 +171,29 @@ OFCondition ConcatenationCreator::writeNextInstance(DcmItem& dstDataset)
         return FG_EC_ConcatenationComplete;
     }
 
+    // Compute position and number of bytes to be copied from source pixel data.
+    // The products cannot overflow since configureCommon() made sure that the
+    // number of bits of all source frames fits into 64 bits. An instance always
+    // starts on a byte boundary of the source pixel data (see configureCommon())
+    // but for Bits Allocated = 1 the last byte of the last instance may be only
+    // partly occupied, so round up in order not to lose the remaining bits.
+    const Uint64 srcPos64                = (m_numBitsFrame * m_currentSrcFrame) / 8;
+    const Uint64 numTotalBitsInstance    = m_numBitsFrame * numFramesThisInstance;
+    const Uint64 numTotalBytesInstance64 = numTotalBitsInstance / 8 + ((numTotalBitsInstance % 8 != 0) ? 1 : 0);
+    // Never read beyond the end of the source pixel data. This is already
+    // checked in configureCommon() but the source pixel data could have been
+    // replaced since then.
+    const size_t srcLength = m_srcPixelData->getLengthInBytes();
+    if ((srcPos64 > srcLength) || (numTotalBytesInstance64 > srcLength - srcPos64))
+    {
+        DCMFG_ERROR("Pixel Data too short: " << srcLength << " bytes present but " << numTotalBytesInstance64
+                                             << " bytes required at position " << srcPos64);
+        return FG_EC_PixelDataDimensionsInvalid;
+    }
+    // Casts are safe since both values are not larger than the source buffer
+    const size_t srcPos                = OFstatic_cast(size_t, srcPos64);
+    const size_t numTotalBytesInstance = OFstatic_cast(size_t, numTotalBytesInstance64);
+
     // Clone destination dataset from source dataset,
     // Remove pixel data and per-frame functional groups before cloning, and re-insert
     // it again in order to leave the original dataset in unmodified state
@@ -180,7 +212,6 @@ OFCondition ConcatenationCreator::writeNextInstance(DcmItem& dstDataset)
     }
 
     void* dstData = NULL;
-    size_t numTotalBytesInstance = (m_numBitsFrame * numFramesThisInstance) / 8;
     // Cast is safe, checked in configureCommon()
     if (m_VRPixelData == EVR_OW)
     {
@@ -201,7 +232,6 @@ OFCondition ConcatenationCreator::writeNextInstance(DcmItem& dstDataset)
     {
         return EC_MemoryExhausted;
     }
-    size_t srcPos = (m_numBitsFrame * m_currentSrcFrame) / 8;
     memcpy(dstData, &(OFstatic_cast(Uint8*, m_srcPixelData->getPixelData())[srcPos]), numTotalBytesInstance);
     result = dstDataset.insert(dstPixelData.release());
     if (result.good())
@@ -209,15 +239,12 @@ OFCondition ConcatenationCreator::writeNextInstance(DcmItem& dstDataset)
         // Copy per-frame functional groups for the related frames
         for (size_t frameCount = 0; frameCount < numFramesThisInstance; frameCount++)
         {
-            if ((m_currentPerFrameItem == NULL) && (m_currentSrcFrame == m_dstNumInstances - 1))
+            // Should never happen since configureCommon() made sure that
+            // there is one item for each source frame
+            if (m_currentPerFrameItem == NULL)
             {
-                // Last instance might have less frames
-                break;
-            }
-            else if ((m_currentPerFrameItem == NULL) && (m_currentSrcFrame != m_dstNumInstances - 1))
-            {
-                DCMFG_ERROR("Not enough items in Per-frame Functional group while copying instance #"
-                            << m_currentSrcFrame + 1 << "/" << m_dstNumInstances);
+                DCMFG_ERROR("Not enough items in Per-Frame Functional Groups Sequence while copying frame #"
+                            << m_currentSrcFrame + 1 << "/" << m_srcNumFrames);
                 result = FG_EC_NotEnoughFrames;
                 break;
             }
@@ -285,6 +312,42 @@ size_t ConcatenationCreator::getNumInstances()
 
 //  --------------------------------- Helpers ------------------------------
 
+void ConcatenationCreator::clearInput(const DcmItem* newDataset, const void* newPixelData)
+{
+    // Free former input if owned by this class, unless it is about to be set again
+    if (m_cfgTransferOwnership && (m_srcDataset != newDataset))
+    {
+        delete m_srcDataset;
+    }
+    m_srcDataset = OFnullptr;
+    if (m_srcPixelData)
+    {
+        if (newPixelData && (m_srcPixelData->getPixelData() == newPixelData))
+        {
+            m_srcPixelData->setReleaseMemory(OFFalse);
+        }
+        // knows whether to free pixel data or not
+        delete m_srcPixelData;
+        m_srcPixelData = OFnullptr;
+    }
+    m_cfgTransferOwnership = OFFalse;
+
+    // Everything derived from the former input in configureCommon() is void
+    m_configured               = OFFalse;
+    m_numBitsFrame             = 0;
+    m_srcSOPInstanceUID.clear();
+    m_VRPixelData              = EVR_UN;
+    m_srcPerFrameFG            = OFnullptr;
+    m_srcNumFrames             = 0;
+    m_dstNumInstances          = 0;
+    m_dstNumFramesPerInstance  = 0;
+    m_dstNumFramesLastInstance = 0;
+    m_dstConcatenationUID.clear();
+    m_currentSrcFrame          = 0;
+    m_currentPerFrameItem      = OFnullptr;
+    m_currentInstanceNum       = 0;
+}
+
 OFBool ConcatenationCreator::checkSOPClass(DcmItem& srcDataset)
 {
     // Check whether the SOP Class is not one of the following:
@@ -312,10 +375,22 @@ OFBool ConcatenationCreator::checkColorModel(DcmItem& srcDataset)
         DCMFG_ERROR("Photometric Interpretation is missing");
         return OFFalse;
     }
-    if ((str != "RGB") && (str != "MONOCHROME1") && (str != "MONOCHROME2") && (str != "YBR_FULL"))
+    // Color images are not supported since the frame size computation does
+    // not take more than one sample per pixel into account
+    if ((str != "MONOCHROME1") && (str != "MONOCHROME2"))
     {
         DCMFG_ERROR("Photometric Interpretation '" << str << "' not supported");
         return OFFalse;
+    }
+
+    Uint16 samplesPerPixel = 0;
+    if (srcDataset.findAndGetUint16(DCM_SamplesPerPixel, samplesPerPixel).good())
+    {
+        if (samplesPerPixel != 1)
+        {
+            DCMFG_ERROR("Samples per Pixel '" << samplesPerPixel << "' not supported (must be 1 if present)");
+            return OFFalse;
+        }
     }
 
     Uint16 p;
@@ -429,7 +504,7 @@ OFCondition ConcatenationCreator::configureCommon()
     if (m_srcNumFrames < m_dstNumFramesPerInstance)
         return FG_EC_NotEnoughFrames;
 
-    // Check pixel data length correct, i.e. whether there is a sufficient amount of data available
+    // Check pixel data dimensions
     Uint16 bitsAlloc, rows, cols;
     bitsAlloc = rows = cols = 0;
     m_srcDataset->findAndGetUint16(DCM_BitsAllocated, bitsAlloc);
@@ -441,8 +516,29 @@ OFCondition ConcatenationCreator::configureCommon()
     if ((bitsAlloc != 16) && (bitsAlloc != 8) && (bitsAlloc != 1))
         return FG_EC_PixelDataDimensionsInvalid;
 
-    // Compute number of bits per frame
-    m_numBitsFrame = rows * cols * bitsAlloc;
+    // Compute number of bits per frame. Use 64 bit arithmetic since the product
+    // can exceed the range of int (and of a 32 bit size_t).
+    m_numBitsFrame = OFstatic_cast(Uint64, rows) * cols * bitsAlloc;
+
+    // Check whether the source pixel data is large enough for the number of
+    // frames announced, otherwise writeNextInstance() would read beyond the
+    // end of the buffer. Frames are stored without padding between them, i.e.
+    // for Bits Allocated = 1 only the very last byte may be partly occupied.
+    Uint64 numBitsTotal = 0;
+    if (!OFStandard::safeMult(m_numBitsFrame, OFstatic_cast(Uint64, m_srcNumFrames), numBitsTotal))
+    {
+        DCMFG_ERROR("Pixel Data dimensions too large: " << m_srcNumFrames << " frames of " << m_numBitsFrame
+                                                        << " bits");
+        return FG_EC_PixelDataDimensionsInvalid;
+    }
+    const Uint64 numBytesTotal = numBitsTotal / 8 + ((numBitsTotal % 8 != 0) ? 1 : 0);
+    if (numBytesTotal > m_srcPixelData->getLengthInBytes())
+    {
+        DCMFG_ERROR("Pixel Data too short: " << m_srcPixelData->getLengthInBytes() << " bytes present but "
+                                             << m_srcNumFrames << " frames with a total of " << numBytesTotal
+                                             << " bytes announced");
+        return FG_EC_PixelDataDimensionsInvalid;
+    }
 
     // If Bits Allocated is 1 (i.e. not 8 or 16), the last byte of the frame can only be
     // partly occupied with bits. Since we work with bytewise memcpy later, make sure that
@@ -485,7 +581,8 @@ OFCondition ConcatenationCreator::configureCommon()
 
 
     // Check whether pixel data for one instance stays below 4 GB
-    size_t numTotalBytesInstance = (m_numBitsFrame * m_dstNumFramesPerInstance) / 8;
+    const Uint64 numTotalBitsInstance  = m_numBitsFrame * m_dstNumFramesPerInstance;
+    const Uint64 numTotalBytesInstance = numTotalBitsInstance / 8 + ((numTotalBitsInstance % 8 != 0) ? 1 : 0);
     if (numTotalBytesInstance > m_MAX_PIXEL_DATA_LENGTH)
     {
         DCMFG_ERROR("Uncompressed pixel data must not exceed " << m_MAX_PIXEL_DATA_LENGTH << "bytes per concatenation instance");
@@ -518,19 +615,18 @@ OFCondition ConcatenationCreator::configureCommon()
 }
 
 
-OFCondition ConcatenationCreator::initSrcPixelData(DcmItem* srcDataset, OFBool transferOwnership)
+OFCondition ConcatenationCreator::initSrcPixelData(DcmItem* srcDataset, OFBool /* transferOwnership */)
 {
     // Check pixel data exists and is in native format (i.e. uncompressed)
     DcmElement* elem = NULL;
     srcDataset->findAndGetElement(DCM_PixelData, elem);
     if (!elem)
         return FG_EC_PixelDataMissing;
-    DcmPixelData* pixDataElem = OFstatic_cast(DcmPixelData*, elem);
-    if (!pixDataElem)
-        return FG_EC_PixelDataMissing;
-    if (!pixDataElem->canWriteXfer(EXS_LittleEndianExplicit, EXS_LittleEndianExplicit /* ignored */))
+    // Only use the generic element interface in the following since the element
+    // is not necessarily of type DcmPixelData (e.g. if it has been read with VR "UN")
+    if (!elem->canWriteXfer(EXS_LittleEndianExplicit, EXS_LittleEndianExplicit /* ignored */))
         return EC_UnsupportedEncoding;
-    size_t pixDataLength = pixDataElem->getLength();
+    size_t pixDataLength = elem->getLength();
     Uint16 bitsAllocated = 0;
     srcDataset->findAndGetUint16(DCM_BitsAllocated, bitsAllocated);
        if ((bitsAllocated != 8) && (bitsAllocated != 16) && (bitsAllocated != 1))
@@ -540,7 +636,7 @@ OFCondition ConcatenationCreator::initSrcPixelData(DcmItem* srcDataset, OFBool t
     if (bitsAllocated <= 8)
     {
         Uint8 *pixelData = NULL;
-        result = pixDataElem->getUint8Array(pixelData);
+        result = elem->getUint8Array(pixelData);
         if (!pixelData || result.bad())
             return FG_EC_PixelDataMissing;
         m_srcPixelData = new DcmIODTypes::Frame<Uint8>(pixelData, pixDataLength);
@@ -548,13 +644,13 @@ OFCondition ConcatenationCreator::initSrcPixelData(DcmItem* srcDataset, OFBool t
     else // bits allocated = 16
     {
         Uint16 *pixelData = NULL;
-        result = pixDataElem->getUint16Array(pixelData);
+        result = elem->getUint16Array(pixelData);
         if (!pixelData || result.bad())
             return FG_EC_PixelDataMissing;
         m_srcPixelData = new DcmIODTypes::Frame<Uint16>(pixelData, pixDataLength);
     }
-    m_srcPixelData->setReleaseMemory(transferOwnership);
+    // The pixel data is part of the source dataset and is freed together with
+    // it, i.e. it must never be freed separately
+    m_srcPixelData->setReleaseMemory(OFFalse);
     return EC_Normal;
-
-
 }

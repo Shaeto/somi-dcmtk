@@ -123,6 +123,13 @@ OFBool OFDate::isValid() const
 }
 
 
+OFBool OFDate::hasLeapYear() const
+{
+    /* check current date settings and year */
+    return isValid() && isLeapYear(Year);
+}
+
+
 
 OFBool OFDate::setDate(const unsigned int year,
                        const unsigned int month,
@@ -184,49 +191,59 @@ OFBool OFDate::setDay(const unsigned int day)
 }
 
 
-
 OFBool OFDate::setCurrentDate(const time_t &tt)
 {
     OFBool status = OFFalse;
-#ifdef HAVE_LOCALTIME_R
-    // use localtime_r instead of localtime
-    struct tm ltBuf;
-    struct tm *lt = &ltBuf;
-    localtime_r(&tt, lt);
-#else
-    struct tm *lt = localtime(&tt);
-#endif
-    if (lt != NULL)
+    /* check for valid return value of time() */
+    if (tt != OFstatic_cast(time_t, -1))
     {
-        /* store retrieved date */
-        Year = 1900 + lt->tm_year;
-        Month = lt->tm_mon + 1;
-        Day = lt->tm_mday;
-        /* report that current system date has been set */
-        status = OFTrue;
+#ifdef HAVE_LOCALTIME_R
+        /* use localtime_r instead of localtime */
+        struct tm ltBuf;
+        struct tm *lt = localtime_r(&tt, &ltBuf);
+#else
+        struct tm *lt = localtime(&tt);
+#endif
+        if (lt != NULL)
+        {
+            /* store retrieved date */
+            const unsigned int year = 1900 + lt->tm_year;
+            const unsigned int month = lt->tm_mon + 1;
+            const unsigned int day = lt->tm_mday;
+            /* set the determined date information (if valid) */
+            status = setDate(year, month, day);
+        }
     }
     return status;
 }
 
 
-OFBool OFDate::setISOFormattedDate(const OFString &formattedDate)
+OFBool OFDate::setISOFormattedDate(const OFString &formattedDate,
+                                   const E_ISOFormatCheck formatCheck)
 {
     OFBool status = OFFalse;
     const size_t length = formattedDate.length();
-    unsigned int year, month, day;
-    /* we expect the following formats: YYYY-MM-DD with arbitrary delimiters ... */
-    if (length == 10)
+    const char *date = formattedDate.c_str();
+    /* we expect the following formats: YYYYMMDD (basic format) ... */
+    if ((length == 8) && (formatCheck != IFC_extendedOnly) && OFStandard::checkDigits<8>(date))
     {
-        /* extract components from date string (ignore delimiters "%c") */
-        if (sscanf(formattedDate.c_str(), "%04u%*c%02u%*c%02u", &year, &month, &day) == 3)
-            status = setDate(year, month, day);
+        status = setDate(OFStandard::extractDigits<unsigned int, 4>(date),
+                         OFStandard::extractDigits<unsigned int, 2>(date + 4),
+                         OFStandard::extractDigits<unsigned int, 2>(date + 6));
     }
-    /* ... or YYYYMMDD (without delimiters) */
-    else if (length == 8)
+    /* ... or YYYY-MM-DD (extended format), in lenient mode also with other delimiters */
+    else if ((length == 10) && (formatCheck != IFC_basicOnly) &&
+             OFStandard::checkDigits<4>(date) && OFStandard::checkDigits<2>(date + 5) &&
+             OFStandard::checkDigits<2>(date + 8) && (date[7] == date[4]))
     {
-        /* extract components from date string */
-        if (sscanf(formattedDate.c_str(), "%04u%02u%02u", &year, &month, &day) == 3)
-            status = setDate(year, month, day);
+        /* both delimiters are the same character, so it is sufficient to check the first one */
+        if ((date[4] == '-') ||
+            ((formatCheck == IFC_lenient) && !isdigit(OFstatic_cast(unsigned char, date[4]))))
+        {
+            status = setDate(OFStandard::extractDigits<unsigned int, 4>(date),
+                             OFStandard::extractDigits<unsigned int, 2>(date + 5),
+                             OFStandard::extractDigits<unsigned int, 2>(date + 8));
+        }
     }
     return status;
 }
@@ -247,6 +264,37 @@ unsigned int OFDate::getMonth() const
 unsigned int OFDate::getDay() const
 {
     return Day;
+}
+
+
+unsigned int OFDate::getDayOfYear() const
+{
+    unsigned int result = 0;
+    if (isValid())
+    {
+        /* add the number of days of all previous months */
+        result = Day;
+        for (unsigned int month = 1; month < Month; ++month)
+            result += getDaysInMonth(Year, month);
+    }
+    return result;
+}
+
+
+unsigned int OFDate::getDayOfWeek() const
+{
+    unsigned int result = 0;
+    if (isValid())
+    {
+        /* number of days since 0000-01-01 (a Saturday in the proleptic Gregorian calendar),
+         * i.e. the days of all previous years (incl. leap days) plus the day of the year
+         */
+        const Uint64 year = Year;
+        const Uint64 days = 365 * year + (year + 3) / 4 - (year + 99) / 100 + (year + 399) / 400 + getDayOfYear() - 1;
+        /* convert to ISO 8601 numbering, i.e. Monday (1) to Sunday (7) */
+        result = OFstatic_cast(unsigned int, (days + 5) % 7) + 1;
+    }
+    return result;
 }
 
 
@@ -284,12 +332,33 @@ OFDate OFDate::getCurrentDate()
 }
 
 
-OFBool OFDate::isDateValid(const unsigned int /*year*/,
+OFBool OFDate::isDateValid(const unsigned int year,
                            const unsigned int month,
                            const unsigned int day)
 {
-    /* this very simple validity check might be enhanced in the future */
-    return (month >= 1) && (month <= 12) && (day >= 1) && (day <= 31);
+    /* an invalid month results in 0 days, so the day cannot be valid either */
+    return (day >= 1) && (day <= getDaysInMonth(year, month));
+}
+
+
+OFBool OFDate::isLeapYear(const unsigned int year)
+{
+    /* leap year according to the Gregorian calendar */
+    return ((year % 4) == 0) && (((year % 100) != 0) || ((year % 400) == 0));
+}
+
+
+unsigned int OFDate::getDaysInMonth(const unsigned int year,
+                                    const unsigned int month)
+{
+    unsigned int result = 0;
+    if ((month >= 1) && (month <= 12))
+    {
+        /* number of days per month (February in a common year) */
+        static const unsigned int daysPerMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+        result = ((month == 2) && isLeapYear(year)) ? 29 : daysPerMonth[month - 1];
+    }
+    return result;
 }
 
 

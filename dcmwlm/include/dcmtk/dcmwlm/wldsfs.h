@@ -33,8 +33,9 @@ class OFCondition;
 class DcmElement;
 class DcmItem;
 
-/** This class encapsulates data structures and operations for connecting to a file-based
- *  data source in the framework of the DICOM basic worklist management service.
+/** Class encapsulating data structures and operations for connecting to a file-based
+ *  data source. It is used in the framework of the DICOM basic worklist management
+ *  service.
  */
 class DCMTK_DCMWLM_EXPORT WlmDataSourceFileSystem : public WlmDataSource
 {

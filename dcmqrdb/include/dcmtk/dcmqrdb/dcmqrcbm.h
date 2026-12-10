@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1993-2025, OFFIS e.V.
+ *  Copyright (C) 1993-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -32,8 +32,8 @@ class DcmQueryRetrieveOptions;
 class DcmQueryRetrieveConfig;
 class DcmQueryRetrieveDatabaseStatus;
 
-/** this class maintains the context information that is passed to the
- *  callback function called by DIMSE_moveProvider.
+/** class maintaining the context information that is passed to the callback function called by
+ *  DIMSE_moveProvider().
  */
 class DCMTK_DCMQRDB_EXPORT DcmQueryRetrieveMoveContext
 {
@@ -41,6 +41,8 @@ public:
     /** constructor
      *  @param handle reference to database handle
      *  @param options options for the Q/R service
+     *  @param associationConfiguration configuration of the association
+     *    parameters (used for outgoing associations)
      *  @param cfg configuration for the Q/R service
      *  @param priorstatus prior DIMSE status
      *  @param assoc pointer to DIMSE association

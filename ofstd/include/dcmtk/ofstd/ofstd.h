@@ -49,6 +49,12 @@ BEGIN_EXTERN_C
 #endif
 END_EXTERN_C
 
+// include this file in doxygen documentation
+
+/** @file ofstd.h
+ *  @brief definitions for class OFStandard
+ */
+
 /* Check if we are using glibc in a version where readdir() is known to be
  * thread-safe and where readdir_r() is deprecated.
  * Android uses a different libc implementation but also guarantees that
@@ -477,7 +483,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    may contain wide characters if support is enabled. Since there are various
      *    constructors for the OFFilename class, a "char *", "OFString" or "wchar_t *"
      *    can also be passed directly to this parameter.
-     *  @param fileExtension filename extension to be appended (e.g.\ ".bak"). It is
+     *  @param fileExtension filename extension to be appended (e.g. ".bak"). It is
      *    converted to wide characters if 'fileName' contains wide characters.
      *  @return reference to the resulting path name (same as 'result')
      */
@@ -576,7 +582,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    This filename may contain wide characters if support enabled. Since there are various
      *    constructors for the OFFilename class, a "char *", "OFString" or "wchar_t *" can also
      *    be passed directly to this parameter.
-     *  @param newFilename new name of the file (including directory), i.e.\ after renaming.
+     *  @param newFilename new name of the file (including directory), i.e. after renaming.
      *    Should contain wide characters if and only if 'oldFilename' contains wide characters.
      *  @return OFTrue if changing the name was successful, OFFalse otherwise. On most systems,
      *    the 'errno' variable is also set to a system-specific error code in case of failure.
@@ -589,7 +595,9 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *    characters if support enabled. Since there are various constructors for the
      *    OFFilename class, a "char *", "OFString" or "wchar_t *" can also be passed
      *    directly to this parameter.
-     *  @return size of the file in bytes (0 in case of error)
+     *  @return size of the file in bytes (0 in case of error). If the size cannot be
+     *    represented as a size_t value, e.g. a size of 4 GiB or more on a system where
+     *    size_t is only 32 bits wide, the maximum value of size_t is returned.
      */
     static size_t getFileSize(const OFFilename &filename);
 
@@ -614,7 +622,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *  corresponding mnenonics (e.g. "&lt;" and "&amp;").  If flag 'convertNonASCII' is OFTrue,
      *  all characters < #32 and >= #127 are also converted (useful if only HTML 3.2 is supported
      *  which does not allow to specify the character set).  In HTML 3.2 mode, the quotation mark
-     *  (") is converted to "&#34;" instead of "&quot;" because the latter entity is not defined.
+     *  (\") is converted to "&#34;" instead of "&quot;" because the latter entity is not defined.
      *  In HTML mode, the apostrophe sign (') is converted to "&#39;" instead of "&apos;" for the
      *  same reason.
      *  @note This method might create invalid character entity references, such as "&#27;" for ESC,
@@ -647,7 +655,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *  corresponding mnenonics (e.g. "&lt;" and "&amp;").  If flag 'convertNonASCII' is OFTrue,
      *  all characters < #32 and >= #127 are also converted (useful if only HTML 3.2 is supported
      *  which does not allow to specify the character set).  In HTML 3.2 mode, the quotation mark
-     *  (") is converted to "&#34;" instead of "&quot;" because the latter entity is not defined.
+     *  (\") is converted to "&#34;" instead of "&quot;" because the latter entity is not defined.
      *  In HTML mode, the apostrophe sign (') is converted to "&#39;" instead of "&apos;" for the
      *  same reason.
      *  @note This method might create invalid character entity references, such as "&#27;" for ESC,
@@ -659,7 +667,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *  @param convertNonASCII convert non-ASCII characters (< # 32 and >= #127) to numeric value
      *    (@&@#nnn;) if OFTrue.  This might lead to invalid XML character entity references.
      *  @param markupMode convert to HTML, HTML 3.2, XHTML or XML markup string.
-     *    LF and CR are encoded as "@&@#10;" and "@&@#13;" in XML mode, the flag 'newlineAllowed'
+     *    LF and CR are encoded as "&#10;" and "&#13;" in XML mode, the flag 'newlineAllowed'
      *    has no meaning in this case.
      *  @param newlineAllowed optional flag indicating whether newlines are allowed or not.
      *    If they are allowed, the text "<br>" (HTML) or "<br />" (XHTML) is used, "&para;"
@@ -984,8 +992,8 @@ class DCMTK_OFSTD_EXPORT OFStandard
      *  strings. It is meant to be used in conjunction with
      *  OFStandard::checkDigits(). extractDigits does not handle sign
      *  characters ('+' and '-').
-     *  @tparam T the type of the resulting value, e.g.\ unsigned int. Must
-     *    be a valid integer type, i.e.\ OFnumeric_limits<T>::is_integer must
+     *  @tparam T the type of the resulting value, e.g. unsigned int. Must
+     *    be a valid integer type, i.e. OFnumeric_limits<T>::is_integer must
      *    be OFTrue.
      *  @tparam Count the number of digits to extract. Must be greater zero
      *    and less or equal to OFnumeric_limits<T>::digits10
@@ -1120,14 +1128,14 @@ class DCMTK_OFSTD_EXPORT OFStandard
      */
     static OFString getUserName();
 
-    /** Retrieve the local domain name, e. g. 'localhost'.
+    /** Retrieve the local domain name, e.g.\ 'localhost'.
      *  @return the host name as an OFString value.
      */
     static OFString getHostName();
 
     /** Initialize the network API (if necessary), e.g.\ Winsock.
      *  Calls the appropriate network initialization routines for the current
-     *  platform, e.g.\ WSAStartup().
+     *  platform, e.g. WSAStartup().
      *  @note This function must be called by an application before any
      *    network related functions are used, be it listening on a socket or
      *    just retrieving the current host name. Not all platforms require
@@ -1140,7 +1148,7 @@ class DCMTK_OFSTD_EXPORT OFStandard
 
     /** Shutdown the network API (if necessary), e.g.\ Winsock.
      *  Calls the appropriate network shutdown routines to free used resources
-     *  (e.g.\ WSACleanup()).
+     *  (e.g. WSACleanup()).
      */
     static void shutdownNetwork();
 

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2010-2025, OFFIS e.V.
+ *  Copyright (C) 2010-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -153,7 +153,7 @@ public:
 
   /** Set Diffie-Hellman parameters from file. This method should be
    *  called after calls to initNetwork() and setTLSProfile().
-   *  @param filename of dhParam Diffie-Hellman parameter file to be used.
+   *  @param dhParam filename of Diffie-Hellman parameter file to be used.
    */
   virtual void setDHParam(const OFString& dhParam);
 
@@ -246,7 +246,7 @@ private:
   /// Generator back to a file
   OFString m_writeSeedFile;
 
-  /// Denotes how certificates are handled, i.e.\ whether they are required, validated or
+  /// Denotes how certificates are handled, i.e. whether they are required, validated or
   /// only validated if present
   DcmCertificateVerification m_certVerification;
 

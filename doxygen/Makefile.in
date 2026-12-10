@@ -18,11 +18,14 @@ DCMTK_VERSION = $(PACKAGE_VERSION)$(PACKAGE_VERSION_SUFFIX)
 TAGFILE_NAME = # dcmtk.tag
 
 
+.PHONY: text
+
 all: html man
 
 html:
 	sed -e "s/@DCMTK_VERSION@/$(DCMTK_VERSION)/" -e "s/@DOXYGEN_DATA_DIR@/./" \
 	    -e "s/@DOXYGEN_INPUT_DIR@/../" -e "s/@DOXYGEN_TAGFILE@/$(TAGFILE_NAME)/" \
+	    -e "s/@DOXYGEN_HAVE_DOT@/$(DOXYGEN_HAVE_DOT)/" -e "s|@DOXYGEN_DOT_PATH@|$(DOXYGEN_DOT_PATH)|" \
 	    htmldocs.cfg > htmldocs.tmp
 	$(DOXYGEN) htmldocs.tmp
 
@@ -53,8 +56,16 @@ install-html:
 		$(MAKE) html ;\
 	fi
 	for file in htmldocs/* ; do \
-		$(INSTALL_DATA) $$file $(DESTDIR)$(htmldir) ;\
+		if [ -f $$file ] ; then \
+			$(INSTALL_DATA) $$file $(DESTDIR)$(htmldir) ;\
+		fi \
 	done
+	if [ -d htmldocs/search ] ; then \
+		$(configdir)/mkinstalldirs $(DESTDIR)$(htmldir)/search ;\
+		for file in htmldocs/search/* ; do \
+			$(INSTALL_DATA) $$file $(DESTDIR)$(htmldir)/search ;\
+		done \
+	fi
 	if [ -n "$(TAGFILE_NAME)" ] ; then \
 		if [ -f "$(TAGFILE_NAME)" ] ; then \
 			$(INSTALL_DATA) $(TAGFILE_NAME) $(DESTDIR)$(docdir) ;\

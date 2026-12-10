@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2015-2024, Open Connections GmbH
+ *  Copyright (C) 2015-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -34,6 +34,12 @@
 #include "dcmtk/dcmiod/modbase.h"
 #include "dcmtk/ofstd/ofstring.h"
 #include "dcmtk/ofstd/ofvector.h"
+
+// include this file in doxygen documentation
+
+/** @file iodmacro.h
+ *  @brief classes representing DICOM IOD macros
+ */
 
 /** Class representing a Code Sequence Macro
  */
@@ -167,7 +173,7 @@ public:
      */
     virtual OFCondition getCodeMeaning(OFString& value, const signed long pos = 0);
 
-    /** Returns whether code is empty, i.e. no component of the Code Sequence Macro
+    /** Returns whether code is empty, i.e.\ no component of the Code Sequence Macro
      *  is set. This can be used in order to find out whether someone actually
      *  wanted to fill in a valid code as opposed of leaving it unset.
      *  @return OFTrue if no component of this class is set, OFFalse otherwise.
@@ -1295,6 +1301,10 @@ public:
      *  @param  parent The parent of the IOD component (NULL if none or unknown)
      */
     MandatoryViewAndSliceProgressionDirectionMacro(IODComponent* parent = NULL);
+
+    /** Virtual Destructor, frees memory
+     */
+    virtual ~MandatoryViewAndSliceProgressionDirectionMacro();
 
     /** Clear (removes) all attributes handled by the modules of this component.
      */

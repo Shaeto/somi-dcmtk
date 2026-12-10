@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2024, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -27,6 +27,11 @@
 #include "dcmtk/dcmdata/dcvrobow.h"
 #include "dcmtk/dcmdata/dcofsetl.h"   /* for class DcmOffsetList */
 
+// include this file in doxygen documentation
+
+/** @file dcpxitem.h
+ *  @brief definitions for class DcmPixelItem
+ */
 
 /*
 ** Defines
@@ -36,7 +41,7 @@
 #define DCM_PixelItemTag (DcmTag(DCM_Item, EVR_OB))
 
 
-/** this class implements a container for a fragment of compressed pixel data.
+/** class implementing a container for a fragment of compressed pixel data.
  *  Instances of this class use the same attribute tags as sequence items,
  *  but are maintained within a pixel data element (class DcmPixelSequence)
  *  with undefined length and contain no DICOM structure, but raw data.

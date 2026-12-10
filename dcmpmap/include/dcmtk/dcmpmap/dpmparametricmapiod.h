@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2018-2025, Open Connections GmbH
+ *  Copyright (C) 2018-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -25,6 +25,13 @@
 #include "dcmtk/config/osconfig.h"
 #include "dcmtk/dcmpmap/dpmparametricmapbase.h"
 #include "dcmtk/dcmpmap/dpmtypes.h"
+
+
+// include this file in doxygen documentation
+
+/** @file dpmparametricmapiod.h
+ *  @brief definitions for class DPMParametricMapIOD
+ */
 
 
 /** Class for managing the Parametric Map IOD attributes.
@@ -134,7 +141,7 @@ public:
    *  @return EC_Normal if setting was successful, error otherwise
    */
 
-  virtual OFCondition setRecognizableVisualFeatures(const DPMTypes::RecognizableVisibleFeatures yesOrNo);
+  virtual OFCondition setRecognizableVisualFeatures(const DPMTypes::RecognizableVisualFeatures yesOrNo);
 
   /** Add a functional group for all frames
    *  @param  group The group to be added as shared functional group
@@ -196,7 +203,7 @@ public:
      */
     virtual OFBool getCheckFGOnWrite();
 
-    /** Set whether attribute values should be checked on writing, i.e. if writing
+    /** Set whether attribute values should be checked on writing, i.e.\ if writing
      *  should fail if attribute values violate their VR, VM, character set or value length.
      *  A missing but required value is always considered an error, independent of this setting.
      *  If set to OFFalse, writing will always succeed, even if attribute value constraints
@@ -211,7 +218,7 @@ public:
   /** Get Recognizable Visual Features
    *  @return Returns related YES or NO data type
    */
-  virtual DPMTypes::RecognizableVisibleFeatures getRecognizableVisualFeatures();
+  virtual DPMTypes::RecognizableVisualFeatures getRecognizableVisualFeatures();
 
   /** Get Content Qualification
    *  @return Returns either one of CQ_PRODUCT, CQ_RESEARCH, CQ_SERVICE or CQ_UNKNOWN
@@ -250,8 +257,8 @@ public:
 
 protected:
 
-  /** Write current generic Parametric Map's attributes to DICOM dataset, i.e.
-   *  those that are not directly pixel-related
+  /** Write current generic Parametric Map's attributes to DICOM dataset,
+   *  i.e.\ those that are not directly pixel-related
    *  @param  dataset Reference to DICOM dataset to which the current document
    *          should be written. The dataset is not cleared before writing
    *          to it.

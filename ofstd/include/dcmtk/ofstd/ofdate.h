@@ -26,29 +26,36 @@
 #include "dcmtk/config/osconfig.h"
 
 BEGIN_EXTERN_C
-#include <sys/types.h>    /* for struct time_t */
+#include <sys/types.h>    /* for time_t */
 END_EXTERN_C
 
 #include "dcmtk/ofstd/ofstring.h"      /* for class OFString */
 #include "dcmtk/ofstd/ofstream.h"      /* for ostream */
+#include "dcmtk/ofstd/ofdtfmt.h"       /* for E_ISOFormatCheck */
+#include "dcmtk/ofstd/oftypes.h"
 
+// include this file in doxygen documentation
+
+/** @file ofdate.h
+ *  @brief definitions for class OFDate
+ */
 
 /*---------------------*
  *  class declaration  *
  *---------------------*/
 
-/** This class provides a collection of date functions
+/** Class providing a collection of date functions
  */
 class DCMTK_OFSTD_EXPORT OFDate
 {
-    /// allow class OFDateTime to access protected class members
+    // allow class OFDateTime to access protected class members
     friend class OFDateTime;
 
 
  public:
 
     /** default constructor.
-     *  Initializes Year, Month and Day to 0.
+     *  Initializes 'Year', 'Month' and 'Day' to 0.
      */
     OFDate();
 
@@ -68,69 +75,84 @@ class DCMTK_OFSTD_EXPORT OFDate
 
     /** destructor
      */
-    virtual ~OFDate();
+    ~OFDate();
 
     /** assignment operator
      *  @param dateVal date value to be set
      *  @return reference to this object (with new value)
      */
-    virtual OFDate &operator=(const OFDate &dateVal);
+    OFDate &operator=(const OFDate &dateVal);
 
-    /** comparison operator (equal)
-     *  @param dateVal date value compared with the current value
+    /** comparison operator (equal).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
      *  @return OFTrue if given date is equal, OFFalse otherwise
      */
-    virtual OFBool operator==(const OFDate &dateVal) const;
+    OFBool operator==(const OFDate &dateVal) const;
 
-    /** comparison operator (unequal)
-     *  @param dateVal date value compared with the current value
+    /** comparison operator (unequal).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
      *  @return OFTrue if given date is unequal, OFFalse otherwise
      */
-    virtual OFBool operator!=(const OFDate &dateVal) const;
+    OFBool operator!=(const OFDate &dateVal) const;
 
-    /** comparison operator (less than)
-     *  @param dateVal date value compared with the current value
-     *  @return OFTrue if current date is earlier than the given value,
+    /** comparison operator (less than).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
+     *  @return OFTrue if the stored date is earlier than the given value, OFFalse otherwise
+     */
+    OFBool operator<(const OFDate &dateVal) const;
+
+    /** comparison operator (less than or equal).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
+     *  @return OFTrue if the stored date is earlier than or identical to the given value,
      *    OFFalse otherwise
      */
-    virtual OFBool operator<(const OFDate &dateVal) const;
+    OFBool operator<=(const OFDate &dateVal) const;
 
-    /** comparison operator (less than or equal)
-     *  @param dateVal date value compared with the current value
-     *  @return OFTrue if current date is earlier than or identical to the given value,
+    /** comparison operator (greater than or equal).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
+     *  @return OFTrue if the stored date is later than or identical to the given value,
      *    OFFalse otherwise
      */
-    virtual OFBool operator<=(const OFDate &dateVal) const;
+    OFBool operator>=(const OFDate &dateVal) const;
 
-    /** comparison operator (greater than or equal)
-     *  @param dateVal date value compared with the current value
-     *  @return OFTrue if current date is later than or identical to the given value,
-     *    OFFalse otherwise
+    /** comparison operator (greater than).
+     *  The date values are compared component by component (year, month and day), i.e. it is
+     *  not checked whether they are valid (see isValid()).
+     *  @param dateVal date value compared with the currently stored value
+     *  @return OFTrue if the stored date is later than the given value, OFFalse otherwise
      */
-    virtual OFBool operator>=(const OFDate &dateVal) const;
-
-    /** comparison operator (greater than)
-     *  @param dateVal date value compared with the current value
-     *  @return OFTrue if current date is later than the given value,
-     *    OFFalse otherwise
-     */
-    virtual OFBool operator>(const OFDate &dateVal) const;
+    OFBool operator>(const OFDate &dateVal) const;
 
     /** reset the date value.
      *  Sets the year, month and day to "0". Please note that the date becomes invalid.
      */
-    virtual void clear();
+    void clear();
 
     /** check whether the currently stored date value is valid.
-     *  Currently, this method only checks whether the month is within the range of 1 to 12
-     *  and the day is within the range of 1 to 31. In the future this routine might be
-     *  enhanced.
-     *  @return OFTrue if the current value is valid, OFFalse otherwise
+     *  See isDateValid() for details.
+     *  @return OFTrue if the stored value is valid, OFFalse otherwise
      */
-    virtual OFBool isValid() const;
+    OFBool isValid() const;
+
+    /** check whether the currently stored date value is in a leap year.
+     *  See isLeapYear() for details.
+     *  @return OFTrue if the stored date value is valid and its year is a leap year,
+     *    OFFalse otherwise
+     */
+    OFBool hasLeapYear() const;
 
     /** set the date value to the specified date.
-     *  Before the new value is set, it is checked using the isValid() method.
+     *  Before the new value is set, it is checked using the isDateValid() method.
      *  @param year new year value to be set
      *  @param month new month value to be set
      *  @param day new day value to be set
@@ -141,41 +163,46 @@ class DCMTK_OFSTD_EXPORT OFDate
                    const unsigned int day);
 
     /** set the date value to the specified year.
-     *  Before the new value is set, it is checked using the isValid() method.
+     *  Before the new value is set, it is checked using the isDateValid() method.
      *  @param year new year value to be set
      *  @return OFTrue if the new value is valid and has been set, OFFalse otherwise
      */
     OFBool setYear(const unsigned int year);
 
     /** set the date value to the specified month.
-     *  Before the new value is set, it is checked using the isValid() method.
+     *  Before the new value is set, it is checked using the isDateValid() method.
      *  @param month new month value to be set
      *  @return OFTrue if the new value is valid and has been set, OFFalse otherwise
      */
     OFBool setMonth(const unsigned int month);
 
     /** set the date value to the specified day.
-     *  Before the new value is set, it is checked using the isValid() method.
+     *  Before the new value is set, it is checked using the isDateValid() method.
      *  @param day new day value to be set
      *  @return OFTrue if the new value is valid and has been set, OFFalse otherwise
      */
     OFBool setDay(const unsigned int day);
 
     /** set the date value to the current system date.
-     *  This function uses operating system dependent routines. If they are unavailable
-     *  for some reason, the current value is not modified.
-     *  @return OFTrue if the current system date has been set, OFFalse otherwise
+     *  This function uses the operating system's local time to determine the current date.
+     *  @return OFTrue if the current system date has been set (and is valid), OFFalse otherwise
      */
     OFBool setCurrentDate();
 
     /** set the date value to the given ISO formatted date string.
-     *  The two ISO date formats supported by this function are "YYYY-MM-DD" (with arbitrary
-     *  delimiters) and "YYYYMMDD" (without delimiters, useful for DICOM date type). Leading
-     *  or trailing spaces are not accepted.
+     *  The two ISO date formats supported by this function are "YYYY-MM-DD" (extended format)
+     *  and "YYYYMMDD" (basic format, useful for DICOM date type). Each component has to
+     *  consist of the given number of digits. Leading or trailing spaces are not accepted.
+     *  In lenient mode, an arbitrary delimiter (except for a digit) can be used instead of "-",
+     *  e.g. "YYYY.MM.DD", but both delimiters have to be the same character.
      *  @param formattedDate ISO formatted date value to be set
-     *  @return OFTrue if input is valid and result variable has been set, OFFalse otherwise
+     *  @param formatCheck mode for checking the format (see above). With IFC_strict, only the
+     *    two ISO date formats are accepted, with IFC_basicOnly or IFC_extendedOnly only one of
+     *    them. With IFC_lenient, other delimiters are also accepted.
+     *  @return OFTrue if input is valid and the new value has been set, OFFalse otherwise
      */
-    OFBool setISOFormattedDate(const OFString &formattedDate);
+    OFBool setISOFormattedDate(const OFString &formattedDate,
+                               const E_ISOFormatCheck formatCheck = IFC_lenient);
 
     /** get the currently stored year value
      *  @return year value (might be invalid, i.e. out of range)
@@ -192,12 +219,28 @@ class DCMTK_OFSTD_EXPORT OFDate
      */
     unsigned int getDay() const;
 
-    /** get the current date value in ISO format.
-     *  The two ISO date formats supported by this function are "YYYY-MM-DD" (with
-     *  delimiters) and "YYYYMMDD" (without delimiters, useful for DICOM date type).
+    /** get the day of the year of the currently stored date value.
+     *  The days are counted from January 1 (day 1) to December 31 (day 365, or day 366 in a
+     *  leap year).
+     *  @return day of the year (1..366), or 0 if the stored date value is invalid
+     */
+    unsigned int getDayOfYear() const;
+
+    /** get the day of the week of the currently stored date value.
+     *  The days are numbered according to ISO 8601, i.e. from Monday (1) to Sunday (7). The
+     *  rules of the Gregorian calendar are also applied to dates before its introduction
+     *  (proleptic Gregorian calendar).
+     *  @return day of the week (1..7), or 0 if the stored date value is invalid
+     */
+    unsigned int getDayOfWeek() const;
+
+    /** get the currently stored date value in ISO format.
+     *  The two ISO date formats supported by this function are "YYYY-MM-DD" (with delimiters)
+     *  and "YYYYMMDD" (without delimiters, useful for DICOM date type).
      *  @param formattedDate reference to string variable where the result is stored
      *  @param showDelimiter flag, indicating whether to use delimiters ("-") or not
-     *  @return OFTrue if result variable has been set, OFFalse otherwise
+     *  @return OFTrue if result variable has been set, i.e. the date is valid, OFFalse
+     *    otherwise
      */
     OFBool getISOFormattedDate(OFString &formattedDate,
                                const OFBool showDelimiter = OFTrue) const;
@@ -210,26 +253,45 @@ class DCMTK_OFSTD_EXPORT OFDate
     static OFDate getCurrentDate();
 
     /** check whether the given date is valid.
-     *  Currently, this method only checks whether the month is within the range of 1 to 12
-     *  and the day is within the range of 1 to 31. The year is never checked.
-     *  In the future, this method might be enhanced.
+     *  This method checks whether the month is within the range of 1 to 12 and whether the
+     *  day exists in this month of the Gregorian calendar, taking leap years into account,
+     *  e.g. 2000-02-29 is valid but 2001-02-29 and 2000-04-31 are not. The year itself is
+     *  not checked.
      *  @param year year value to be checked
      *  @param month month value to be checked
      *  @param day day value to be checked
-     *  @return OFTrue if the current value is valid, OFFalse otherwise
+     *  @return OFTrue if the given date is valid, OFFalse otherwise
      */
     static OFBool isDateValid(const unsigned int year,
                               const unsigned int month,
                               const unsigned int day);
 
+    /** check whether the given year is a leap year.
+     *  The rules of the Gregorian calendar are applied, i.e. a year is a leap year if it is
+     *  divisible by 4, except for years that are divisible by 100 but not by 400. These rules
+     *  are also applied to years before the introduction of the Gregorian calendar.
+     *  @param year year value to be checked
+     *  @return OFTrue if the given year is a leap year, OFFalse otherwise
+     */
+    static OFBool isLeapYear(const unsigned int year);
+
+    /** get the number of days in the given month.
+     *  The rules of the Gregorian calendar are applied, i.e. February has 29 days in a leap
+     *  year (see isLeapYear()) and 28 days otherwise.
+     *  @param year year value (only used to determine whether it is a leap year)
+     *  @param month month value (1..12)
+     *  @return number of days in the given month (28..31), or 0 if the month is invalid
+     */
+    static unsigned int getDaysInMonth(const unsigned int year,
+                                       const unsigned int month);
+
 
  protected:
 
-    /** set the date value to the current system date.
-     *  This function uses operating system dependent routines. If they are unavailable
-     *  for some reason, the current value is not modified.
-     *  @param tt current system time (as returned by the time() function)
-     *  @return OFTrue if the current system date has been set, OFFalse otherwise
+    /** set the date value to the specified system date.
+     *  This function uses the operating system's local time for the given 'tt' value.
+     *  @param tt system time (in seconds since 1970-01-01 00:00:00 UTC) to be set
+     *  @return OFTrue if the given date is valid and has been set, OFFalse otherwise
      */
     OFBool setCurrentDate(const time_t &tt);
 

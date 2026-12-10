@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2014-2025, J. Riesmeier, Oldenburg, Germany
+ *  Copyright (C) 2014-2026, J. Riesmeier, Oldenburg, Germany
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -26,6 +26,10 @@
 #include "dcmtk/ofstd/oftest.h"
 
 #include "dcmtk/dcmsr/dsrdoc.h"
+#include "dcmtk/dcmsr/dsriodcc.h"
+#include "dcmtk/dcmdata/dcdatset.h"
+#include "dcmtk/dcmdata/dcdeftag.h"
+#include "dcmtk/dcmdata/dcdict.h"
 
 
 OFTEST(dcmsr_setAndGetPatientData)
@@ -113,10 +117,10 @@ OFTEST(dcmsr_changeDocumentType_2)
     OFCHECK(tree.addContentItem(DSRTypes::RT_isRoot, DSRTypes::VT_Container));
     OFCHECK(tree.addContentItem(DSRTypes::RT_contains, DSRTypes::VT_Text, DSRTypes::AM_belowCurrent));
     OFCHECK(tree.getCurrentContentItem().setConceptName(DSRCodedEntryValue("121111", "DCM", "Summary")).good());
-    const size_t refTarget = tree.addContentItem(DSRTypes::RT_hasProperties, DSRTypes::VT_Num, DSRTypes::AM_belowCurrent);
+    const DSRTypes::NodeID refTarget = tree.addContentItem(DSRTypes::RT_hasProperties, DSRTypes::VT_Num, DSRTypes::AM_belowCurrent);
     OFCHECK(refTarget > 0);
     OFCHECK(tree.addContentItem(DSRTypes::RT_hasProperties, DSRTypes::VT_Code, DSRTypes::AM_afterCurrent));
-    const size_t refSource = tree.addByReferenceRelationship(DSRTypes::RT_inferredFrom, refTarget);
+    const DSRTypes::NodeID refSource = tree.addByReferenceRelationship(DSRTypes::RT_inferredFrom, refTarget);
     OFCHECK(refSource > 0);
     OFCHECK(tree.gotoRoot());
     OFCHECK(tree.addContentItem(DSRTypes::RT_contains, DSRTypes::VT_Text, DSRTypes::AM_belowCurrent));
@@ -155,4 +159,96 @@ OFTEST(dcmsr_setDocumentTree)
     OFCHECK_EQUAL(doc.getTree().countNodes(), 3);
     OFCHECK_EQUAL(newTree.countNodes(), 3);
     OFCHECK_EQUAL(doc.getDocumentType(), DSRTypes::DT_EnhancedSR);
+}
+
+
+OFTEST(dcmsr_readCodingSchemeIdentificationWithWrongTag)
+{
+    /* make sure data dictionary is loaded */
+    if (!dcmDataDict.isDictionaryLoaded())
+    {
+        OFCHECK_FAIL("no data dictionary loaded, check environment variable: " DCM_DICT_ENVIRONMENT_VARIABLE);
+        return;
+    }
+
+    /* first, create a coding scheme identification and write it to a dataset */
+    DSRCodingSchemeIdentificationList codingSchemes;
+    OFCHECK(codingSchemes.addItem("99_PRV").good());
+    OFCHECK(codingSchemes.setCodingSchemeName("Private Coding Scheme").good());
+    OFCHECK(codingSchemes.setCodingSchemeResponsibleOrganization("OFFIS e.V.").good());
+    DcmDataset dataset;
+    OFCHECK(codingSchemes.write(dataset).good());
+    /* then, replace the attribute by the one that older DCMTK versions erroneously used */
+    DcmItem *ditem = NULL;
+    OFCHECK(dataset.findAndGetSequenceItem(DCM_CodingSchemeIdentificationSequence, ditem, 0 /*first item*/).good());
+    if (ditem != NULL)
+    {
+        OFCHECK(ditem->findAndDeleteElement(DCM_CodingSchemeResponsibleOrganization).good());
+        OFCHECK(ditem->putAndInsertString(DCM_ResponsibleOrganization, "OFFIS e.V.").good());
+        /* the value should be read anyway */
+        DSRCodingSchemeIdentificationList newCodingSchemes;
+        OFString value;
+        OFCHECK(newCodingSchemes.read(dataset, 0 /*flags*/).good());
+        OFCHECK(newCodingSchemes.gotoItem("99_PRV").good());
+        OFCHECK_EQUAL(newCodingSchemes.getCodingSchemeName(value), "Private Coding Scheme");
+        OFCHECK_EQUAL(newCodingSchemes.getCodingSchemeResponsibleOrganization(value), "OFFIS e.V.");
+        /* but the correct attribute takes precedence */
+        OFCHECK(ditem->putAndInsertString(DCM_CodingSchemeResponsibleOrganization, "DCMTK").good());
+        OFCHECK(newCodingSchemes.read(dataset, 0 /*flags*/).good());
+        OFCHECK(newCodingSchemes.gotoItem("99_PRV").good());
+        OFCHECK_EQUAL(newCodingSchemes.getCodingSchemeResponsibleOrganization(value), "DCMTK");
+        /* and, the value is written to the correct attribute */
+        DcmDataset newDataset;
+        OFCHECK(newCodingSchemes.write(newDataset).good());
+        OFCHECK(newDataset.findAndGetOFString(DCM_CodingSchemeResponsibleOrganization, value, 0 /*pos*/, OFTrue /*searchIntoSub*/).good());
+        OFCHECK_EQUAL(value, "DCMTK");
+        OFCHECK(newDataset.findAndGetOFString(DCM_ResponsibleOrganization, value, 0 /*pos*/, OFTrue /*searchIntoSub*/).bad());
+    } else
+        OFCHECK_FAIL("could not find first item of CodingSchemeIdentificationSequence in dataset");
+}
+
+
+OFTEST(dcmsr_getRootTemplateIdentification)
+{
+    /* check all document types for which a constraint checker exists */
+    for (int i = OFstatic_cast(int, DSRTypes::DT_BasicTextSR); i <= OFstatic_cast(int, DSRTypes::DT_last); i++)
+    {
+        DSRIODConstraintChecker *checker = DSRTypes::createIODConstraintChecker(OFstatic_cast(DSRTypes::E_DocumentType, i));
+        if (checker != NULL)
+        {
+            OFString templateIdentifier;
+            OFString mappingResource;
+            const OFCondition status = checker->getRootTemplateIdentification(templateIdentifier, mappingResource);
+            OFCHECK(status.good());
+            /* template identifier and mapping resource are either both empty or both non-empty */
+            if (status == SR_EC_NoRootTemplate)
+            {
+                OFCHECK(templateIdentifier.empty());
+                OFCHECK(mappingResource.empty());
+            } else {
+                OFCHECK(status == EC_Normal);
+                OFCHECK(!templateIdentifier.empty());
+                OFCHECK(!mappingResource.empty());
+            }
+            delete checker;
+        }
+    }
+    /* check two particular document types */
+    OFString templateIdentifier;
+    OFString mappingResource;
+    DSRIODConstraintChecker *checker = DSRTypes::createIODConstraintChecker(DSRTypes::DT_ComprehensiveSR);
+    if (checker != NULL)
+        OFCHECK(checker->getRootTemplateIdentification(templateIdentifier, mappingResource) == SR_EC_NoRootTemplate);
+    else
+        OFCHECK_FAIL("could not create constraint checker for Comprehensive SR");
+    delete checker;
+    checker = DSRTypes::createIODConstraintChecker(DSRTypes::DT_KeyObjectSelectionDocument);
+    if (checker != NULL)
+    {
+        OFCHECK(checker->getRootTemplateIdentification(templateIdentifier, mappingResource) == EC_Normal);
+        OFCHECK_EQUAL(templateIdentifier, "2010");
+        OFCHECK_EQUAL(mappingResource, "DCMR");
+    } else
+        OFCHECK_FAIL("could not create constraint checker for Key Object Selection Document");
+    delete checker;
 }

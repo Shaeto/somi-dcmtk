@@ -37,11 +37,16 @@
 #include "dcmtk/dcmdata/dcvrul.h"
 
 
+/* flags for the content item */
+const size_t DSRDocumentTreeNode::NF_marked          = 1 << 0;
+const size_t DSRDocumentTreeNode::NF_referenceTarget = 1 << 1;
+const size_t DSRDocumentTreeNode::NF_skipped         = 1 << 2;
+
+
 DSRDocumentTreeNode::DSRDocumentTreeNode(const E_RelationshipType relationshipType,
                                          const E_ValueType valueType)
   : DSRTreeNode(),
-    MarkFlag(OFFalse),
-    ReferenceTarget(OFFalse),
+    Flags(0),
     RelationshipType(relationshipType),
     ValueType(valueType),
     ConceptName(),
@@ -58,8 +63,7 @@ DSRDocumentTreeNode::DSRDocumentTreeNode(const E_RelationshipType relationshipTy
 
 DSRDocumentTreeNode::DSRDocumentTreeNode(const DSRDocumentTreeNode &node)
   : DSRTreeNode(node.Annotation),
-    MarkFlag(node.MarkFlag),
-    ReferenceTarget(OFFalse),
+    Flags(node.Flags & NF_marked),
     RelationshipType(node.RelationshipType),
     ValueType(node.ValueType),
     ConceptName(node.ConceptName),
@@ -81,8 +85,7 @@ DSRDocumentTreeNode::~DSRDocumentTreeNode()
 
 void DSRDocumentTreeNode::clear()
 {
-    MarkFlag = OFFalse;
-    ReferenceTarget = OFFalse;
+    Flags = 0;
     ConceptName.clear();
     ObservationDateTime.clear();
     ObservationUID.clear();
@@ -292,8 +295,10 @@ OFCondition DSRDocumentTreeNode::readXML(const DSRXMLDocument &doc,
             }
             /* get SR value type from current XML node, also supports "by-reference" detection */
             E_ValueType valueType = doc.getValueTypeFromNode(cursor);
-            /* invalid types are silently ignored */
-            if (valueType != VT_invalid)
+            /* unknown value types and included templates are reported, invalid types are silently ignored */
+            if ((valueType == VT_unknown) || (valueType == VT_includedTemplate))
+                doc.printUnexpectedNodeWarning(cursor);
+            else if (valueType != VT_invalid)
             {
                 /* get SR relationship type */
                 E_RelationshipType relationshipType = doc.getRelationshipTypeFromNode(cursor);
@@ -311,8 +316,8 @@ OFCondition DSRDocumentTreeNode::readXML(const DSRXMLDocument &doc,
                     result = node->readXML(doc, cursor, documentType, flags, depth + 1 /* increase the nesting level by 1 */);
                     /* print node error message (if any) */
                     doc.printGeneralNodeError(cursor, result);
-                } else {
-                    /* create new node failed */
+                } else if (result != SR_EC_CannotCreateUniqueNodeID) {
+                    /* create new node failed (an invalid node identifier is already reported) */
                     DCMSR_ERROR("Cannot add \"" << relationshipTypeToReadableName(relationshipType) << " "
                         << valueTypeToDefinedTerm(valueType /*target item*/) << "\" to "
                         << valueTypeToDefinedTerm(ValueType /*source item*/) << " in "
@@ -433,7 +438,7 @@ void DSRDocumentTreeNode::writeXMLItemStart(STD_NAMESPACE ostream &stream,
         stream << "<" << valueTypeToXMLTagName(ValueType);
     if ((RelationshipType != RT_isRoot) && (flags & XF_relationshipTypeAsAttribute))
         stream << " relType=\"" << relationshipTypeToDefinedTerm(RelationshipType) << "\"";
-    if (ReferenceTarget || (flags & XF_alwaysWriteItemIdentifier))
+    if (isReferenceTarget() || (flags & XF_alwaysWriteItemIdentifier))
         stream << " id=\"" << getNodeID() << "\"";
     if (closingBracket)
         stream << ">" << OFendl;
@@ -468,7 +473,7 @@ OFCondition DSRDocumentTreeNode::renderHTML(STD_NAMESPACE ostream &docStream,
     if (!isValid())
         printInvalidContentItemMessage("Rendering", this);
     /* declare hyperlink target */
-    if (ReferenceTarget)
+    if (isReferenceTarget())
     {
         const char *attrName = (flags & DSRTypes::HF_XHTML11Compatibility) ? "id" : "name";
         const char *closeElm = (flags & DSRTypes::HF_XHTML11Compatibility) ? " /" : "></a";
@@ -705,6 +710,9 @@ OFCondition DSRDocumentTreeNode::readSRDocumentContentModule(DcmItem &dataset,
     /* read Document Content Macro */
     if (result.good())
         result = readDocumentContentMacro(dataset, constraintChecker, "1" /*posString*/, flags);
+    /* read Content Sequence (i.e. the child nodes) */
+    if (result.good())
+        result = readContentSequence(dataset, constraintChecker, "1" /*posString*/, flags);
     return result;
 }
 
@@ -718,6 +726,9 @@ OFCondition DSRDocumentTreeNode::writeSRDocumentContentModule(DcmItem &dataset,
     /* write Document Content Macro */
     if (result.good())
         result = writeDocumentContentMacro(dataset);
+    /* write Content Sequence (i.e. the child nodes) */
+    if (result.good())
+        result = writeContentSequence(dataset, markedItems);
     return result;
 }
 
@@ -805,9 +816,6 @@ OFCondition DSRDocumentTreeNode::readDocumentRelationshipMacro(DcmItem &dataset,
         DCMSR_WARN("Content Template Sequence missing or empty, Template Identifier "
             << expectedTemplateIdentifier << " (" << expectedMappingResource << ") expected");
     }
-    /* read Content Sequence */
-    if (result.good())
-        result = readContentSequence(dataset, constraintChecker, posString, flags);
     return result;
 }
 
@@ -825,7 +833,7 @@ OFCondition DSRDocumentTreeNode::writeDocumentRelationshipMacro(DcmItem &dataset
         DCMSR_WARN("Writing possibly incorrect digital signature - same as read from dataset");
     }
     /* add to marked items stack */
-    if (MarkFlag && (markedItems != NULL))
+    if (isMarked() && (markedItems != NULL))
         markedItems->push(&dataset);
     /* write Observation DateTime (conditional) */
     result = putStringValueToDataset(dataset, DCM_ObservationDateTime, ObservationDateTime, OFFalse /*allowEmpty*/);
@@ -851,9 +859,6 @@ OFCondition DSRDocumentTreeNode::writeDocumentRelationshipMacro(DcmItem &dataset
             }
         }
     }
-    /* write Content Sequence */
-    if (result.good())
-        result = writeContentSequence(dataset, markedItems);
     return result;
 }
 
@@ -880,9 +885,12 @@ OFCondition DSRDocumentTreeNode::readDocumentContentMacro(DcmItem &dataset,
                 {
                     OFString templateIdentifier;
                     OFString mappingResource;
-                    if (constraintChecker->getRootTemplateIdentification(templateIdentifier, mappingResource).good())
-                        DCMSR_DEBUG("Checking root concept name for TID " << templateIdentifier << " (" << mappingResource << ")");
-                    else
+                    /* the IOD might not prescribe a root template (see SR_EC_NoRootTemplate) */
+                    if (constraintChecker->getRootTemplateIdentification(templateIdentifier, mappingResource) == EC_Normal)
+                    {
+                        DCMSR_DEBUG("Checking root concept name for TID " << templateIdentifier << " ("
+                            << (mappingResource.empty() ? OFString("unknown mapping resource") : mappingResource) << ")");
+                    } else
                         DCMSR_DEBUG("Checking root concept name for " << documentTypeToReadableName(constraintChecker->getDocumentType()));
                 }
                 /* perform the actual check */
@@ -972,17 +980,30 @@ OFCondition DSRDocumentTreeNode::createAndAppendNewNode(DSRDocumentTreeNode *&pr
         DSRDocumentTreeNode *node = createDocumentTreeNode(relationshipType, valueType);
         if (node != NULL)
         {
-            /* first child node */
-            if (previousNode == NULL)
-                Down = node;
-            else
+            /* make sure that the new node has a valid identifier */
+            if (node->hasValidNodeID())
             {
-                /* new sibling */
-                previousNode->Next = node;
-                node->Prev = previousNode;
+                /* set parent node */
+                node->Up = this;
+                /* first child node */
+                if (previousNode == NULL)
+                    Down = node;
+                else
+                {
+                    /* new sibling */
+                    previousNode->Next = node;
+                    node->Prev = previousNode;
+                }
+                /* new node is the last child node */
+                Last = node;
+                ++ChildCount;
+                /* store new node for the next time */
+                previousNode = node;
+            } else {
+                /* free allocated memory */
+                delete node;
+                result = SR_EC_CannotCreateUniqueNodeID;
             }
-            /* store new node for the next time */
-            previousNode = node;
         } else {
             if (valueType == VT_invalid)
                 result = SR_EC_UnknownValueType;
@@ -1040,7 +1061,7 @@ OFCondition DSRDocumentTreeNode::readContentSequence(DcmItem &dataset,
                 /* check relationship type */
                 if (relationshipType == RT_invalid)
                 {
-                    printUnknownValueWarningMessage("RelationshipType", tmpString.c_str());
+                    printUnknownValueWarningMessage(DCM_RelationshipType, tmpString.c_str());
                     if (flags & RF_acceptUnknownRelationshipType)
                         relationshipType = RT_unknown;
                 }
@@ -1063,8 +1084,8 @@ OFCondition DSRDocumentTreeNode::readContentSequence(DcmItem &dataset,
                     {
                         /* read by-value relationship */
                         valueType = definedTermToValueType(tmpString);
-                        /* check value type */
-                        if (valueType != VT_invalid)
+                        /* check value type (invalid and internal types are not allowed) */
+                        if (!isInternalValueType(valueType))
                         {
                             /* create new node (by-value) */
                             result = createAndAppendNewNode(node, relationshipType, valueType, (flags & RF_ignoreRelationshipConstraints) ? NULL : constraintChecker);
@@ -1076,8 +1097,11 @@ OFCondition DSRDocumentTreeNode::readContentSequence(DcmItem &dataset,
                                 /* read Document Content Macro */
                                 if (result.good())
                                     result = node->readDocumentContentMacro(*ditem, constraintChecker, location, flags);
-                            } else {
-                                /* create new node failed */
+                                /* read Content Sequence (i.e. the child nodes) */
+                                if (result.good())
+                                    result = node->readContentSequence(*ditem, constraintChecker, location, flags);
+                            } else if (result != SR_EC_CannotCreateUniqueNodeID) {
+                                /* create new node failed (an invalid node identifier is already reported) */
 
                                 /* determine document type */
                                 const E_DocumentType documentType = (constraintChecker != NULL) ? constraintChecker->getDocumentType() : DT_invalid;
@@ -1088,7 +1112,7 @@ OFCondition DSRDocumentTreeNode::readContentSequence(DcmItem &dataset,
                             }
                         } else {
                             /* unknown/unsupported value type */
-                            printUnknownValueWarningMessage("ValueType", tmpString.c_str());
+                            printUnknownValueWarningMessage(DCM_ValueType, tmpString.c_str());
                             result = SR_EC_UnknownValueType;
                         }
                     }
@@ -1101,18 +1125,105 @@ OFCondition DSRDocumentTreeNode::readContentSequence(DcmItem &dataset,
                 /* print current data set (item) that caused the error */
                 DCMSR_DEBUG(OFString(31, '-') << " DICOM DATA SET " << OFString(31, '-') << OFendl
                     << DcmObject::PrintHelper(*ditem, DCMTypes::PF_convertToOctalNumbers, 1) << OFString(78, '-'));
+                /* skip invalid content item (incl. sub-tree) if flag is set */
+                if (flags & RF_skipInvalidContentItems)
+                {
+                    DSRDocumentTreeNode *skippedNode = newNode;
+                    /* if no node could be created, add a placeholder (keeps the position of the following content items) */
+                    if ((skippedNode == NULL) && createAndAppendNewNode(node, RT_unknown, VT_unknown).good())
+                        skippedNode = node;
+                    /* the content item is removed after reading, i.e. after resolving the by-reference relationships */
+                    if (skippedNode != NULL)
+                    {
+                        printInvalidContentItemMessage("Skipping", newNode, location.c_str());
+                        /* child nodes that have already been read (if any) are deleted immediately */
+                        if (skippedNode->hasChildNodes())
+                        {
+                            DCMSR_TRACE("DSRDocumentTreeNode::readContentSequence() Deleting child nodes of content item \""
+                                << location << "\" that have already been read");
+                            skippedNode->deleteChildNodes();
+                        }
+                        skippedNode->setFlag(NF_skipped, OFTrue);
+                        result = EC_Normal;
+                    }
+                }
             }
             /* increment the counter (needed for generating the location string) */
             i++;
         }
-        /* skipping complete subtree if flag is set */
-        if (result.bad() && (flags & RF_skipInvalidContentItems))
-        {
-            printInvalidContentItemMessage("Skipping", node);
-            result = EC_Normal;
-        }
     }
     return result;
+}
+
+
+void DSRDocumentTreeNode::deleteChildNodes()
+{
+    /* iterate over all descendants of this node and delete them bottom-up */
+    DSRDocumentTreeNode *node = getDown();
+    while (node != NULL)
+    {
+        if (node->Down != NULL)
+            node = node->getDown();
+        else {
+            /* delete the node and continue with its next sibling or with its parent */
+            DSRDocumentTreeNode *parent = OFstatic_cast(DSRDocumentTreeNode *, node->getUp());
+            parent->Down = node->Next;
+            delete node;
+            if (parent->Down != NULL)
+                node = parent->getDown();
+            else if (parent != this)
+                node = parent;
+            else
+                node = NULL;
+        }
+    }
+    Last = NULL;
+    ChildCount = 0;
+}
+
+
+size_t DSRDocumentTreeNode::removeSkippedChildNodes()
+{
+    size_t count = 0;
+    /* iterate over all descendants of this node (pre-order) */
+    DSRDocumentTreeNode *node = getDown();
+    while (node != NULL)
+    {
+        DSRDocumentTreeNode *nextNode = NULL;
+        /* node from where to continue with the next sibling of an ancestor (if needed) */
+        DSRDocumentTreeNode *lastNode = node;
+        if (node->isFlagSet(NF_skipped))
+        {
+            DSRDocumentTreeNode *parent = OFstatic_cast(DSRDocumentTreeNode *, node->getUp());
+            DSRDocumentTreeNode *prevNode = node->getPrev();
+            nextNode = node->getNext();
+            /* remove the node from the list of child nodes of its parent */
+            if (prevNode != NULL)
+                prevNode->Next = nextNode;
+            else
+                parent->Down = nextNode;
+            if (nextNode != NULL)
+                nextNode->Prev = prevNode;
+            else
+                parent->Last = prevNode;
+            --(parent->ChildCount);
+            /* delete the node (it has no child nodes, see readContentSequence()) */
+            delete node;
+            lastNode = parent;
+            ++count;
+        } else
+            nextNode = node->getDown();
+        /* continue with the next sibling of the node or of one of its ancestors */
+        if (nextNode == NULL)
+        {
+            while ((lastNode != this) && (lastNode->Next == NULL))
+                lastNode = OFstatic_cast(DSRDocumentTreeNode *, lastNode->getUp());
+            if (lastNode != this)
+                nextNode = lastNode->getNext();
+        }
+        node = nextNode;
+    }
+    return count;
 }
 
 
@@ -1151,6 +1262,9 @@ OFCondition DSRDocumentTreeNode::writeContentSequence(DcmItem &dataset,
                         /* write Document Content Macro */
                         if (result.good())
                             node->writeDocumentContentMacro(*ditem);
+                        /* write Content Sequence (i.e. the child nodes) */
+                        if (result.good())
+                            result = node->writeContentSequence(*ditem, markedItems);
                     }
                     /* check for any errors */
                     if (result.bad())

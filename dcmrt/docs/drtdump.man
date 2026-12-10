@@ -135,7 +135,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section drtdump_command_line COMMAND LINE
 
@@ -177,11 +178,11 @@ It is an error if no data dictionary can be loaded.
 
 \section drtdump_see_also SEE ALSO
 
-<b>dcmconv</b>(1), <b>dcmdump</b>(1)
+\ref dcmconv "dcmconv"(1), \ref dcmdump "dcmdump"(1)
 
 \section drtdump_copyright COPYRIGHT
 
-Copyright (C) 2010-2025 by OFFIS e.V. and ICSMED AG, Escherweg 2, 26121
+Copyright (C) 2010-2026 by OFFIS e.V. and ICSMED AG, Escherweg 2, 26121
 Oldenburg, Germany.
 
 */

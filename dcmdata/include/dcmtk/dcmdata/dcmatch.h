@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2017-2018, OFFIS e.V.
+ *  Copyright (C) 2017-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -74,7 +74,7 @@ public:
          */
         OFBool hasOpenEnd() const;
 
-        /** The first value in the range, i.e. the beginning of the range.
+        /** The first value in the range, i.e.\ the beginning of the range.
          *  @note this will contain the whole value if the argument is not a range of values,
          *    use isRange() to retrieve that information.
          */
@@ -85,7 +85,7 @@ public:
          */
         size_t firstSize;
 
-        /** The second value in the range, e.g. the end of the range.
+        /** The second value in the range, e.g.\ the end of the range.
          *  @note this will also contain the whole value if the argument is not a range of values,
          *    use isRange() to retrieve that information.
          */
@@ -197,6 +197,10 @@ public:
      *  time lies within the range given by the query or is equal to the queried date time as appropriate.
      *  If the conversion to OFDateTime is unsuccessful for any of the date times, the result will be
      *  OFFalse.
+     *  @note Date time values with a negative offset from UTC are not supported in the query,
+     *    since the "-" character indicates a range (see notes in DICOM PS3.4 Section C.2.2.2.1).
+     *    Such values should be converted to UTC (with an offset of "+0000") by the querying
+     *    application.
      */
     static OFBool rangeMatchingDateTime( const void* queryData, const size_t querySize,
                                          const void* candidateData, const size_t candidateSize );
@@ -254,10 +258,7 @@ public:
     /** Test whether this object may be used for matching, i.e.\ whether it is not empty.
      *  @return OFTrue if this object may be used for matching, OFFalse otherwise.
      */
-#ifdef HAVE_CXX11
-    explicit
-#endif
-    operator OFBool() const;
+    explicit operator OFBool() const;
 
     /** Test whether this object cannot be used for matching, i.e.\ whether it is empty.
      *  @return OFTrue if this object cannot be used for matching, OFFalse otherwise.
@@ -276,7 +277,7 @@ public:
      *    if not or if an error occurred.
      *  @details
      *  @pre (*this) must have been constructed for a specific VR that matches the one
-     *    of the query and candidate data, i.e.\ !(*this) must evaluate to OFFalse.
+     *    of the query and candidate data, i.e. !(*this) must evaluate to OFFalse.
      *  @details
      *  <h3>Usage Example</h3>
      *  @code{.cpp}

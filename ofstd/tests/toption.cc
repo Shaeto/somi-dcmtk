@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2014-2024, OFFIS e.V.
+ *  Copyright (C) 2014-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -63,6 +63,32 @@ OFTEST(ofstd_optional)
     OFCHECK( o1 >= 1 );
     OFCHECK( 1 <= o1 );
 
+    // compare const objects (with another object, a value and nullopt)
+    const OFoptional<int> c0, c1( 1 ), c2( 2 ), c3( 3 );
+    OFCHECK( c3 == o2 && o2 == c3 && c2 != c3 && c0 != c1 );
+    OFCHECK( c0 < c1 && c1 < c2 && c2 > c1 && c1 > c0 );
+    OFCHECK( c0 <= c0 && c1 <= c2 && c2 >= c2 && c2 >= c0 );
+    OFCHECK( c1 == 1 && c1 != 2 && c0 != 1 && c1 < 2 && c0 < 1 && c2 > 1 );
+    OFCHECK( c1 <= 1 && c0 <= 1 && c2 >= 2 && !( c0 >= 1 ) );
+    OFCHECK( c0 == OFnullopt && c1 != OFnullopt && !( c1 < OFnullopt ) && c1 > OFnullopt );
+    OFCHECK( c0 <= OFnullopt && !( c1 <= OFnullopt ) && c0 >= OFnullopt && c1 >= OFnullopt );
+
+    // access the content, also with a default value if disengaged
+    OFCHECK( o2.value() == 3 );
+    OFCHECK( o2.value_or( 42 ) == 3 );
+    OFCHECK( o0.value_or( 42 ) == 42 );
+    const OFoptional<OFString> o5;
+    OFCHECK( o5.value_or( "default" ) == "default" );
+
+    // assign nullopt (to an engaged and a disengaged object)
+    OFoptional<OFString> o6( "a value that is long enough to be allocated on the heap" );
+    OFCHECK( !( o6 = OFnullopt ) );
+    OFCHECK( !o6 );
+    o6 = OFnullopt;
+    OFCHECK( !o6 );
+    o6 = "another value";
+    OFCHECK( o6 && *o6 == "another value" );
+
 #if defined(HAVE_DEFAULT_CONSTRUCTOR_DETECTION_VIA_SFINAE) || defined(_MSC_VER)
     OFStringStream s( "42" );
     o1 = OFnullopt;
@@ -85,11 +111,7 @@ OFTEST(ofstd_optional)
     OFCHECK( o1 && *o1 == 23 );
 #endif
 
-#ifdef HAVE_CXX11
     OFoptional<test> o3( 2, OFFalse );
-#else // C++11
-    OFoptional<test> o3( test( 2, OFFalse ) );
-#endif // NOT C++11
     OFCHECK( o3 && o3->doit() );
 
 #if defined(HAVE_DEFAULT_CONSTRUCTOR_DETECTION_VIA_SFINAE) || defined(_MSC_VER)
@@ -106,12 +128,7 @@ OFTEST(ofstd_optional)
     OFCHECK( !o3 );
 #endif
 
-#ifdef HAVE_CXX11
     o3.emplace( 0, OFFalse );
-#else // C++11
-    o3 = test( 0, OFFalse );
-#endif // NOT C++11
-
     OFCHECK( o3 && o3->doit() );
 
     int i = 8;
@@ -122,4 +139,6 @@ OFTEST(ofstd_optional)
     OFCHECK( o4 );
     *o4 = 19;
     OFCHECK( i == 19 );
+    o4.value() = 23;
+    OFCHECK( i == 23 );
 }

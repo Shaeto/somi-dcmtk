@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2018-2024, OFFIS e.V.
+ *  Copyright (C) 2018-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -290,8 +290,8 @@ enum DcmTLSCRLVerification
 };
 
 
-/** This helper class manages the list of TLS ciphersuites supported by DCMTK,
- *  translates DcmTLSSecurityProfile enums into the corresponding sets of
+/** Helper class managing the list of TLS ciphersuites supported by DCMTK.
+ *  It translates DcmTLSSecurityProfile enums into the corresponding sets of
  *  ciphersuites, and permits translation between the official TLS ciphersuite
  *  names (as used in DCMTK) and the corresponding internal OpenSSL name.
  *  @remark This class is only available if DCMTK is compiled with
@@ -541,14 +541,14 @@ public:
    */
   static size_t getTLS13CipherSuiteKeySize(size_t idx);
 
-  /** returns the effective symmetric key size (i.e. security level) of the TLS 1.0-1.2 ciphersuite with the given index.
+  /** returns the effective symmetric key size (i.e.\ security level) of the TLS 1.0-1.2 ciphersuite with the given index.
    *  BCP 195 (2015) recommends that no ciphersuites with an effective key size of less than 112 bits should be used anymore with TLS.
    *  @param idx index, must be < getNumberOfCipherSuites()
    *  @return effective symmetric key size, in bits
    */
   static size_t getCipherSuiteEffectiveKeySize(size_t idx);
 
-  /** returns the effective symmetric key size (i.e. security level) of the TLS 1.3 ciphersuite with the given index.
+  /** returns the effective symmetric key size (i.e.\ security level) of the TLS 1.3 ciphersuite with the given index.
    *  BCP 195 (2015) recommends that no ciphersuites with an effective key size of less than 112 bits should be used anymore with TLS.
    *  @param idx index, must be < getNumberOfCipherSuites()
    *  @return effective symmetric key size, in bits

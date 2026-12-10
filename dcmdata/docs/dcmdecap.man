@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page dcmdecap Extract encapsulated file from DICOM encapsulated storage object
+\page dcmdecap Extract encapsulated document from DICOM file
 \else
-\page dcmdecap dcmdecap: Extract encapsulated file from DICOM encapsulated storage object
+\page dcmdecap dcmdecap: Extract encapsulated document from DICOM file
 \endif
 
 \section dcmdecap_synopsis SYNOPSIS
@@ -161,7 +161,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmdecap_exit_codes EXIT CODES
 
@@ -231,10 +232,10 @@ It is an error if no data dictionary can be loaded.
 
 \section dcmdecap_see_also SEE ALSO
 
-<b>dcmencap</b>(1)
+\ref dcmencap "dcmencap"(1)
 
 \section dcmdecap_copyright COPYRIGHT
 
-Copyright (C) 2007-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 2007-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

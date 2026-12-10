@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2017-2025, OFFIS e.V.
+ *  Copyright (C) 2017-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -63,13 +63,15 @@ struct sockaddr;
 struct sockaddr_in;
 struct sockaddr_in6;
 
-/** A simple wrapper class for a struct sockaddr_storage object
- *  that can be used to store an TCP/IPv4 (struct sockaddr_in) or TCP/IPv6
+/** A simple wrapper class for a struct sockaddr_storage object.
+ *  It can be used to store an TCP/IPv4 (struct sockaddr_in) or TCP/IPv6
  *  (struct sockaddr_in6) address.
  */
 class DCMTK_OFSTD_EXPORT OFSockAddr
 {
 public:
+  /** union of the socket address structures for all supported protocol types
+   */
   union socket_address
   {
 

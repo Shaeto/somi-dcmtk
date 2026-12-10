@@ -17,8 +17,9 @@ xml2dcm [options] xmlfile-in dcmfile-out
 The \b xml2dcm utility converts the contents of an XML (Extensible Markup
 Language) document to DICOM file or data set.  The XML document is expected to
 validate against the DTD (Document Type Definition) which is described in file
-<em>dcm2xml.dtd</em>.  An appropriate XML file can be created using the
-\b dcm2xml tool (option \e +Wb recommended to include binary data).
+\fileref{file_dcm2xml_dtd,dcm2xml.dtd}.  An appropriate XML file can be
+created using the \b dcm2xml tool (option \e +Wb recommended to include binary
+data).
 
 \section xml2dcm_parameters PARAMETERS
 
@@ -250,9 +251,9 @@ See \b dcm2xml documentation for more details on the XML structure.
 \subsection xml2dcm_binary_data Binary Data
 
 Binary data (*) can be encoded either as a sequence of hex numbers separated by
-a backslash "\" or in Base64 format (binary="base64").  In addition, binary data
-can also be read from file (binary="file").  In this case, the filename has to
-be specified as the element value, e.g.
+a backslash (\\) or in Base64 format (binary="base64").  In addition, binary
+data can also be read from file (binary="file").  In this case, the filename has
+to be specified as the element value, e.g.
 
 \verbatim
 <element tag="7fe0,0010" vr="OW" ... binary="file">subdir/pixeldata.raw</element>
@@ -302,7 +303,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section xml2dcm_command_line COMMAND LINE
 
@@ -344,11 +346,12 @@ It is an error if no data dictionary can be loaded.
 
 \section xml2dcm_files FILES
 
-<em>\<datadir\>/dcm2xml.dtd</em> - Document Type Definition (DTD) file
+<em>\<datadir\>/</em>\fileref{file_dcm2xml_dtd,dcm2xml.dtd} - Document Type
+Definition (DTD) file
 
 \section xml2dcm_see_also SEE ALSO
 
-<b>dcm2xml</b>(1)
+\ref dcm2xml "dcm2xml"(1)
 
 \section xml2dcm_copyright COPYRIGHT
 

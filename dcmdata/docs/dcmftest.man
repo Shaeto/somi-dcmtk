@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page dcmftest Test if file uses DICOM part 10 format
+\page dcmftest Test if file uses DICOM File Format
 \else
-\page dcmftest dcmftest: Test if file uses DICOM part 10 format
+\page dcmftest dcmftest: Test if file uses DICOM File Format
 \endif
 
 \section dcmftest_synopsis SYNOPSIS
@@ -35,10 +35,10 @@ is intended for use in shell script programming.
 
 \section dcmftest_see_also SEE ALSO
 
-<b>dcmgpdir</b>(1), <b>dcmmkdir</b>(1)
+\ref dcmgpdir "dcmgpdir"(1), \ref dcmmkdir "dcmmkdir"(1)
 
 \section dcmftest_copyright COPYRIGHT
 
-Copyright (C) 1997-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 1997-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

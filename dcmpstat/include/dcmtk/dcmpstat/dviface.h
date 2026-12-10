@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2025, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -1148,7 +1148,7 @@ class DCMTK_DCMPSTAT_EXPORT DVInterface: public DVConfiguration
     const char *getPStateLabel(Uint32 idx);
 
     /** checks whether display correction is possible (in principle),
-     *  i.e. a valid monitor characteristics description exists
+     *  i.e.\ a valid monitor characteristics description exists
      *  and current system is a low-cost system (without built-in
      *  calibration).
      *  @param transform display transform to be checked (default: GSDF)
@@ -1763,7 +1763,7 @@ private:
 
     /** modifies the review flag for one instance in the database (see method with three UID
      *  parameters)
-     *  @param idx index
+     *  @param pos index
      *  @return EC_Normal upon success, an error code otherwise
      */
     OFCondition instanceReviewed(int pos);

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1997-2022, OFFIS e.V.
+ *  Copyright (C) 1997-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -27,6 +27,13 @@
 #include "dcmtk/ofstd/ofstring.h"
 #include "dcmtk/ofstd/ofstack.h"
 #include "dcmtk/ofstd/ofstream.h"
+#include "dcmtk/ofstd/oftypes.h"
+
+// include this file in doxygen documentation
+
+/** @file ofconfig.h
+ *  @brief definitions for class OFConfigFile
+ */
 
 /*
  *  Short description of configuration file structure:
@@ -59,11 +66,12 @@
 class OFConfigFile;
 class OFConfigFileNode;
 
+/// pointer to a OFConfigFileNode object
 typedef OFConfigFileNode *OFPConfigFileNode;
 
 
-/** this class maintains one configuration file entry (key-value pair)
- *  and the links that comprise the configuration file tree structure.
+/** class maintaining one configuration file entry (key-value pair) with links
+ *  to the tree structure.
  *  Internal use only.
  */
 class DCMTK_OFSTD_EXPORT OFConfigFileNode
@@ -178,8 +186,8 @@ private:
 /// pointer to a OFConfigFileNode object
 typedef OFConfigFileNode *OFConfigFileNodePtr;
 
-/** structure used by class OFConfigFile to store a cursor pointing
- *  to the currently selected section and entry in the config data
+/** cursor of class OFConfigFile pointing to the currently selected section
+ *  and entry in the config data
  */
 class DCMTK_OFSTD_EXPORT OFConfigFileCursor
 {
@@ -306,7 +314,7 @@ public:
 private:
 
  /** helper method that is called by insert() in ordered mode
-  *  to insert a new node at a given tree level (i.e. within a list
+  *  to insert a new node at a given tree level (i.e.\ within a list
   *  of nodes that share the same parent node) in alphabetical order,
   *  replacing any older node with identical keyword.
   *  @param parent  parent node of new new to be inserted
@@ -444,7 +452,7 @@ public:
    *  for more level then present in the tree are specified.
    *  @param key1 level 1 section key, i.e. [KEY]
    *  @param key2 level 2 section key, i.e. [[KEY]]. If omitted, section 2 remains unchanged.
-   *  @param key2 level 3 section key, i.e. [[[KEY]]]. If omitted, section 3 remains unchanged.
+   *  @param key3 level 3 section key, i.e. [[[KEY]]]. If omitted, section 3 remains unchanged.
    */
   void select_section(
     const char *key1,

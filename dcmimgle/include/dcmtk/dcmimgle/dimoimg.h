@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1996-2022, OFFIS e.V.
+ *  Copyright (C) 1996-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -219,9 +219,11 @@ class DCMTK_DCMIMGLE_EXPORT DiMonoImage
     /** set automatically calculated histogram window.
      *  possibly active VOI LUT is implicitly disabled.
      *
-     ** @param  thresh  threshold value specifying percentage of histogram border which shall be ignored
+     ** @param  thresh  threshold value specifying percentage of histogram border which shall
+     *                  be ignored
      *
-     ** @return true if successful, false otherwise
+     ** @return true if successful, false otherwise (e.g. if the value range of the pixel data
+     *          is too large for computing a histogram)
      */
     int setHistogramWindow(const double thresh);
 
@@ -705,7 +707,7 @@ class DCMTK_DCMIMGLE_EXPORT DiMonoImage
                                   const unsigned long frame,
                                   const int bits);
 
-    /** create packed bitmap (e.g. 12/16 bit -> 12/12 bit for DICOM printers).
+    /** create packed bitmap (e.g.\ 12/16 bit -> 12/12 bit for DICOM printers).
      *  Memory is not handled internally - must be deleted from calling program.
      *
      ** @param  buffer  pointer to input memory buffer
@@ -825,8 +827,6 @@ class DCMTK_DCMIMGLE_EXPORT DiMonoImage
      *  @param  red    coefficient by which the red component is weighted
      *  @param  green  coefficient by which the green component is weighted
      *  @param  blue   coefficient by which the blue component is weighted
-     *
-     ** @return pointer to new DiImage object (NULL if an error occurred)
      */
     DiMonoImage(const DiColorImage *image,
                 const double red,

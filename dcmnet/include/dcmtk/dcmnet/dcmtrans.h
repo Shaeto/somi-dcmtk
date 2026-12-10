@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2022, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -59,8 +59,8 @@ extern DCMTK_DCMNET_EXPORT OFGlobal<Sint32> dcmSocketSendTimeout;   /* default: 
  */
 extern DCMTK_DCMNET_EXPORT OFGlobal<Sint32> dcmSocketReceiveTimeout;   /* default: 60 */
 
-/** this class represents a TCP/IP based transport connection
- *  which can be a transparent TCP/IP socket communication or a
+/** base class for TCP/IP based transport connections.
+ *  This can be a transparent TCP/IP socket communication or a
  *  secure transport protocol such as TLS.
  */
 class DCMTK_DCMNET_EXPORT DcmTransportConnection
@@ -266,7 +266,7 @@ private:
 };
 
 
-/** this class represents a TCP/IP based transport connection.
+/** class representing a TCP/IP based transport connection.
  */
 class DCMTK_DCMNET_EXPORT DcmTCPConnection: public DcmTransportConnection
 {

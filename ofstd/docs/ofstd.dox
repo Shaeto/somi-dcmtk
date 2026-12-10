@@ -9,11 +9,12 @@ The main classes are (in alphabetical order):
 \li \b OFCommandLine
 \li \b OFCondition
 \li \b OFFile
-\li \b OFList
-\li \b OFStack
+\li \b OFFilename
+\li \b OFList (alias for \c std::list)
+\li \b OFStack (alias for \c std::stack)
 \li \b OFStandard
-\li \b OFString
-\li \b OFVector
+\li \b OFString (alias for \c std::string)
+\li \b OFVector (alias for \c std::vector)
 
 Here are some further utilities that may be of interest:
 \li \b OFCharacterEncoding
@@ -21,21 +22,25 @@ Here are some further utilities that may be of interest:
 \li \b OFConsoleApplication
 \li \b OFDate
 \li \b OFDateTime
-\li \b OFMap
-\li \b OFshared_ptr
+\li \b OFMap (alias for \c std::map)
+\li \b OFMutex
+\li \b OFshared_ptr (alias for \c std::shared_ptr)
+\li \b OFTempFile
 \li \b OFThread
 \li \b OFTime
-\li \b OFunique_ptr
+\li \b OFunique_ptr (alias for \c std::unique_ptr)
 \li \b OFUUID
 
-\section Testing
+In addition, this module contains a simple XML parser (see \subpage xmlparser).
+
+\section ofstd_testing Testing
 
 This module also contains a simple test framework.
 
-New tests can be written with the OF_TEST macro and checks can be implemented
-with the OF_CHECK, OF_CHECK_EQUAL and OF_FAIL macros. Each test then has to be
-registered with OF_TEST_REGISTER() in a source file calling
-OF_TEST_MAIN("name_of_module")
+New tests can be written with the \c OF_TEST macro and checks can be implemented
+with the \c OF_CHECK, \c OF_CHECK_EQUAL and \c OF_FAIL macros. Each test then
+has to be registered with <tt>OF_TEST_REGISTER()</tt> in a source file calling
+<tt>OF_TEST_MAIN("name_of_module")</tt>.
 
 Here is an example which uses all these macros:
 

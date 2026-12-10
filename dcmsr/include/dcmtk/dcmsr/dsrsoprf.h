@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2002-2016, OFFIS e.V.
+ *  Copyright (C) 2002-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -259,6 +259,12 @@ class DCMTK_DCMSR_EXPORT DSRSOPInstanceReferenceList
      */
     const OFString &getRetrieveLocationUID(OFString &stringValue) const;
 
+    /** get the retrieve URL of the currently selected entry (optional)
+     ** @param  stringValue  reference to string variable in which the result is stored
+     ** @return reference to the resulting string (might be empty)
+     */
+    const OFString &getRetrieveURL(OFString &stringValue) const;
+
     /** get the storage media file set ID of the currently selected entry (optional)
      ** @param  stringValue  reference to string variable in which the result is stored
      ** @return reference to the resulting string (might be empty)
@@ -292,6 +298,14 @@ class DCMTK_DCMSR_EXPORT DSRSOPInstanceReferenceList
      */
     OFCondition setRetrieveLocationUID(const OFString &value,
                                        const OFBool check = OFTrue);
+
+    /** set the retrieve URL of the currently selected entry
+     ** @param  value  string value to be set (single value only) or "" for no value
+     *  @param  check  check 'value' for conformance with VR (UR) if enabled
+     ** @return status, EC_Normal if successful, an error code otherwise
+     */
+    OFCondition setRetrieveURL(const OFString &value,
+                               const OFBool check = OFTrue);
 
     /** set the storage media file set ID of the currently selected entry
      ** @param  value  string value to be set (single value only) or "" for no value
@@ -439,6 +453,8 @@ class DCMTK_DCMSR_EXPORT DSRSOPInstanceReferenceList
         OFString RetrieveAETitle;
         /// Retrieve Location UID (VR=UI, VM=1, type 3)
         OFString RetrieveLocationUID;
+        /// Retrieve URL (VR=UR, VM=1, type 3)
+        OFString RetrieveURL;
         /// Storage Media File Set ID (VR=SH, VM=1, type 3)
         OFString StorageMediaFileSetID;
         /// Storage Media File Set UID (VR=UI, VM=1, type 3)
@@ -449,10 +465,6 @@ class DCMTK_DCMSR_EXPORT DSRSOPInstanceReferenceList
         /// currently selected instance (cursor)
         OFListIterator(InstanceStruct *) Iterator;
     };
-
-    /** To make VC6 happy.
-     */
-    friend struct SeriesStruct;
 
     /** Internal structure defining the study list items
      */
@@ -560,10 +572,6 @@ class DCMTK_DCMSR_EXPORT DSRSOPInstanceReferenceList
         /// currently selected series (cursor)
         OFListIterator(SeriesStruct *) Iterator;
     };
-
-    /** To make VC6 happy.
-     */
-    friend struct StudyStruct;
 
     /** set cursor to the specified study entry (if existent)
      ** @param  studyUID  study instance UID of the entry to be searched for

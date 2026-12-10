@@ -33,7 +33,7 @@ class OFCondition;
  *  Base class to implement custom formatting.
  *  Purpose:
  *    - individual output formatting
- *    - normalization of DecimalString and IntegerString e.g.\ normalization of leading zeros
+ *    - normalization of DecimalString and IntegerString e.g. normalization of leading zeros
  *    - escaping of special JSON control characters
  *    - outputting the correct indention and symbols for "Value", "BulkDataURI", etc.
  *
@@ -265,7 +265,7 @@ public:
     virtual void getBulkDataDirectory(OFString& directory) const;
 
     /** return the current bulk data URI prefix
-     *  @return prefix current bulk data URI prefix returned in this parameter
+     *  @param prefix current bulk data URI prefix returned in this parameter
      */
     virtual void getBulkDataURIPrefix(OFString& prefix) const;
 
@@ -454,7 +454,7 @@ private:
 };
 
 
-/** Subclass for handling JSON formatted output.
+/** Subclass for handling pretty-printed JSON output.
  *  Standard class for formatted output.
  */
 class DCMTK_DCMDATA_EXPORT DcmJsonFormatPretty : public DcmJsonFormat
@@ -494,7 +494,7 @@ public:
     OFString space();
 };
 
-/** Subclass for handling JSON formatted output.
+/** Subclass for handling compact JSON output.
  *  Standard class for non-formatted output.
  */
 class DCMTK_DCMDATA_EXPORT DcmJsonFormatCompact : public DcmJsonFormat

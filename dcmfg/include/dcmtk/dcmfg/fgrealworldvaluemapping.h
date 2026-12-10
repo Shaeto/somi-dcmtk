@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2015-2019, Open Connections GmbH
+ *  Copyright (C) 2015-2026, Open Connections GmbH
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -30,8 +30,8 @@
 #include "dcmtk/dcmiod/iodmacro.h"
 #include "dcmtk/dcmiod/modbase.h"
 
-/** Class representing the Real World Value Mapping Functional Group that
- *  specifies the mapping of stored values to associated Real World values
+/** Class representing the Real World Value Mapping Functional Group.
+ *  It specifies the mapping of stored values to associated Real World values.
  */
 class DCMTK_DCMFG_EXPORT FGRealWorldValueMapping : public FGBase
 {
@@ -99,7 +99,7 @@ public:
      *  FGUnknown) to be comparable. This function is used in order
      *  to decide whether a functional group already exists, or is new. This
      *  is used in particular to find out whether a given functional group
-     *  can be shared (i.e.\ the same information already exists as shared
+     *  can be shared (i.e. the same information already exists as shared
      *  functional group) or is different from the same shared group. In that
      *  case the shared functional group must be distributed into per-frame
      *  functional groups, instead. The exact implementation for implementing
@@ -124,17 +124,17 @@ private:
     OFVector<RWVMItem*> m_Items;
 };
 
-/** Class representing the Real World Value Mapping Item Macro:
+/** Class representing the Real World Value Mapping Item Macro.
  * Attribute name: (VR, VM, Requirement Type)
- * Real World Value First Value Mapped: (US or SS, 1, 1)
- * Real World Value Last Value Mapped: (US or SS, 1, 1)
- * Real World Value Intercept: (FD, 1, 1C)
- * Real World Value Slope: (FD, 1, 1C)
- * Real World Value LUT Data (FD, 1-n, 1C)
- * LUT Explanation (LO, 1, 1)
- * LUT Label (SH, 1, 1)
- * Measurement Units Code Sequence (SQ, 1, 1)
- * Quantity Definition Sequence (SQ, 1, 3)
+ * - Real World Value First Value Mapped: (US or SS, 1, 1)
+ * - Real World Value Last Value Mapped: (US or SS, 1, 1)
+ * - Real World Value Intercept: (FD, 1, 1C)
+ * - Real World Value Slope: (FD, 1, 1C)
+ * - Real World Value LUT Data (FD, 1-n, 1C)
+ * - LUT Explanation (LO, 1, 1)
+ * - LUT Label (SH, 1, 1)
+ * - Measurement Units Code Sequence (SQ, 1, 1)
+ * - Quantity Definition Sequence (SQ, 1, 3)
  */
 class DCMTK_DCMFG_EXPORT FGRealWorldValueMapping::RWVMItem : public IODComponent
 {
@@ -159,7 +159,7 @@ public:
     RWVMItem(const RWVMItem& rhs);
 
     /** Clone this class (perform deep copy)
-     *  @return Clone of this class or NULL (e.g.\ if memory exhausted)
+     *  @return Clone of this class or NULL (e.g. if memory exhausted)
      */
     RWVMItem* clone();
 
@@ -183,7 +183,7 @@ public:
      *  FGUnknown) to be comparable. This function is used in order
      *  to decide whether a functional group already exists, or is new. This
      *  is used in particular to find out whether a given functional group
-     *  can be shared (i.e.\ the same information already exists as shared
+     *  can be shared (i.e. the same information already exists as shared
      *  functional group) or is different from the same shared group. In that
      *  case the shared functional group must be distributed into per-frame
      *  functional groups, instead. The exact implementation for implementing

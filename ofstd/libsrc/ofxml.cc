@@ -11,7 +11,30 @@
  *    D-26121 Oldenburg, Germany
  *
  *  For the original copyright, see the following paragraphs.
- *  All modifications in the code are marked with a "DCMTK:" comment.
+ *
+ *  Modifications of the original source code (XMLParser, version 2.44):
+ *  - included "osconfig.h" and the C++ standard header files (e.g. <cstdio>
+ *    instead of <stdio.h>), and used the header file "ofxml.h" (instead of
+ *    "xmlParser.h")
+ *  - disabled the function openFileHelper()
+ *  - changed the return type of xmltol() to "long" and added the function
+ *    xmltoll() for "long long" (if supported)
+ *  - added member initialization to the constructors of XMLNode
+ *  - replaced C-style casts by DCMTK's cast macros (e.g. OFstatic_cast)
+ *  - fixed various compiler warnings and portability issues (e.g. unused
+ *    parameters, explicit comparisons in loop conditions, renamed parameter
+ *    "isDeclaration", re-entrant use of wcsrtombs(), workarounds for MinGW,
+ *    Solaris and Borland compilers)
+ *  - XMLParserBase64Tool::encode() accepts a const input buffer, decode()
+ *    returns a static empty buffer instead of a string literal
+ *  - XMLNode::parseFile() handles ftell() returning an error (-1)
+ *  - limited the recursion depth in XMLNode::ParseXMLElement() and
+ *    XMLNode::emptyTheNode() (new error code eXMLErrorRecursionDepthExceeded)
+ *  - replaced the helper function xstrcpy() by xmemcpy(), which does not
+ *    use strcpy() but memcpy() with the length known by the caller
+ *  - fixed some typos in comments
+ *  Most of these modifications are marked with a "DCMTK:" comment in the
+ *  code, but not all of them (e.g. not the cast macros).
  *
  *  Module:  ofstd
  *
@@ -301,7 +324,6 @@ char myIsTextWideChar(const void * /*b*/, int /*len*/) { return FALSE; }
         static inline int xstrncmp(XMLCSTR c1, XMLCSTR c2, int l) { return wcsncmp(c1,c2,l);}
         static inline int xstricmp(XMLCSTR c1, XMLCSTR c2) { return _wcsicmp(c1,c2); }
         static inline XMLSTR xstrstr(XMLCSTR c1, XMLCSTR c2) { return (XMLSTR)wcsstr(c1,c2); }
-        static inline XMLSTR xstrcpy(XMLSTR c1, XMLCSTR c2) { return (XMLSTR)wcscpy(c1,c2); }
     #else
         char *myWideCharToMultiByte(const wchar_t *s)
         {
@@ -341,7 +363,6 @@ char myIsTextWideChar(const void * /*b*/, int /*len*/) { return FALSE; }
         #endif
         static inline int xstrncmp(XMLCSTR c1, XMLCSTR c2, int l) { return strncmp(c1,c2,l);}
         static inline XMLSTR xstrstr(XMLCSTR c1, XMLCSTR c2) { return OFconst_cast(XMLSTR, strstr(c1,c2)); }
-        static inline XMLSTR xstrcpy(XMLSTR c1, XMLCSTR c2) { return OFconst_cast(XMLSTR, strcpy(c1,c2)); }
     #endif
 #else
 // for gcc and CC
@@ -410,7 +431,6 @@ char myIsTextWideChar(const void * /*b*/, int /*len*/) { return FALSE; }
             #endif
         #endif
         static inline XMLSTR xstrstr(XMLCSTR c1, XMLCSTR c2) { return (XMLSTR)wcsstr(c1,c2); }
-        static inline XMLSTR xstrcpy(XMLSTR c1, XMLCSTR c2) { return (XMLSTR)wcscpy(c1,c2); }
         static inline FILE *xfopen(XMLCSTR filename,XMLCSTR mode)
         {
             char *filenameAscii=myWideCharToMultiByte(filename);
@@ -427,9 +447,12 @@ char myIsTextWideChar(const void * /*b*/, int /*len*/) { return FALSE; }
         static inline int xstrncmp(XMLCSTR c1, XMLCSTR c2, int l) { return strncmp(c1,c2,l);}
         static inline int xstricmp(XMLCSTR c1, XMLCSTR c2) { return strcasecmp(c1,c2); }
         static inline XMLSTR xstrstr(XMLCSTR c1, XMLCSTR c2) { return OFconst_cast(XMLSTR, strstr(c1,c2)); }
-        static inline XMLSTR xstrcpy(XMLSTR c1, XMLCSTR c2) { return OFconst_cast(XMLSTR, strcpy(c1,c2)); }
     #endif
 #endif
+
+// DCMTK: copy a given number of characters (without terminating null character) using memcpy(),
+// since the length is always known by the caller; this replaces xstrcpy(), which used strcpy()
+static inline XMLSTR xmemcpy(XMLSTR c1, XMLCSTR c2, int l) { return OFstatic_cast(XMLSTR, memcpy(c1, c2, l * sizeof(XMLCHAR))); }
 
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -802,7 +825,7 @@ XMLSTR ToXMLStringTool::toXMLUnSafe(XMLSTR dest,XMLCSTR source)
         entity=XMLEntities;
         do
         {
-            if (ch==entity->c) {xstrcpy(dest,entity->s); dest+=entity->l; source++; goto out_of_loop1; }
+            if (ch==entity->c) {xmemcpy(dest,entity->s,entity->l); dest+=entity->l; source++; goto out_of_loop1; }
             entity++;
         } while(entity->s);
 #ifdef _XMLWIDECHAR
@@ -2065,7 +2088,7 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
             nResult = cb;
             lpszMarker[nResult++]=_CXML('<');
             if (pEntry->isDeclaration) lpszMarker[nResult++]=_CXML('?');
-            xstrcpy(&lpszMarker[nResult], pEntry->lpszName);
+            xmemcpy(&lpszMarker[nResult], pEntry->lpszName, cbElement);
             nResult+=cbElement;
             lpszMarker[nResult++]=_CXML(' ');
 
@@ -2083,7 +2106,7 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
             cb = OFstatic_cast(int, LENSTR(pAttr->lpszName));
             if (cb)
             {
-                if (lpszMarker) xstrcpy(&lpszMarker[nResult], pAttr->lpszName);
+                if (lpszMarker) xmemcpy(&lpszMarker[nResult], pAttr->lpszName, cb);
                 nResult += cb;
                 // "Attrib=Value "
                 if (pAttr->lpszValue)
@@ -2183,13 +2206,13 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
                         if (lpszMarker)
                         {
                             charmemset(&lpszMarker[nResult], INDENTCHAR, nFormat+1);
-                            xstrcpy(&lpszMarker[nResult+nFormat+1], pChild->lpszOpenTag);
+                            xmemcpy(&lpszMarker[nResult+nFormat+1], pChild->lpszOpenTag, cb);
                         }
                         nResult+=cb+nFormat+1;
                     }
                     else
                     {
-                        if (lpszMarker)xstrcpy(&lpszMarker[nResult], pChild->lpszOpenTag);
+                        if (lpszMarker)xmemcpy(&lpszMarker[nResult], pChild->lpszOpenTag, cb);
                         nResult += cb;
                     }
                 }
@@ -2198,7 +2221,7 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
                 cb = OFstatic_cast(int, LENSTR(pChild->lpszValue));
                 if (cb)
                 {
-                    if (lpszMarker) xstrcpy(&lpszMarker[nResult], pChild->lpszValue);
+                    if (lpszMarker) xmemcpy(&lpszMarker[nResult], pChild->lpszValue, cb);
                     nResult += cb;
                 }
 
@@ -2206,7 +2229,7 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
                 cb = OFstatic_cast(int, LENSTR(pChild->lpszCloseTag));
                 if (cb)
                 {
-                    if (lpszMarker) xstrcpy(&lpszMarker[nResult], pChild->lpszCloseTag);
+                    if (lpszMarker) xmemcpy(&lpszMarker[nResult], pChild->lpszCloseTag, cb);
                     nResult += cb;
                 }
 
@@ -2246,7 +2269,7 @@ int XMLNode::CreateXMLStringR(XMLNodeData *pEntry, XMLSTR lpszMarker, int nForma
 
                 lpszMarker[nResult]=_CXML('<'); lpszMarker[nResult+1]=_CXML('/');
                 nResult += 2;
-                xstrcpy(&lpszMarker[nResult], pEntry->lpszName);
+                xmemcpy(&lpszMarker[nResult], pEntry->lpszName, cbElement);
                 nResult += cbElement;
 
                 lpszMarker[nResult]=_CXML('>');

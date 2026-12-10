@@ -33,6 +33,12 @@ class OFCondition;
 #define JSMN_HEADER
 #include "dcmtk/ofstd/ofjsmn.h"         /* for JSMN declarations  */
 
+// include this file in doxygen documentation
+
+/** @file dcjsonrd.h
+ *  @brief definitions for class DcmJSONReader
+ */
+
 /// maximum sequence nesting level supported
 #ifndef DCMJSON_MAX_SEQUENCE_NESTING
 #define DCMJSON_MAX_SEQUENCE_NESTING 128
@@ -50,7 +56,7 @@ class DcmSequenceOfItems;
 class DcmItem;
 
 
-/** input stream that reads from standard input
+/** class for reading a DICOM dataset in JSON format
  */
 class DCMTK_DCMDATA_EXPORT DcmJSONReader
 {
@@ -102,8 +108,8 @@ public:
    */
   virtual void setTransferSyntax(E_TransferSyntax value) { xferSyntax_ = value; }
 
-  /** set the transfer syntax for the dataset
-   *  @param value transfer syntax
+  /** get the transfer syntax for the dataset
+   *  @return transfer syntax
    */
   virtual E_TransferSyntax getTransferSyntax() const { return xferSyntax_; }
 
@@ -132,7 +138,7 @@ public:
    */
   virtual OFBool isHttpURI(const OFString& uri) const;
 
-  /** URL decode the given URI, i.e. replace all instances of '%xx' with the hex number xx
+  /** URL decode the given URI, i.e.\ replace all instances of '%xx' with the hex number xx
    *  by the corresponding byte.
    *  @param uri URI string, will be modified by this method.
    *  @return EC_Normal upon success, an error code otherwise
@@ -238,6 +244,15 @@ private:
 
   /// private unimplemented copy assignment operator
   DcmJSONReader& operator=(const DcmJSONReader&);
+
+  /** move a token pointer to the next token in the token array. The pointer
+   *  is not moved beyond the dummy token that terminates the array, i.e. it
+   *  can always be dereferenced. This is important since the number of tokens
+   *  announced by a JSON object or array may be larger than the number of
+   *  tokens that actually follow, e.g. in an incomplete document.
+   *  @param t token pointer, must point to a token in the token array
+   */
+  void nextToken(OFJsmnTokenPtr& t) const;
 
   /** helper function to retrieve the content of the token.
    *  There is no check on boundaries!

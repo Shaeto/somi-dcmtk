@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1993-2019, OFFIS e.V.
+ *  Copyright (C) 1993-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -30,8 +30,8 @@ class DcmQueryRetrieveDatabaseHandle;
 class DcmQueryRetrieveOptions;
 struct DcmQueryRetrieveCharacterSetOptions;
 
-/** this class maintains the context information that is passed to the
- *  callback function called by DIMSE_findProvider.
+/** class maintaining the context information that is passed to the callback function called by
+ *  DIMSE_findProvider().
  */
 class DCMTK_DCMQRDB_EXPORT DcmQueryRetrieveFindContext
 {
@@ -40,6 +40,7 @@ public:
      *  @param handle reference to database handle
      *  @param options options for the Q/R service
      *  @param priorStat prior DIMSE status
+     *  @param charSetOptions options for the handling of character sets
      */
     DcmQueryRetrieveFindContext(
       DcmQueryRetrieveDatabaseHandle& handle,

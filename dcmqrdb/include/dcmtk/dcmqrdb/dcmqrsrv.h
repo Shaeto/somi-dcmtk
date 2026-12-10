@@ -35,6 +35,12 @@ class DcmQueryRetrieveDatabaseHandle;
 class DcmQueryRetrieveDatabaseHandleFactory;
 class DcmTLSOptions;
 
+// include this file in doxygen documentation
+
+/** @file dcmqrsrv.h
+ *  @brief definitions for class DcmQueryRetrieveSCP
+ */
+
 /// enumeration describing reasons for refusing an association request
 enum CTN_RefuseReason
 {
@@ -62,7 +68,8 @@ public:
    *  @param config SCP configuration facility
    *  @param options SCP configuration options
    *  @param factory factory object used to create database handles
-   *  @param object managing the TLS options for network connections
+   *  @param associationConfiguration configuration for the association negotiation
+   *  @param tlsOptions object managing the TLS options for network connections
    */
   DcmQueryRetrieveSCP(
     const DcmQueryRetrieveConfig& config,
@@ -171,7 +178,7 @@ private:
     OFBool correctUIDPadding);
 
   /** check whether the DIMSE command received on the given presentation
-   *  context may be processed, i.e. whether it matches the abstract syntax
+   *  context may be processed, i.e.\ whether it matches the abstract syntax
    *  that was negotiated for that presentation context.
    *  @param assoc association on which the message was received
    *  @param command DIMSE command field of the received message

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2016-2017, J. Riesmeier, Oldenburg, Germany
+ *  Copyright (C) 2016-2026, J. Riesmeier, Oldenburg, Germany
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation are maintained by
@@ -95,9 +95,9 @@ size_t DSRIncludedTemplateNodeCursor::countChildNodes(const OFBool searchIntoSub
     size_t count = 0;
     if (NodeCursor != NULL)
     {
-        /* do we have any children at all? */
-        DSRDocumentTreeNodeCursor cursor(*this);
-        if (cursor.goDown())
+        /* do we have any children at all? (start with an empty stack of parent nodes) */
+        DSRIncludedTemplateNodeCursor cursor(OFconst_cast(DSRDocumentTreeNode *, getChildNode()));
+        if (cursor.isValid())
         {
             /* iterate over all child nodes */
             do {
@@ -109,9 +109,9 @@ size_t DSRIncludedTemplateNodeCursor::countChildNodes(const OFBool searchIntoSub
 }
 
 
-size_t DSRIncludedTemplateNodeCursor::goDown()
+DSRTypes::NodeID DSRIncludedTemplateNodeCursor::goDown()
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         /* check for special case "included template" */
@@ -140,9 +140,9 @@ size_t DSRIncludedTemplateNodeCursor::goDown()
 }
 
 
-size_t DSRIncludedTemplateNodeCursor::iterate(const OFBool searchIntoSub)
+DSRTypes::NodeID DSRIncludedTemplateNodeCursor::iterate(const OFBool searchIntoSub)
 {
-    size_t nodeID = 0;
+    NodeID nodeID = 0;
     if (NodeCursor != NULL)
     {
         /* perform "deep search", if specified */

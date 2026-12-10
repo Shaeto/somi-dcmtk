@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2015-2025, Open Connections GmbH
+ *  Copyright (C) 2015-2026, Open Connections GmbH
  *
  *  All rights reserved.  See COPYRIGHT file for details.
  *
@@ -59,7 +59,7 @@ public:
       fgSequenceKey(DCM_UndefinedTagKey),
       fgPrivateCreator() { }
 
-    /** Clear all results, i.e. reset to default state
+    /** Clear all results, i.e.\ reset to default state
      */
     void clear()
     {
@@ -398,7 +398,7 @@ private:
 
 };
 
-/** Compare function to compare OrderedFrameItem by their key.
+/* Compare function to compare OrderedFrameItem by their key.
  *  @param a Pointer to first OrderedFrameItem
  *  @param b Pointer to second OrderedFrameItem
  *  @return Returns 1 for a > b, -1 otherwise

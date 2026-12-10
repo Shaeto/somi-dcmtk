@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2002-2025, OFFIS e.V.
+ *  Copyright (C) 2002-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -42,6 +42,13 @@
  */
 #include "dcmtk/ofstd/ofstdinc.h"
 
+// include this file in doxygen documentation
+
+/** @file ofstream.h
+ *  @brief type definitions and macros for C++ streams
+ */
+
+
 // define STD_NAMESPACE to std:: if the standard namespace exists
 #ifndef STD_NAMESPACE
 #define STD_NAMESPACE std::
@@ -49,20 +56,17 @@
 
 #define OFendl STD_NAMESPACE endl
 
+/// alias for std::stringstream
 typedef STD_NAMESPACE stringstream OFStringStream;
+/// alias for std::ostringstream
 typedef STD_NAMESPACE ostringstream OFOStringStream;
+/// alias for std::istringstream
 typedef STD_NAMESPACE istringstream OFIStringStream;
 
 #define OFStringStream_ends ""
 
-#ifdef HAVE_STL_STRING
 #define OFSTRINGSTREAM_GETOFSTRING(oss, strng) \
     OFString strng((oss).str());
-#else
-#define OFSTRINGSTREAM_GETOFSTRING(oss, strng) \
-    STD_NAMESPACE string strng##__((oss).str()); \
-    OFString strng(strng##__.c_str(), strng##__.length());
-#endif
 
 // The following two macros define a block structure. Please note that variables
 // declared between xxx_GETSTR and xxx_FREESTR are only valid within this scope.

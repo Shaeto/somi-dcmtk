@@ -34,6 +34,12 @@ class DcmPixelSequence;
 class DcmRepresentationEntry;
 class DcmStack;
 
+// include this file in doxygen documentation
+
+/** @file dcpixel.h
+ *  @brief definitions for class DcmPixelData
+ */
+
 /** abstract base class for codec representation parameter sets.
  *  A codec parameter set subclass is implemented for each codec and passed to the codec
  *  by the encode() and decode() routines. It is supposed to contain data that may vary
@@ -132,8 +138,9 @@ typedef OFListIterator(DcmRepresentationEntry *) DcmRepresentationListIterator;
 /// const iterator for list of DcmRepresentationEntry objects
 typedef OFListConstIterator(DcmRepresentationEntry *) DcmRepresentationListConstIterator;
 
-/** The class DcmPixelData stores different pixel representations identified by
- * a type (the transfer syntax) and some representation parameters
+/** The class DcmPixelData stores different pixel representations.
+ * They are identified by a type (the transfer syntax) and some representation
+ * parameters.
  * The three unencapsulated transfer syntaxes belong to the same pixel
  * representation.
  * A type (or transfer syntax) conforms to a representation if
@@ -300,7 +307,7 @@ public:
     }
 
     /** comparison operator that compares the value of this element
-     *  with a given element of the same type (e.g. an DcmPixelData with a
+     *  with a given element of the same type (e.g.\ an DcmPixelData with a
      *  DcmPixelData). The tag of the element is also considered as the first
      *  component that is compared, followed by the object types (VR, i.e. DCMTK'S EVR).
      *  The DcmPixelData implementation checks whether the uncompressed data of
@@ -356,10 +363,14 @@ public:
                        const char *pixelFileName = NULL,
                        size_t *pixelCounter = NULL);
 
-    /** tests if it is possible to write a specific representation
+    /** tests if it is possible to write a specific representation.
      *  Only existing representations are considered, since this
      *  method does not create a representation.
      *  @param newXfer the syntax to be checked
+     *  @param oldXfer transfer syntax in which the DICOM object was read or
+     *    created (not used)
+     *  @return true if the pixel data can be written in the desired transfer
+     *    syntax, false otherwise
      */
     virtual OFBool canWriteXfer(const E_TransferSyntax newXfer,
                                 const E_TransferSyntax oldXfer);
@@ -411,7 +422,7 @@ public:
      *  @param outStream the output stream
      *  @param oxfer the transfer syntax that should be used
      *  @param enctype encoding types (undefined or explicit length)
-     *  @param pointer to write cache object, may be NULL
+     *  @param wcache pointer to write cache object, may be NULL
      *  @return EC_Normal on success, the error otherwise
      */
     virtual OFCondition write(
@@ -479,9 +490,9 @@ public:
      *  @deprecated The direct call of this method by user code is deprecated.
      *    Use DcmDataset::chooseRepresentation() instead.
      *
-     *  @repType the representation type
-     *  @repParam the representation parameters
-     *  @stack the object stack
+     *  @param repType the representation type
+     *  @param repParam the representation parameters
+     *  @param stack the object stack
      */
     OFCondition chooseRepresentation(
         const E_TransferSyntax repType,
@@ -573,7 +584,7 @@ public:
     /** returns the representation identification (key) consisting of
      *  representation type and parameter of the original representation
      *  @param repType the transfer syntax
-     *  @param the representations parameters
+     *  @param repParam the representations parameters
      */
     void getOriginalRepresentationKey(
         E_TransferSyntax & repType,

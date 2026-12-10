@@ -1,6 +1,6 @@
 /*!
 
-\page mod_dcmtract dcmtract: a library for working with tractography results
+\page mod_dcmtract dcmtract: a library for working with Tractography Results
 
 This module contains classes to deal with DICOM Tractography Results objects.
 It is able to create, load and access the contained fiber tracks and the related
@@ -22,7 +22,7 @@ Module.
 The main class of this module is:
 \li \b TrcTractographyResults
 
-\section Examples
+\section dcmtract_examples Examples
 
 The following (complete) example shows how to load a DICOM Tractography Results
 object and dump an overview of the contained data:

@@ -17,10 +17,10 @@ oficonvdir = $(top_srcdir)/../oficonv
 LOCALINCLUDES = -I$(oficonvdir)/include
 LOCALDEFS =
 
-objs = oflist.o ofstring.o ofcmdln.o ofconapp.o offname.o ofconsol.o ofthread.o \
+objs = ofcmdln.o ofconapp.o offname.o ofconsol.o ofthread.o \
 	ofcond.o ofstd.o ofcrc32.o ofdate.o oftime.o ofdatime.o oftimer.o \
 	ofconfig.o ofchrenc.o oftempf.o ofxml.o ofuuid.o ofuuidgn.o offile.o \
-	offilsys.o ofmath.o oferror.o ofsockad.o ofrand.o ofstrutl.o ofipc.o \
+	offilsys.o ofmath.o ofsockad.o ofrand.o ofstrutl.o ofipc.o \
 	ofwhere.o ofstub.o ofsha256.o ofjsmn.o
 
 library = libofstd.$(LIBEXT)
@@ -47,6 +47,7 @@ distclean:
 
 
 dependencies:
-	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) *.cc  > $(DEP)
+	$(CXX) -MM $(defines) $(includes) $(CPPFLAGS) $(CXXFLAGS) `ls $(objs:.o=.cc) 2>/dev/null`  > $(DEP)
+	$(CC) -MM $(defines) $(includes) $(CPPFLAGS) $(CFLAGS) `ls $(objs:.o=.c) 2>/dev/null`  >> $(DEP)
 
 include $(DEP)

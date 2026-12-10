@@ -48,6 +48,8 @@ fi
 done
 
 cat >> $output <<EOF
+.PHONY: check-nosilent check-nosilent-exhaustive dcmtk-install-doc help
+
 all: $makeall
 
 libsrc-all: $makelibsrcall
@@ -136,6 +138,10 @@ EOF
 
 for module in config $modules; do
 	cat >> $output <<EOF
+.PHONY: ${module}-all ${module}-libsrc-all ${module}-tests-all ${module}-install ${module}-install-bin \\
+	${module}-install-doc ${module}-install-data ${module}-install-etc ${module}-install-lib \\
+	${module}-install-include ${module}-install-support ${module}-check ${module}-check-exhaustive
+
 ${module}-all:
 	(cd $module && \$(MAKE) ARCH="\$(ARCH)" DESTDIR="\$(DESTDIR)" all)
 
@@ -267,6 +273,9 @@ else
 		fi
 		(cd \$module && ./configure \$args ) || exit 1
 	done
+	# repeat the warning on unrecognized options (only reported by the
+	# configure script in directory "config") at the very end
+	sed -n -e 's/^configure:[0-9]*: \(WARNING: unrecognized options: .*\)\$/configure: \1/p' config/config.log >&2
 fi
 EOF
 chmod 755 $output

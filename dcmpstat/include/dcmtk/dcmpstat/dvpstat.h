@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1998-2022, OFFIS e.V.
+ *  Copyright (C) 1998-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -25,6 +25,13 @@
 
 #include "dcmtk/config/osconfig.h"    /* make sure OS specific configuration is included first */
 #include "dcmtk/dcmpstat/dcmpstat.h"
+
+// include this file in doxygen documentation
+
+/** @file dvpstat.h
+ *  @brief definitions for class DVPresentationState
+ */
+
 
 class DicomImage;
 class DiDisplayFunction;
@@ -367,7 +374,7 @@ public:
    OFCondition getDisplayedAreaPresentationPixelMagnificationRatio(double& magnification);
 
    /** checks if "TRUE SIZE" can be used as presentation size mode for the current image and frame
-    *  (i.e. pixel spacing is known).
+    *  (i.e.\ pixel spacing is known).
     *  @return OFTrue if TRUE SIZE mode is available, OFFalse otherwise.
     */
    OFBool canUseDisplayedAreaTrueSize();
@@ -830,7 +837,7 @@ public:
     */
    OFCondition attachImage(DcmFileFormat *fileformat, OFBool transferOwnership);
 
-   /** detaches and frees the image (incl. preview) attached to the presentation state.
+   /** detaches and frees the image (incl.\ preview) attached to the presentation state.
     */
    void detachImage();
 

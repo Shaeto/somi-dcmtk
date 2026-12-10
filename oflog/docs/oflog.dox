@@ -12,18 +12,18 @@ The main classes are (in alphabetical order):
 \li \b dcmtk::log4cplus::FileAppender
 \li \b dcmtk::log4cplus::PatternLayout
 
-\section Files
+\section oflog_files Files
 
 The following files provide sample configurations and further documentation:
 \li \ref file_logger
 \li \ref file_filelog
 \li \ref file_consolog
 
-\section Examples
+\section oflog_examples Examples
 
 The following example shows how to use oflog in a console application.
 
-\subsection actual_logging The actual logging
+\subsection oflog_actual_logging The actual logging
 
 First we need the necessary headers and definitions:
 
@@ -49,7 +49,7 @@ OFLOG_TRACE(my_log, "hex numbers? 0x" << STD_NAMESPACE hex << 0x1234 << " and de
                  << STD_NAMESPACE dec << 0x1234 << " are no problem at all");
 \endcode
 
-\subsection configure_logging Configuring the logging
+\subsection oflog_configure_logging Configuring the logging
 
 While the above code works by itself, the result is not nice and flexible. To
 configure oflog with the help of OFCommandLine, you can do something like this:
@@ -76,7 +76,7 @@ This is all that is necessary to configure the logger and have options like
 Alternatively you can use OFLog::configure(), but this approach doesn't offer
 the flexibility of <code>--log-level</code> and <code>--log-config</code>.
 
-The default pattern for the log messages is "%P: %m%n", i.e. first character of
+The default pattern for the log messages is <tt>\%P: \%m\%n</tt>, i.e. first character of
 the log level (e.g. "D" for debug or "E" for error), a colon, the message and
 a line break.
 
@@ -84,13 +84,13 @@ a line break.
 
 /*!
     \page file_logger logger.cfg file
-    \verbinclude ../etc/logger.cfg
+    \verbinclude logger.cfg
 */
 /*!
     \page file_filelog filelog.cfg file
-    \verbinclude ../etc/filelog.cfg
+    \verbinclude filelog.cfg
 */
 /*!
     \page file_consolog consolog.cfg file
-    \verbinclude ../etc/consolog.cfg
+    \verbinclude consolog.cfg
 */

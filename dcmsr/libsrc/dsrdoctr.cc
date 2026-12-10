@@ -133,8 +133,18 @@ OFCondition DSRDocumentTree::read(DcmItem &dataset,
                         result = node->read(dataset, ConstraintChecker, flags);
                         /* check and update by-reference relationships (if applicable) */
                         checkByReferenceRelationships<DSRDocumentTreeNodeCursor>(CM_updateNodeID, flags & CB_maskReadFlags);
-                    } else
-                        result = SR_EC_InvalidDocumentTree;
+                        /* remove invalid content items that were skipped (if any), and update the references */
+                        if ((flags & RF_skipInvalidContentItems) && (removeSkippedContentItems() > 0))
+                            updateByReferencePositionStrings();
+                    } else {
+                        /* check whether the node has a valid identifier */
+                        if (node->hasValidNodeID())
+                            result = SR_EC_InvalidDocumentTree;
+                        else
+                            result = SR_EC_CannotCreateUniqueNodeID;
+                        /* free allocated memory */
+                        delete node;
+                    }
                 } else
                     result = EC_MemoryExhausted;
             }
@@ -229,8 +239,15 @@ OFCondition DSRDocumentTree::readXML(const DSRXMLDocument &doc,
                     result = node->readXML(doc, cursor, DocumentType, flags);
                     /* check and update by-reference relationships (if applicable) */
                     checkByReferenceRelationships<DSRDocumentTreeNodeCursor>(CM_updatePositionString);
-                } else
-                    result = SR_EC_InvalidDocumentTree;
+                } else {
+                    /* check whether the node has a valid identifier */
+                    if (node->hasValidNodeID())
+                        result = SR_EC_InvalidDocumentTree;
+                    else
+                        result = SR_EC_CannotCreateUniqueNodeID;
+                    /* free allocated memory */
+                    delete node;
+                }
             } else
                 result = EC_MemoryExhausted;
         } else {

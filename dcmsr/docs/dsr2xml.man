@@ -16,10 +16,10 @@ dsr2xml [options] dsrfile-in [xmlfile-out]
 
 The \b dsr2xml utility converts the contents of a DICOM Structured Reporting
 (SR) document (file format or raw data set) to XML (Extensible Markup
-Language).  The XML Schema <em>dsr2xml.xsd</em> does not yet follow any
-standard format.  However, the \b dsr2xml application might be enhanced in
-this aspect in the future (e.g. by supporting HL7/CDA - Clinical Document
-Architecture).
+Language).  The XML Schema \fileref{file_dsr2xml_xsd,dsr2xml.xsd} does not
+yet follow any standard format.  However, the \b dsr2xml application might be
+enhanced in this aspect in the future (e.g. by supporting HL7/CDA - Clinical
+Document Architecture).
 
 If \b dsr2xml reads a raw data set (DICOM data without a file format
 meta-header) it will attempt to guess the transfer syntax by examining the
@@ -282,9 +282,9 @@ options, e.g. in order to read and process an incorrectly encoded SR document.
 
 \subsection dsr2xml_limitations Limitations
 
-The XML Schema <em>dsr2xml.xsd</em> does not support all variations of the
-\b dsr2xml output format.  However, the default output format (plus option
-\e --use-xml-namespace) should work.
+The XML Schema \fileref{file_dsr2xml_xsd,dsr2xml.xsd} does not support all
+variations of the \b dsr2xml output format.  However, the default output
+format (plus option \e --use-xml-namespace) should work.
 
 \section dsr2xml_logging LOGGING
 
@@ -303,7 +303,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dsr2xml_command_line COMMAND LINE
 
@@ -355,14 +356,14 @@ replace any built-in tables.
 
 \section dsr2xml_files FILES
 
-<em>\<datadir\>/dsr2xml.xsd</em> - XML Schema file
+<em>\<datadir\>/</em>\fileref{file_dsr2xml_xsd,dsr2xml.xsd} - XML Schema file
 
 \section dsr2xml_see_also SEE ALSO
 
-<b>xml2dsr</b>(1), <b>dcmconv</b>(1)
+\ref xml2dsr "xml2dsr"(1), \ref dcmconv "dcmconv"(1)
 
 \section dsr2xml_copyright COPYRIGHT
 
-Copyright (C) 2000-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 2000-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

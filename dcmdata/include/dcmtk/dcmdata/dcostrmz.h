@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2018, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -31,6 +31,12 @@
 BEGIN_EXTERN_C
 #include <zlib.h>
 END_EXTERN_C
+
+// include this file in doxygen documentation
+
+/** @file dcostrmz.h
+ *  @brief zlib compression filter for output streams
+ */
 
 /** global flag defining the compression level for zlib (deflate) compression.
  *  Legal values are 0..9. Default is Z_DEFAULT_COMPRESSION which is defined
@@ -66,7 +72,7 @@ public:
    */
   virtual OFCondition status() const;
 
-  /** returns true if the consumer is flushed, i.e. has no more data
+  /** returns true if the consumer is flushed, i.e.\ has no more data
    *  pending in it's internal state that needs to be flushed before
    *  the stream is closed.
    *  @return true if consumer is flushed, false otherwise

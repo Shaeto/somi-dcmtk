@@ -40,6 +40,7 @@
 #include "dcmtk/dcmsr/dsrwavtn.h"
 #include "dcmtk/dcmsr/dsrcontn.h"
 #include "dcmtk/dcmsr/dsrreftn.h"
+#include "dcmtk/dcmsr/dsrunktn.h"
 #include "dcmtk/dcmsr/dsrbascc.h"
 #include "dcmtk/dcmsr/dsrenhcc.h"
 #include "dcmtk/dcmsr/dsrcomcc.h"
@@ -62,6 +63,7 @@
 #include "dcmtk/dcmsr/dsrrsdcc.h"
 #include "dcmtk/dcmsr/dsrwancc.h"
 
+#include "dcmtk/dcmdata/dctagnam.h"
 #include "dcmtk/dcmdata/dcuid.h"
 #include "dcmtk/dcmdata/dcvrda.h"
 #include "dcmtk/dcmdata/dcvrdt.h"
@@ -197,6 +199,7 @@ struct S_ValueTypeNameMap
     const char *DefinedTerm;
     const char *XMLTagName;
     const char *ReadableName;
+    OFBool InternalType;
 };
 
 
@@ -311,6 +314,8 @@ makeOFConditionConst(SR_EC_ValueSetConstraintViolated,          OFM_dcmsr, 34, O
 makeOFConditionConst(SR_EC_InvalidTemplateStructure,            OFM_dcmsr, 35, OF_error, "Invalid Template Structure");
 makeOFConditionConst(SR_EC_CannotProcessIncludedTemplates,      OFM_dcmsr, 36, OF_error, "Cannot process Document Tree with included Templates");
 makeOFConditionConst(SR_EC_MaximumNestingLevelExceeded,         OFM_dcmsr, 37, OF_error, "Maximum nesting level exceeded");
+makeOFConditionConst(SR_EC_CannotCreateUniqueNodeID,            OFM_dcmsr, 38, OF_error, "Cannot create unique Node ID");
+makeOFConditionConst(SR_EC_NoRootTemplate,                      OFM_dcmsr, 39, OF_ok,    "No particular Root Template prescribed");
 
 // NOTE:
 // error codes 1000 and above are reserved for the submodule "cmr"
@@ -368,24 +373,25 @@ static const S_RelationshipTypeNameMap RelationshipTypeNameMap[] =
 
 static const S_ValueTypeNameMap ValueTypeNameMap[] =
 {
-    {DSRTypes::VT_invalid,          "",                "item",       "invalid/unknown value type"},
-    {DSRTypes::VT_Text,             "TEXT",            "text",       "Text"},
-    {DSRTypes::VT_Code,             "CODE",            "code",       "Code"},
-    {DSRTypes::VT_Num,              "NUM",             "num",        "Number"},
-    {DSRTypes::VT_DateTime,         "DATETIME",        "datetime",   "Date/Time"},
-    {DSRTypes::VT_Date,             "DATE",            "date",       "Date"},
-    {DSRTypes::VT_Time,             "TIME",            "time",       "Time"},
-    {DSRTypes::VT_UIDRef,           "UIDREF",          "uidref",     "UID Reference"},
-    {DSRTypes::VT_PName,            "PNAME",           "pname",      "Person Name"},
-    {DSRTypes::VT_SCoord,           "SCOORD",          "scoord",     "Spatial Coordinates"},
-    {DSRTypes::VT_SCoord3D,         "SCOORD3D",        "scoord3d",   "Spatial Coordinates (3D)"},
-    {DSRTypes::VT_TCoord,           "TCOORD",          "tcoord",     "Temporal Coordinates"},
-    {DSRTypes::VT_Composite,        "COMPOSITE",       "composite",  "Composite Object"},
-    {DSRTypes::VT_Image,            "IMAGE",           "image",      "Image"},
-    {DSRTypes::VT_Waveform,         "WAVEFORM",        "waveform",   "Waveform"},
-    {DSRTypes::VT_Container,        "CONTAINER",       "container",  "Container"},
-    {DSRTypes::VT_byReference,      "(by-reference)",  "reference",  "(by-reference)"},
-    {DSRTypes::VT_includedTemplate, "(incl-template)", "INCL-TEMPL", "(included template)"}     // the XML name should never be used!
+    {DSRTypes::VT_invalid,          "",                "item",       "invalid value type",       OFTrue},
+    {DSRTypes::VT_unknown,          "(unknown)",       "unknown",    "unknown value type",       OFTrue},
+    {DSRTypes::VT_Text,             "TEXT",            "text",       "Text",                     OFFalse},
+    {DSRTypes::VT_Code,             "CODE",            "code",       "Code",                     OFFalse},
+    {DSRTypes::VT_Num,              "NUM",             "num",        "Number",                   OFFalse},
+    {DSRTypes::VT_DateTime,         "DATETIME",        "datetime",   "Date/Time",                OFFalse},
+    {DSRTypes::VT_Date,             "DATE",            "date",       "Date",                     OFFalse},
+    {DSRTypes::VT_Time,             "TIME",            "time",       "Time",                     OFFalse},
+    {DSRTypes::VT_UIDRef,           "UIDREF",          "uidref",     "UID Reference",            OFFalse},
+    {DSRTypes::VT_PName,            "PNAME",           "pname",      "Person Name",              OFFalse},
+    {DSRTypes::VT_SCoord,           "SCOORD",          "scoord",     "Spatial Coordinates",      OFFalse},
+    {DSRTypes::VT_SCoord3D,         "SCOORD3D",        "scoord3d",   "Spatial Coordinates (3D)", OFFalse},
+    {DSRTypes::VT_TCoord,           "TCOORD",          "tcoord",     "Temporal Coordinates",     OFFalse},
+    {DSRTypes::VT_Composite,        "COMPOSITE",       "composite",  "Composite Object",         OFFalse},
+    {DSRTypes::VT_Image,            "IMAGE",           "image",      "Image",                    OFFalse},
+    {DSRTypes::VT_Waveform,         "WAVEFORM",        "waveform",   "Waveform",                 OFFalse},
+    {DSRTypes::VT_Container,        "CONTAINER",       "container",  "Container",                OFFalse},
+    {DSRTypes::VT_byReference,      "(by-reference)",  "reference",  "(by-reference)",           OFTrue},
+    {DSRTypes::VT_includedTemplate, "(incl-template)", "INCL-TEMPL", "(included template)",      OFTrue}     // the XML name should never be used!
 };
 
 
@@ -966,6 +972,16 @@ OFBool DSRTypes::isDocumentTypeSupported(const E_DocumentType documentType)
 }
 
 
+OFBool DSRTypes::isInternalValueType(const E_ValueType valueType)
+{
+    const S_ValueTypeNameMap *iterator = ValueTypeNameMap;
+    while ((iterator->Type != VT_last) && (iterator->Type != valueType))
+        iterator++;
+    /* value types that are not listed are also regarded as internal */
+    return (iterator->Type != valueType) || iterator->InternalType;
+}
+
+
 OFCondition DSRTypes::addElementToDataset(OFCondition &result,
                                           DcmItem &dataset,
                                           DcmElement *delem,
@@ -1116,12 +1132,12 @@ OFBool DSRTypes::checkElementValue(DcmElement *delem,
                                    const OFBool acceptViolation)
 {
     OFBool result = OFTrue;
-    const OFString tagName = DcmTag(tagKey).getTagName();
+    const DcmTagWithName tagWithName(tagKey);
     const OFString module = (moduleName == NULL) ? "SR document" : moduleName;
     /* NB: type 1C and 2C cannot be checked, assuming to be optional */
     if (((type == "1") || (type == "2")) && searchCond.bad())
     {
-        DCMSR_WARN(tagName << " " << tagKey << " absent in " << module << " (type " << type << ")");
+        DCMSR_WARN(tagWithName << " absent in " << module << " (type " << type << ")");
         result = OFFalse;
     }
     else if ((delem == NULL) || delem->isEmpty(OFTrue /*normalize*/))
@@ -1129,35 +1145,35 @@ OFBool DSRTypes::checkElementValue(DcmElement *delem,
         /* however, type 1C should never be present with empty value */
         if (((type == "1") || (type == "1C")) && searchCond.good())
         {
-            DCMSR_WARN(tagName << " " << tagKey << " empty in " << module << " (type " << type << ")");
+            DCMSR_WARN(tagWithName << " empty in " << module << " (type " << type << ")");
             result = OFFalse;
         }
     } else {
         const OFCondition checkResult = delem->checkValue(vm, OFTrue /*oldFormat*/);
         if (checkResult == EC_InvalidCharacter)
         {
-            DCMSR_WARN(tagName << " " << tagKey << " contains invalid character(s) in " << module);
+            DCMSR_WARN(tagWithName << " contains invalid character(s) in " << module);
             result = acceptViolation;
         }
         else if (checkResult == EC_ValueRepresentationViolated)
         {
-            DCMSR_WARN(tagName << " " << tagKey << " violates VR definition in " << module);
+            DCMSR_WARN(tagWithName << " violates VR definition in " << module);
             result = acceptViolation;
         }
         else if (checkResult == EC_ValueMultiplicityViolated)
         {
             const OFString vmText = (delem->getVR() == EVR_SQ) ? " #items" : " VM";
-            DCMSR_WARN(tagName << " " << tagKey << vmText << " != " << vm << " in " << module);
+            DCMSR_WARN(tagWithName << vmText << " != " << vm << " in " << module);
             result = acceptViolation;
         }
         else if (checkResult == EC_MaximumLengthViolated)
         {
-            DCMSR_WARN(tagName << " " << tagKey << " violates maximum VR length in " << module);
+            DCMSR_WARN(tagWithName << " violates maximum VR length in " << module);
             result = acceptViolation;
         }
         else if (checkResult.bad())
         {
-            DCMSR_DEBUG("INTERNAL ERROR while checking value of " << tagName << " " << tagKey << " in " << module);
+            DCMSR_DEBUG("INTERNAL ERROR while checking value of " << tagWithName << " in " << module);
         }
     }
     return result;
@@ -1229,9 +1245,8 @@ OFCondition DSRTypes::getAndCheckStringValueFromDataset(DcmItem &dataset,
     } else {
         if ((type == "1") || (type == "2"))
         {
-            const OFString tagName = DcmTag(tagKey).getTagName();
             const OFString module = (moduleName == NULL) ? "SR document" : moduleName;
-            DCMSR_WARN(tagName << " " << tagKey << " absent in " << module << " (type " << type << ")");
+            DCMSR_WARN(DcmTagWithName(tagKey) << " absent in " << module << " (type " << type << ")");
         }
     }
     /* clear return parameter if an error occurred, but not in case of invalid value */
@@ -1664,6 +1679,9 @@ DSRDocumentTreeNode *DSRTypes::createDocumentTreeNode(const E_RelationshipType r
         case VT_byReference:
             node = new DSRByReferenceTreeNode(relationshipType);
             break;
+        case VT_unknown:
+            node = new DSRUnknownTreeNode(relationshipType);
+            break;
         default:
             break;
     }
@@ -1752,6 +1770,27 @@ void DSRTypes::printUnknownValueWarningMessage(const char *valueName,
 }
 
 
+void DSRTypes::printUnknownValueWarningMessage(const DcmTagKey &tagKey,
+                                               const char *readValue,
+                                               const char *action)
+{
+    OFString message;
+    if (action != NULL)
+        message += action;
+    else
+        message += "Processing";
+    message += " unknown/unsupported ";
+    message += DcmTagWithName(tagKey);
+    if ((readValue != NULL) && (strlen(readValue) > 0))
+    {
+        message += " value \"";
+        message += readValue;
+        message += "\"";
+    }
+    DCMSR_WARN(message);
+}
+
+
 OFBool DSRTypes::writeStringValueToXML(STD_NAMESPACE ostream &stream,
                                        const OFString &stringValue,
                                        const OFString &tagName,
@@ -1819,7 +1858,7 @@ size_t DSRTypes::createHTMLAnnexEntry(STD_NAMESPACE ostream &docStream,
 size_t DSRTypes::createHTMLFootnote(STD_NAMESPACE ostream &docStream,
                                     STD_NAMESPACE ostream &footnoteStream,
                                     size_t &footnoteNumber,
-                                    const size_t nodeID,
+                                    const NodeID nodeID,
                                     const size_t flags)
 {
     /* hyperlink to corresponding footnote */

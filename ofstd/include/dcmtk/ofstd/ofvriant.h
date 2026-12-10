@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2016-2024, OFFIS e.V.
+ *  Copyright (C) 2016-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -26,16 +26,19 @@
 #include "dcmtk/ofstd/ofdiag.h"
 
 /** @file
- *  Declares OFvariant and related functionality.
- *  @defgroup ofvisit_variant OFvisit &ndash; OFvariant
- *  Apply a visitor to an OFvariant object.
+ *  @brief definitions for class OFvariant and related functions
+ *  @defgroup ofvisit_variant Visiting Alternatives
+ *  @ingroup Utilities
+ *  Functions for applying a visitor to an OFvariant object.
  *  @see @ref ofget_variant "OFget" &ndash; @copybrief ofget_variant
- *  @defgroup ofget_variant OFget &ndash; OFvariant
- *  Get a pointer to the value stored in an OFvariant holding the selected alternative.
+ *  @defgroup ofget_variant Accessing Alternatives
+ *  @ingroup Utilities
+ *  Functions for accessing the value stored in an OFvariant object.
  *  @see @ref ofvisit_variant "OFvisit" &ndash; @copybrief ofvisit_variant
  */
 
-#ifdef HAVE_CXX11
+#ifndef DOXYGEN
+
 #include <type_traits>
 #include <cassert>
 #include <limits>
@@ -132,8 +135,7 @@ public:
         new (m_Content) typename traits::first_alternative;
     }
 
-    // index_of<T>* = nullptr is used as a workaround for VS 2017 when
-    // compiling with HAVE_CXX11 enabled.
+    // index_of<T>* = nullptr is used as a workaround for VS 2017
     template<typename T>
     OFvariant( T&& t, index_of<T>* = nullptr )
     : m_Content()
@@ -201,7 +203,10 @@ public:
                 {
                     &OFvariant::template copy_assign_alternative<Alternatives>...
                 };
-                (this->*assignment[m_Index])( rhs );
+                // the local variable avoids a false positive warning of GCC with
+                // -fsanitize=undefined (-Wmaybe-uninitialized), also used below
+                const functor selected = assignment[m_Index];
+                (this->*selected)( rhs );
             }
         }
         return *this;
@@ -224,7 +229,8 @@ public:
                 {
                     &OFvariant::template move_assign_alternative<Alternatives>...
                 };
-                (this->*assignment[m_Index])( std::move( rhs ) );
+                const functor selected = assignment[m_Index];
+                (this->*selected)( std::move( rhs ) );
             }
         }
         return *this;
@@ -300,7 +306,8 @@ private:
             &OFvariant::template copy_construct_alternative<Alternatives>...
         };
         assert( m_Index < sizeof...(Alternatives) );
-        (this->*constructor[m_Index])( rhs );
+        const functor selected = constructor[m_Index];
+        (this->*selected)( rhs );
     }
 
     void move_construct( OFvariant&& rhs )
@@ -311,7 +318,8 @@ private:
             &OFvariant::template move_construct_alternative<Alternatives>...
         };
         assert( m_Index < sizeof...(Alternatives) );
-        (this->*constructor[m_Index])( std::move( rhs ) );
+        const functor selected = constructor[m_Index];
+        (this->*selected)( std::move( rhs ) );
     }
 
     void destroy()
@@ -322,7 +330,8 @@ private:
             &OFvariant::template destructor<Alternatives>...
         };
         assert( m_Index < sizeof...(Alternatives) );
-        (this->*destructor[m_Index])();
+        const functor selected = destructor[m_Index];
+        (this->*selected)();
     }
 
     alignas(traits::alignment()) std::uint8_t m_Content[traits::size()];
@@ -383,12 +392,7 @@ ReturnType OFvisit( FN&& fn, const OFvariant<Alternatives...>& v )
 
 #include DCMTK_DIAGNOSTIC_POP
 
-#elif !defined(DOXYGEN) // fallback implementation
-
-// Include the actual implementation (that emulates variadic templates)
-#include "dcmtk/ofstd/variadic/variant.h"
-
-#else // NOT C++11 && NOT DOXYGEN
+#else // DOXYGEN
 
 /** A class template that represents a type-safe union.
  *  <b><em>#include</em> "dcmtk/ofstd/ofvriant.h"</b> for using this class<br>
@@ -397,7 +401,7 @@ ReturnType OFvisit( FN&& fn, const OFvariant<Alternatives...>& v )
  *    cv-qualified) object types.
  *  @details
  *  OFvariant is a custom implementation of a subset of C++17's std::variant,
- *  see http://en.cppreference.com/w/cpp/utility/variant for a description of std::variant.
+ *  see https://en.cppreference.com/w/cpp/utility/variant for a description of std::variant.
  *  An instance of OFvariant at any given time holds a value of one of its alternative types.
  *  As with unions, if a variant holds a value of some object type T, the object representation of T is
  *  allocated directly within the object representation of the variant itself if possible.
@@ -410,7 +414,7 @@ ReturnType OFvisit( FN&& fn, const OFvariant<Alternatives...>& v )
  *  @see @ref ofvisit_variant "OFvisit" &ndash; @copybrief ofvisit_variant
  *  @see @ref ofget_variant "OFget" &ndash; @copybrief ofget_variant
  *  @see OFmonostate &ndash; @copybrief OFmonostate
- *  @see @ref OFin_place_helpers "OFin_place" &ndash; @copydoc OFin_place_helpers_brief
+ *  @see @ref OFin_place_helpers "OFin_place" &ndash; @copybrief OFin_place_helpers
  */
 template<typename... Alternatives>
 class OFvariant
@@ -442,11 +446,8 @@ public:
      *  @remark There must be at least one alternative that can be constructed from
      *    the given parameter `t` and there must be exactly one such alternative that
      *    takes precedence over the others.
-     *  @attention t will be perfectly forwarded if C++11 support is available, i.e. the
-     *    alternative may be move constructed from `t` if possible. Support for perfect
-     *    forwarding is NOT available without C++11 support, therefore the alternative
-     *    will be copy constructed in this case, this means: <b>the selected alternative
-     *    must be copy constructible if pre C++11 compilers shall be supported</b>.
+     *  @attention `t` will be perfectly forwarded, i.e. the alternative may be move
+     *    constructed from `t` if possible.
      *  @details
      *  <h3>Usage Example:</h3>
      *  @code{.cpp}
@@ -494,11 +495,7 @@ public:
      *  @pre There must be at least one alternative that can be constructed from
      *    the given parameter `t` and there must be exactly one such alternative that
      *    takes precedence over the others.
-     *  @attention `t` will be perfectly forwarded if C++11 support is available, i.e. the
-     *    alternative may be move constructed from t if possible. Support for perfect
-     *    forwarding is NOT available without C++11 support, therefore the alternative
-     *    will be copy constructed in this case, this means: <b>the selected alternative
-     *    must be copy constructible if pre C++11 compilers shall be supported</b>.
+     *  @attention `t` will be perfectly forwarded.
      *  @details
      *  <h3>Usage Example:</h3>
      *  @code{.cpp}
@@ -572,9 +569,7 @@ const Alternative* OFget( const OFvariant<Alternatives...>* v );
  *  @ingroup ofvisit_variant
  *  @relates OFvariant
  *  @details@anchor ofget_alternative_const_variant
- *  @tparam Result the type of the returned value. Pre C++11 compiles do not allow determining the
- *    result type automatically in a portable way, therefore, it must be explicitly given by
- *    the caller.
+ *  @tparam Result the type of the returned value.
  *  @tparam Visitor the type of the visitor, will be deduced automatically.
  *  @tparam Alternatives the alternatives the given variant could hold, will be deduced
  *    automatically.
@@ -586,9 +581,7 @@ const Alternative* OFget( const OFvariant<Alternatives...>* v );
  *    returned.
  *  @pre all possible results must be convertible to `Result`.
  *  @pre `visitor` must be able to take all possible alternatives.
- *  @note If C++11 support is available, the visitor will be forwarded using perfect forwarding.
- *    If not, the visitor may be copy constructed at least once, therefore, the visitor needs
- *    to be copy constructible when pre C++11 compilers are targeted.
+ *  @note The visitor will be forwarded using perfect forwarding.
  *  @details
  *  <h3>Usage Example:</h3>
  *  @code{.cpp}
@@ -646,9 +639,7 @@ Result OFvisit( Visitor visitor, OFvariant<Alternatives...>& v );
 /** Applies the given visitor to the given OFvariant object.
  *  @ingroup ofvisit_variant
  *  @relates OFvariant
- *  @tparam Result the type of the returned value. Pre C++11 compiles do not allow determining the
- *    result type automatically in a portable way, therefore, it must be explicitly given by
- *    the caller.
+ *  @tparam Result the type of the returned value.
  *  @tparam Visitor the type of the visitor, will be deduced automatically.
  *  @tparam Alternatives the alternatives the given variant could hold, will be deduced
  *    automatically.
@@ -660,9 +651,7 @@ Result OFvisit( Visitor visitor, OFvariant<Alternatives...>& v );
  *    returned.
  *  @pre all possible results must be convertible to `Result`.
  *  @pre `visitor` must be able to take all possible alternatives.
- *  @note If C++11 support is available, the visitor will be forwarded using perfect forwarding.
- *    If not, the visitor may be copy constructed at least once, therefore, the visitor needs
- *    to be copy constructible when pre C++11 compilers are targeted.
+ *  @note The visitor will be forwarded using perfect forwarding.
  *  @details
  *  <h3>Usage Example:</h3>
  *  @code{.cpp}

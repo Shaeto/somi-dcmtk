@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2003-2023, OFFIS e.V.
+ *  Copyright (C) 2003-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -33,8 +33,8 @@
 #include "dcmtk/dcmnet/dccfprmp.h" /* for class DcmProfileMap */
 
 
-/** This class maintains a list of association negotiation configuration
- *  profiles. A profile is a combination of the following components:
+/** Class maintaining a list of association negotiation configuration profiles.
+ *  A profile is a combination of the following components:
  *  A list of presentation contexts, an optional list of SCP/SCU role
  *  selection items and an optional list of extended negotiation items.
  *  A presentation context itself consist of an abstract syntax and
@@ -84,7 +84,7 @@ public:
   /** this method evaluates an incoming association request according to the settings
    *  of a profile maintained by this object. It is used by an association acceptor.
    *  @note The first transfer syntax in the list that is acceptable will be
-   *    preferred.  More details can be found in the text file "asconfig.txt".
+   *    preferred.  More details can be found in \ref file_asconfig "asconfig.txt".
    *  @param profile symbolic profile name, must not be NULL
    *  @param assoc T_ASC_Association structure to be evaluated
    *  @return EC_Normal if successful, an error code otherwise

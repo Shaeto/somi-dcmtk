@@ -1,9 +1,9 @@
 /*!
 
 \if MANPAGES
-\page dcmrecv Simple DICOM storage SCP (receiver)
+\page dcmrecv Simple DICOM Storage SCP (receiver)
 \else
-\page dcmrecv dcmrecv: Simple DICOM storage SCP (receiver)
+\page dcmrecv dcmrecv: Simple DICOM Storage SCP (receiver)
 \endif
 
 \section dcmrecv_synopsis SYNOPSIS
@@ -97,6 +97,18 @@ other network options:
 
   -pdu  --max-pdu  [n]umber of bytes: integer (4096..131072)
           set max receive pdu to n bytes (default: 16384)
+
+  -mel  --max-element-length  [n]umber of bytes: integer (opt. K/M/G suffix)
+          restrict max element length of received data
+          to n bytes (default: unrestricted)
+
+  -ilt  --incr-load-threshold  [n]umber of bytes: integer (opt. K/M/G suffix)
+          read element values larger than n bytes
+          in growing chunks (default: 65536)
+
+  -nil  --no-incr-load
+          never read element values in chunks, always
+          allocate the full declared length up front
 
   -dhl  --disable-host-lookup  disable hostname lookup
 \endverbatim
@@ -306,7 +318,8 @@ Syntax as used for the network transmission.
 Basically, the \b dcmrecv application supports all Storage SOP Classes as an
 SCP, including private ones.  This requires, however, that a corresponding
 association negotiation profile is loaded from a configuration file.  The format
-and semantics of this configuration file are documented in \e asconfig.txt.
+and semantics of this configuration file are documented in
+\fileref{file_asconfig,asconfig.txt}.
 
 By default, that means if no association negotiation profile is loaded,
 \b dcmrecv only supports the Verification SOP Class as an SCP (with default
@@ -407,7 +420,8 @@ rotation), to syslog (Unix) or the event log (Windows) option \e --log-config
 can be used.  This configuration file also allows for directing only certain
 messages to a particular output stream and for filtering certain messages
 based on the module or application where they are generated.  An example
-configuration file is provided in <em>\<etcdir\>/logger.cfg</em>.
+configuration file is provided in
+<em>\<etcdir\>/</em>\fileref{file_logger,logger.cfg}.
 
 \section dcmrecv_command_line COMMAND LINE
 
@@ -482,15 +496,18 @@ It is an error if no data dictionary can be loaded.
 
 \section dcmrecv_files FILES
 
-<em>\<docdir\>/asconfig.txt</em> - configuration file documentation
-\n<em>\<etcdir\>/storescp.cfg</em> - example association negotiation profile
+<em>\<docdir\>/</em>\fileref{file_asconfig,asconfig.txt} -
+configuration file documentation
+\n<em>\<etcdir\>/</em>\fileref{file_storescp_cfg,storescp.cfg} - example
+association negotiation profile
 
 \section dcmrecv_see_also SEE ALSO
 
-<b>dcmsend</b>(1), <b>storescu</b>(1), <b>storescp</b>(1)
+\ref dcmsend "dcmsend"(1), \ref storescu "storescu"(1),
+\ref storescp "storescp"(1)
 
 \section dcmrecv_copyright COPYRIGHT
 
-Copyright (C) 2013-2025 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
+Copyright (C) 2013-2026 by OFFIS e.V., Escherweg 2, 26121 Oldenburg, Germany.
 
 */

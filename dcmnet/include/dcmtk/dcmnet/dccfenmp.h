@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 1994-2011, OFFIS e.V.
+ *  Copyright (C) 1994-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -32,7 +32,13 @@
 
 class DcmPresentationContextMap;
 
-/** this helper class is a extended negotiation list entry.
+// include this file in doxygen documentation
+
+/** @file dccfenmp.h
+ *  @brief definitions for class DcmExtendedNegotiationMap
+ */
+
+/** helper class representing an extended negotiation list entry.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmExtendedNegotiationItem
@@ -127,7 +133,7 @@ private:
  */
 typedef OFList<DcmExtendedNegotiationItem> DcmExtendedNegotiationList;
 
-/** this helper class maintains a map of extended negotiation lists.
+/** helper class maintaining a map of extended negotiation lists.
  *  Not intended for use by the end user.
  */
 class DCMTK_DCMNET_EXPORT DcmExtendedNegotiationMap

@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2000-2024, OFFIS e.V.
+ *  Copyright (C) 2000-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -28,6 +28,7 @@
 #include "dcmtk/dcmsr/dsrxmld.h"
 
 #include "dcmtk/dcmdata/dcdeftag.h"
+#include "dcmtk/dcmdata/dctagnam.h"
 #include "dcmtk/dcmdata/dcvrul.h"
 
 
@@ -42,7 +43,7 @@ DSRByReferenceTreeNode::DSRByReferenceTreeNode(const E_RelationshipType relation
 
 
 DSRByReferenceTreeNode::DSRByReferenceTreeNode(const E_RelationshipType relationshipType,
-                                               const size_t referencedNodeID,
+                                               const NodeID referencedNodeID,
                                                const E_ValueType targetValueType)
   : DSRDocumentTreeNode(relationshipType, VT_byReference),
     ValidReference(OFFalse),
@@ -178,7 +179,7 @@ void DSRByReferenceTreeNode::invalidateReference()
 }
 
 
-OFBool DSRByReferenceTreeNode::updateReference(const size_t referencedNodeID,
+OFBool DSRByReferenceTreeNode::updateReference(const NodeID referencedNodeID,
                                                const E_ValueType targetValueType)
 {
     ReferencedNodeID = referencedNodeID;
@@ -191,9 +192,9 @@ OFBool DSRByReferenceTreeNode::updateReference(const size_t referencedNodeID,
 
 OFBool DSRByReferenceTreeNode::updateReference(const OFString &referencedContentItem)
 {
-
     ReferencedContentItem = referencedContentItem;
-    /* tbd: check for valid reference could be more strict */
+    /* only check the format, the existence of the target content item is checked by
+       DSRDocumentSubTree::checkByReferenceRelationships() */
     ValidReference = checkForValidReference(ReferencedContentItem);
     return ValidReference;
 }
@@ -202,7 +203,7 @@ OFBool DSRByReferenceTreeNode::updateReference(const OFString &referencedContent
 // protected methods
 
 OFCondition DSRByReferenceTreeNode::readContentItem(DcmItem &dataset,
-                                                    const size_t /*flags*/)
+                                                    const size_t flags)
 {
     DcmUnsignedLong delem(DCM_ReferencedContentItemIdentifier);
     /* clear before reading */
@@ -214,6 +215,8 @@ OFCondition DSRByReferenceTreeNode::readContentItem(DcmItem &dataset,
     {
         /* create reference string from unsigned long values */
         Uint32 value = 0;
+        Uint32 firstValue = 0;
+        OFBool zeroValue = OFFalse;
         char buffer[20];
         const unsigned long count = delem.getVM();
         for (unsigned long i = 0; i < count; i++)
@@ -221,7 +224,38 @@ OFCondition DSRByReferenceTreeNode::readContentItem(DcmItem &dataset,
             if (i > 0)
                 ReferencedContentItem += '.';
             if (delem.getUint32(value, i).good())
+            {
                 ReferencedContentItem += numberToString(OFstatic_cast(size_t, value), buffer, sizeof(buffer));
+                if (i == 0)
+                    firstValue = value;
+                if (value == 0)
+                    zeroValue = OFTrue;
+            }
+        }
+        /* the ordinal positions start from 1, and the first value denotes the root */
+        if (zeroValue)
+        {
+            DCMSR_WARN(DcmTagWithName(DCM_ReferencedContentItemIdentifier) << " contains value 0 in by-reference relationship");
+            result = SR_EC_InvalidValue;
+        }
+        else if ((count > 0) && (firstValue != 1))
+        {
+            DCMSR_WARN(DcmTagWithName(DCM_ReferencedContentItemIdentifier) << " does not start with value 1 in by-reference relationship");
+            result = SR_EC_InvalidValue;
+        }
+        /* ignore invalid value if flag is set (the reference remains invalid) */
+        if (result == SR_EC_InvalidValue)
+        {
+            if (flags & RF_ignoreContentItemErrors)
+            {
+                DCMSR_DEBUG("Ignoring content item error because of read flag");
+                result = EC_Normal;
+            }
+            else if (flags & RF_acceptInvalidContentItemValue)
+            {
+                DCMSR_DEBUG("Ignoring invalid content item value because of read flag");
+                result = EC_Normal;
+            }
         }
     }
     return result;

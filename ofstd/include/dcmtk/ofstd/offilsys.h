@@ -1,6 +1,6 @@
 /*
  *
- *  Copyright (C) 2018, OFFIS e.V.
+ *  Copyright (C) 2018-2026, OFFIS e.V.
  *  All rights reserved.  See COPYRIGHT file for details.
  *
  *  This software and supporting documentation were developed by
@@ -29,9 +29,11 @@
 #include "dcmtk/ofstd/ofutil.h"
 
 /** @file offilsys.h
- *  Implementing the currently used subset of C++17' std::filesystem,
- *  i.e.\ various classes, free standing functions and global definitions as
- *  can be found in <filesystem>.
+ *  @brief subset of std::filesystem
+ *
+ *  Implementing the currently used subset of C++17's std::filesystem,
+ *  i.e. various classes, free standing functions and global definitions as
+ *  can be found in \<filesystem\>.
  */
 
 // forward declarations
@@ -40,7 +42,7 @@ class OFdirectory_iterator;
 
 /** A class representing paths on a filesystem.
  *  OFpath implements a subset of the functionality described as
- *  std::filesystem::path, see http://en.cppreference.com/w/cpp/filesystem/path
+ *  std::filesystem::path, see https://en.cppreference.com/w/cpp/filesystem/path
  *  for more information.
  *  @warning One major difference of the current OFpath implementation and the
  *    real std::filesystem::path is that std::filesystem::path native string
@@ -214,7 +216,7 @@ public:
      *  @details
      *  This operator will append another path to the existing one, always
      *  doing the right thing. There are many special cases it accounts for,
-     *  for details see (http://en.cppreference.com/w/cpp/filesystem/path/append)
+     *  for details see (https://en.cppreference.com/w/cpp/filesystem/path/append)
      *  In short: you can trust it to turn "path" / "file" into "path\file"
      *  on Windows and "path/file" everywhere else, while also ensuring
      *  "path/" / "file" will become "path/file" and not "path//file" and many
@@ -376,7 +378,7 @@ inline OFBool operator!=( const OFpath& lhs, const OFpath& rhs )
 /** A class representing an directory entry.
  *  OFdirectory_entry implements a subset of the functionality described as
  *  std::filesystem::directory_entry, see
- *  http://en.cppreference.com/w/cpp/filesystem/directory_entry for more
+ *  https://en.cppreference.com/w/cpp/filesystem/directory_entry for more
  *  information.
  *  @note currently, OFdirectory_entry only contains a single OFpath object
  *    (no file meta information as the real std::filesystem::directory_entry
@@ -393,7 +395,7 @@ public:
     const OFpath& path() const;
 
     /** Automatically convert a directory entry to an OFpath if the context of
-     *  the evaluation allows it, e.g. for printing an OFdirectory_entry on
+     *  the evaluation allows it, e.g.\ for printing an OFdirectory_entry on
      *  an output stream.
      *  @return effectively: this->path().
      */
@@ -437,7 +439,7 @@ private:
  *  a given filesystem location.
  *  OFdirectory_iterator implements a subset of the functionality described as
  *  std::filesystem::directory_iterator, see
- *  http://en.cppreference.com/w/cpp/filesystem/directory_iterator for more
+ *  https://en.cppreference.com/w/cpp/filesystem/directory_iterator for more
  *  information.
  */
 class DCMTK_OFSTD_EXPORT OFdirectory_iterator
